@@ -4,12 +4,16 @@ import { SHAPES } from './feel.js';
 import { loadFeel, setupPanel } from './panel.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
+import { Wardrobe } from './looks/index.js';
+import { setupPicker } from './picker.js';
 
 const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = loadFeel();
+const wardrobe = new Wardrobe(() => load('swing.looks'), (text) => store('swing.looks', text));
+view.setLook(wardrobe.look);
 let best = Number(load('swing.best.9')) || 0;
 
 const setShape = (name) => { feel.shape = name; Object.assign(feel, SHAPES[name]); };
@@ -59,6 +63,7 @@ function tick(now) {
       run.step();
       spare -= STEP;
     }
+    wardrobe.check(run);
     if (run.dead) crashed();
     else sound.setWind(Math.min(1, run.speed / 6000), run.fire.level);
 
@@ -85,7 +90,6 @@ function heard(event, strength) {
     sound[event](run.fire.heat);
   } else if (event === 'ignite' || event === 'stronger') {
     view.glint(run, 2.2);
-    view.levelUp(run);
     view.jolt(8 + 5 * run.fire.level);
     sound.ignite(run.fire.level);
   } else if (event === 'scrape' || event === 'touch') {
@@ -115,6 +119,7 @@ function heard(event, strength) {
 }
 
 function crashed() {
+  picker.show();
   state = 'dead';
   settle = 0.5;
   view.jolt(12);
@@ -129,6 +134,7 @@ function crashed() {
 function pause() {
   if (state !== 'play') return;
   state = 'paused';
+  picker.show();
   thumb = null;
   run.release();
   sound.setWind(0);
@@ -141,9 +147,16 @@ function press() {
     fresh();
   }
   state = 'play';
+  picker.hide();
   run.press();
   wakeLoop();
 }
+
+const picker = setupPicker(wardrobe, () => {
+  view.setLook(wardrobe.look);
+  settle = 0.1;
+  wakeLoop();
+});
 
 const openPanel = setupPanel(feel, () => {
   if (state === 'ready') fresh(); // so a new start speed shows
@@ -199,6 +212,7 @@ window.addEventListener('resize', redraw);
 
 fresh();
 redraw();
+picker.show();
 
 // For the automatic browser check.
-window.swing = { get run() { return run; }, get state() { return state; } };
+window.swing = { get run() { return run; }, get state() { return state; }, wardrobe };

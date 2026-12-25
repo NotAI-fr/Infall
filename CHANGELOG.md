@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 - 2026-12-25
+
+- Three looks that change how the whole game is drawn. Echo is on at first. Reaching floor 3 earns Invert, reaching full fire earns Exposure
+- Pick a look between runs, at the top. What you earned and chose stays on the phone
+- Fire reads from the world in each look: copies of the land light up in Echo, stripes fill the land in Invert, lines of light gather in Exposure
+- The surface of the land is always drawn over the effects
+
 ## 0.9.0 - 2026-12-25
 
 - A hold always catches: the rope fits its length to the land, so a run never ends while you are on it. Before, most crashes did

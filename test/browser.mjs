@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
+const look = process.env.LOOK || 'echo'; // which look to measure
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -26,17 +27,25 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()); });
   const snap = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   const state = () => page.evaluate(() => window.swing.state);
-  await page.addInitScript(() => {
+  await page.addInitScript((on) => {
+    if (on !== 'echo' && !localStorage.getItem('swing.looks')) localStorage.setItem('swing.looks', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
     const raf = window.requestAnimationFrame.bind(window);
     window.work = [];
     window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.work.push(performance.now() - a); });
-  });
+  }, look);
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForTimeout(300);
   assert.equal(await state(), 'ready');
   await snap('ready');
+
+  // A locked look cannot be put on, and choosing never starts a run.
+  if (look === 'echo') {
+    await page.locator('#look-invert').tap({ force: true });
+    assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'echo');
+  }
+  assert.equal(await state(), 'ready');
 
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play');
@@ -45,6 +54,7 @@ try {
   await snap('dead');
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play', 'one tap restarts');
+  assert.equal(await page.locator('#looks').evaluate((e) => e.inert), true, 'nothing over the game in play');
 
   // A steady player, using real pointer events, on a processor six times slower.
   const cdp = await page.context().newCDPSession(page);
@@ -73,7 +83,7 @@ try {
     return { score, good, floor: floor.number, frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  console.log(`Script time per frame at 6x slowdown, ms:`, result);
+  console.log(`${look}. Script time per frame at 6x slowdown, ms:`, result);
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
 
@@ -98,6 +108,15 @@ try {
   // The two swings: a tap between runs switches, and is remembered.
   if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
   await page.waitForTimeout(600);
+  // An earned look can be put on, and is still on after a reload.
+  await page.evaluate(() => {
+    const { wardrobe, run } = window.swing;
+    wardrobe.check({ floor: { number: 3 }, fire: run.fire });
+  });
+  await page.locator('#look-invert').tap();
+  assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'invert');
+  assert.equal(await state(), 'dead', 'choosing a look does not start a run');
+  await snap('picker');
   await page.touchscreen.tap(235, 36);
   assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Deep');
   assert.equal(await state(), 'ready');
@@ -119,6 +138,7 @@ try {
   await page.locator('#done').tap();
   await page.reload();
   assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
+  assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'invert');
   assert.deepEqual(errors, []);
   console.log('Browser check passed');
 } finally {
