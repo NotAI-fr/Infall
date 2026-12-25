@@ -59,7 +59,7 @@ export class Run {
   }
   // What letting go now would do: 'early', 'cut', 'launch' or 'late'.
   get grip() {
-    if (this.lowest < 0) return 'early';
+    if (this.lowest < 0) return this.angle * DEG > -this.feel.cutEarly ? 'cut' : 'early';
     const past = (this.angle - Math.atan(this.land.slopeAt(this.x))) * DEG;
     return past < this.window ? 'cut' : past < this.window + this.feel.launchWindow ? 'launch' : 'late';
   }
@@ -81,10 +81,7 @@ export class Run {
 
   // Tells what the last move did to the fire, or else the event itself.
   report(change, event, strength = 1) {
-    if (change === 'ignite') {
-      this.word = 'Fire';
-      this.surge(this.feel.fireSurge);
-    } else if (change === 'stronger') this.word = `Fire ${this.fire.level}`;
+    if (change === 'ignite' || change === 'stronger') this.surge(this.feel.fireSurge);
     this.tell?.(change || event, strength);
   }
 
@@ -147,10 +144,11 @@ export class Run {
     this.vx = Math.max(this.vx, 1800);
     this.hooked = this.launched = false;
     this.emerging = true;
-    this.fire.smash();
+    const change = this.fire.smash();
     this.word = '';
     this.earn(5);
     this.tell?.('floor', 1);
+    if (change) this.tell?.(change, 1);
   }
 
   end() {
@@ -257,7 +255,8 @@ export class Run {
       this.held = false;
       return;
     }
-    if (this.hooked && this.lowest >= 0) {
+    if (this.hooked && this.grip !== 'early') {
+      if (this.lowest < 0) this.bottom(this.height);
       const local = Math.atan(this.land.slopeAt(this.x));
       const { grip } = this;
       if (grip === 'cut') {

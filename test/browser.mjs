@@ -83,7 +83,7 @@ try {
   await page.evaluate(() => {
     const r = window.swing.run;
     r.release();
-    Object.assign(r.fire, { level: 2, fuel: 1 });
+    Object.assign(r.fire, { level: 2, heat: 2.6 });
     window.from = r.floor.number;
     Object.assign(r, { launched: true, vx: 2600, vy: 7000 });
   });

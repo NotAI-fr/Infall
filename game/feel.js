@@ -13,6 +13,7 @@ export const FEEL = {
   ropeMax: 3200,
   ropeTight: 0.3, // a late hook may tighten the rope to this share to skim the land
   letGoAngle: 65, // degrees upward where the rope lets go by itself
+  cutEarly: 10, // degrees before the bottom where letting go already counts as a cut
   cutWindow: 26, // degrees past the bottom where letting go still cuts the upward arc
   cutAngle: 13, // the low forward angle, over the land, that a cut sends you off at
   cutRise: 9, // extra degrees of a cut at full power, so your arcs grow with speed
@@ -33,8 +34,8 @@ export const FEEL = {
   gameSpeed: 1, // speed of time itself
 
   // Fire (how it is earned and lost is in fire.js)
-  fireSpeed: [1000, 1500, 2000], // extra cruising speed while burning, by level
-  fireSurge: 1.8, // surge at the moment it catches fire, as a multiple
+  fireSpeed: [900, 1900, 3000], // extra cruising speed while burning, by level
+  fireSurge: 1.8, // surge at the moment the fire goes up a level, as a multiple
   fireWindow: 4, // extra degrees of cut window
 
   // Sky

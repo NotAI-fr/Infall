@@ -77,22 +77,22 @@ test('touching the land ends the run', () => {
   assert.ok(run.dead);
 });
 
-test('low cuts light the fire: two perfect or a few good, okay ones hardly', () => {
+test('low cuts light the fire: two perfect or three good, or five okay ones', () => {
   const cuts = (heat) => { const f = new Fire(); let n = 0; while (!f.level) { heat(f); n++; } return n; };
   assert.equal(cuts((f) => f.cut(1)), 2);
   assert.equal(cuts((f) => f.cut(0.5)), 3);
-  assert.ok(cuts((f) => f.add(FIRE.okay)) > 10);
+  assert.equal(cuts((f) => f.add(FIRE.okay)), 5);
 });
 
 test('a hanging swing never gives heat, and only costs some', () => {
   for (let seed = 1; seed <= 30; seed++) {
     const run = flying(seed);
-    run.fire.warmth = 0.6;
+    run.fire.heat = 0.6;
     until(run, (r) => r.trace(r.reach) < 200);
     run.press();
     until(run, (r) => !r.hooked);
     assert.equal(run.word, 'Held too long');
-    assert.ok(run.fire.warmth < 0.4 && run.fire.warmth > 0.2);
+    assert.ok(run.fire.heat < 0.5 && run.fire.heat > 0.3);
     run.release();
     const { warmth } = run.fire;
     run.peak = run.floor.line + 500; // even when it drifts over the high line
@@ -104,20 +104,19 @@ test('a hanging swing never gives heat, and only costs some', () => {
 test('fire chains: good cuts make it stronger, it burns down level by level', () => {
   const fire = new Fire();
   const seen = [];
-  for (let i = 0; i < 20; i++) { seen.push(fire.cut(1)); fire.pass(1.3); }
+  for (let i = 0; i < 12; i++) { seen.push(fire.cut(1)); fire.pass(1.3); }
   assert.equal(fire.level, 3);
   assert.deepEqual(seen.filter(Boolean), ['ignite', 'stronger', 'stronger']);
   const down = [];
-  for (let t = 0; t < 30; t += 0.1) down.push(fire.pass(0.1));
+  for (let t = 0; t < 60; t += 0.1) down.push(fire.pass(0.1));
   assert.deepEqual(down.filter(Boolean), ['weaker', 'weaker', 'out']);
 });
 
 test('fire is faster and pays more, and saves one touch of the land', () => {
   const run = flying();
   const cold = run.topSpeed;
-  run.fire.warmth = 1;
-  run.fire.add(0.1);
-  assert.ok(run.topSpeed > cold + 900);
+  run.fire.add(1);
+  assert.ok(run.topSpeed > cold + 800);
   run.earn(5);
   assert.equal(run.gained, 10);
   until(run, (r) => !r.heat);
@@ -190,11 +189,11 @@ test('the ceiling holds without fire', () => {
 
 test('a launch on fire breaks through, refuels and comes out above the next land', () => {
   const run = flying();
-  Object.assign(run.fire, { level: 1, fuel: 0.8 });
+  Object.assign(run.fire, { level: 1, heat: 1.5 });
   Object.assign(run, { launched: true, vx: 2500, vy: 5200 });
   until(run, (r) => r.floor.number === 2);
   assert.equal(run.floor.number, 2);
-  assert.equal(run.fire.fuel, 1);
+  assert.ok(run.fire.heat > 1.9);
   until(run, (r) => !r.emerging);
   until(run, (r) => r.vy < 0);
   assert.ok(!run.dead && run.height > 600);
@@ -224,6 +223,6 @@ test('good timing goes further than bad, and no crash is a trap', () => {
     return time / 30;
   };
   assert.ok(total(0.03) > 45);
-  assert.ok(total(0.2) < total(0.03) * 0.6);
+  assert.ok(total(0.25) < total(0.03) * 0.65);
   for (let seed = 1; seed <= 20; seed++) assert.notEqual(lastEscape(FEEL, seed, { timing: 0.2, maxTime: 40 }), null);
 });

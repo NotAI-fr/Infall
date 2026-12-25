@@ -1,84 +1,57 @@
-// The heat of the ball: how it is earned, how it burns and how it is lost.
-// Cold (0) to white hot (1), then on fire in three levels. Nothing here is
-// hidden from the player: the ball itself shows every step.
+// The heat of the ball, as one number from 0 to 4. At 1 it catches fire
+// (level 1), at 2 and 3 the fire goes up a level. Low cuts add heat, bad
+// swings and time take it away. The gauge around the ball shows exactly this.
 
 export const FIRE = {
-  // Before it catches fire: share of the way to fire
-  good: 0.24, perfect: 0.55, // a low cut, from just good enough to perfect
-  okay: 0.08, // cut in time, but not low
-  hang: 0.25, // lost by holding until the rope lets go by itself
-  waste: 0.12, // lost by letting go before the bottom
-  cool: 0.04, // lost per second
-
-  // While it burns: share of a full tank of fuel
+  good: 0.34, perfect: 0.6, // heat from a low cut, from just good enough to perfect
+  okay: 0.2, // from a cut in time, but not low
+  hang: 0.15, // lost by dragging the ball up until the rope lets go by itself
+  waste: 0.05, // lost by letting go well before the bottom, or too late
+  fade: [0.012, 0.06, 0.08, 0.1], // lost per second, by level
   levels: 3,
-  burn: [0.1, 0.13, 0.17], // used per second, by level
-  refuel: 0.9, // fuel from a cut, as a multiple of the heat it would give
-  spill: 1.4, // how much of the fuel beyond a full tank pushes to the next level
-  after: 0.45, // heat left when a fire goes out
+  head: 0.3, // a new level starts this far in, so it cannot slip straight back
+  smash: 0.6, // gained by breaking through a ceiling
+  after: 0.7, // left when the fire goes out, so it is soon lit again
 };
 
 export class Fire {
   constructor() {
-    this.warmth = 0; // 0 to 1, before the fire
+    this.heat = 0;
     this.level = 0; // 0 is not burning
-    this.fuel = 0; // 0 to 1, of this level
-    this.stoke = 0; // 0 to 1, on the way to the next level
   }
+
+  get warmth() { return Math.min(1, this.heat); }
+  get part() { return Math.min(1, this.heat - this.level); } // of the way to the next level
 
   // Each returns what happened: 'ignite', 'stronger', 'weaker', 'out' or null.
   add(heat) {
-    if (!this.level) {
-      this.warmth = Math.min(1, this.warmth + heat);
-      if (this.warmth < 1) return null;
-      this.level = 1;
-      this.fuel = 1;
-      this.stoke = 0;
-      return 'ignite';
-    }
-    const fuel = this.fuel + heat * FIRE.refuel;
-    this.fuel = Math.min(1, fuel);
-    if (this.level === FIRE.levels) return null;
-    this.stoke += Math.max(0, fuel - 1) * FIRE.spill;
-    if (this.stoke < 1) return null;
+    this.heat = Math.min(FIRE.levels + 1, this.heat + heat);
+    if (this.level === FIRE.levels || this.heat < this.level + 1) return null;
     this.level++;
-    this.stoke = 0;
-    return 'stronger';
+    this.heat = Math.max(this.heat, this.level + FIRE.head);
+    return this.level === 1 ? 'ignite' : 'stronger';
   }
 
   lose(heat) {
-    if (!this.level) {
-      this.warmth = Math.max(0, this.warmth - heat);
-      return null;
-    }
-    this.fuel -= heat;
-    if (this.fuel > 0) return null;
-    this.stoke = 0;
+    this.heat = Math.max(0, this.heat - heat);
+    if (this.heat >= this.level) return null;
     this.level--;
-    this.fuel = this.level ? 0.6 : 0;
-    this.warmth = FIRE.after;
-    return this.level ? 'weaker' : 'out';
+    if (this.level) return 'weaker';
+    this.heat = Math.min(this.heat, FIRE.after);
+    return 'out';
   }
 
   // quality 0 to 1: how low and how well timed the cut was.
   cut(quality) { return this.add(FIRE.good + (FIRE.perfect - FIRE.good) * quality); }
 
   // A launch takes a while, so the fire burns slower in the air.
-  pass(dt, flying) {
-    return this.lose((this.level ? FIRE.burn[this.level - 1] * (flying ? 0.35 : 1) : FIRE.cool) * dt);
-  }
+  pass(dt, flying) { return this.lose(FIRE.fade[this.level] * (flying ? 0.35 : 1) * dt); }
 
-  // Breaking through a ceiling fills it up and pushes it on.
-  smash() {
-    this.fuel = 1;
-    if (this.level < FIRE.levels) this.stoke = Math.min(0.9, this.stoke + 0.5);
-  }
+  smash() { return this.add(FIRE.smash); }
 
   // Touching the land while burning: the weakest fire goes out, a stronger one drops to it.
   touch() {
     this.level = this.level > 1 ? 1 : 0;
-    this.fuel = this.level ? 0.6 : 0;
-    this.stoke = 0;
-    this.warmth = this.level ? 1 : FIRE.after;
+    this.heat = this.level ? 1 + FIRE.head : FIRE.after;
   }
 }
