@@ -1,10 +1,12 @@
 // The looks, how each is earned, and which one is on. What is earned stays on
 // this phone. A look never changes how the game plays.
+import { dusk } from './dusk.js';
 import { echo } from './echo.js';
 import { invert } from './invert.js';
 import { exposure } from './exposure.js';
 
 export const LOOKS = [
+  { look: dusk },
   { look: echo },
   { look: invert, how: 'Reach floor 3', earned: (run) => run.floor.number >= 3 },
   { look: exposure, how: 'Reach full fire', earned: (run) => run.fire.level >= 3 },
@@ -16,7 +18,7 @@ export class Wardrobe {
     this.write = write;
     let saved = {};
     try { saved = JSON.parse(read()) || {}; } catch { /* nothing saved, or not readable */ }
-    this.open = new Set([LOOKS[0].look.id, ...(Array.isArray(saved.open) ? saved.open : [])]);
+    this.open = new Set([...LOOKS.filter((l) => !l.how).map((l) => l.look.id), ...(Array.isArray(saved.open) ? saved.open : [])]);
     this.on = this.has(saved.on) ? saved.on : LOOKS[0].look.id;
     this.fresh = new Set(); // earned and not worn yet
   }

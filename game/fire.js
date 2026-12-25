@@ -3,12 +3,12 @@
 // swings and time take it away. The gauge around the ball shows exactly this.
 
 export const FIRE = {
-  good: 0.34, perfect: 0.6, // heat from a low cut, from just good enough to perfect
-  okay: 0.2, // from a cut in time, but not low
+  good: 0.32, perfect: 0.6, // heat from a low cut, from just good enough to perfect
+  okay: 0.03, // from a cut in time, but not low
   hang: 0.15, // lost by dragging the ball up until the rope lets go by itself
   scrape: 0.25, // lost, at most, by hooking so late that the ball drags over the land
   waste: 0.05, // lost by letting go well before the bottom, or too late
-  fade: [0.012, 0.06, 0.08, 0.1], // lost per second, by level
+  fade: [0.012, 0.06, 0.11, 0.18], // lost per second, by level
   levels: 3,
   head: 0.3, // a new level starts this far in, so it cannot slip straight back
   smash: 0.6, // gained by breaking through a ceiling

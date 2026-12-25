@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
-const look = process.env.LOOK || 'echo'; // which look to measure
+const look = process.env.LOOK || 'dusk'; // which look to measure
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -28,7 +28,7 @@ try {
   const snap = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript((on) => {
-    if (on !== 'echo' && !localStorage.getItem('swing.looks')) localStorage.setItem('swing.looks', JSON.stringify({ open: [on], on }));
+    if (on !== 'dusk' && !localStorage.getItem('swing.looks.12')) localStorage.setItem('swing.looks.12', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
     const raf = window.requestAnimationFrame.bind(window);
@@ -41,9 +41,9 @@ try {
   await snap('ready');
 
   // A locked look cannot be put on, and choosing never starts a run.
-  if (look === 'echo') {
+  if (look === 'dusk') {
     await page.locator('#look-invert').tap({ force: true });
-    assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'echo');
+    assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'dusk');
   }
   assert.equal(await state(), 'ready');
 
@@ -68,8 +68,8 @@ try {
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
       const want = r.held
-        ? r.hooked && (r.slack >= 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + (r.heat ? (r.window + 8) / 57.3 : 0.1))
-        : r.vy < 0 && r.landing().time < 0.4;
+        ? r.hooked && r.angle < Math.atan(r.land.slopeAt(r.x)) + (r.heat && r.good % 3 === 0 ? (r.window + 8) / 57.3 : 0.15)
+        : r.vy < 0 && r.landing().time < 0.28;
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
@@ -117,8 +117,7 @@ try {
   assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'invert');
   assert.equal(await state(), 'dead', 'choosing a look does not start a run');
   await snap('picker');
-  await page.locator('#swing-Swoop').tap();
-  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Swoop');
+  await page.locator('#swing-New').tap();
   assert.equal(await state(), 'ready');
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play');
@@ -134,7 +133,6 @@ try {
   await page.locator('#reset').tap();
   assert.notEqual(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   await page.locator('#reset').tap(); // undo
-  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Swoop');
   await page.locator('#done').tap();
   await page.reload();
   assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
@@ -155,9 +153,9 @@ try {
   await snap('first-dead');
   await page.reload();
   assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 2400, 'the choice is remembered');
-  await page.locator('#swing-Skim').tap();
+  await page.locator('#swing-New').tap();
   await page.touchscreen.tap(180, 600);
-  assert.equal(await page.evaluate(() => [window.swing.state, window.swing.run.feel.shape].join()), 'play,Skim');
+  assert.equal(await page.evaluate(() => [window.swing.state, window.swing.run.feel.gravity > 2400].join()), 'play,true');
   assert.deepEqual(errors, []);
   console.log('Browser check passed');
 } finally {

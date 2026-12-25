@@ -1,4 +1,4 @@
-// Saved feel: 0.4.0, 2026-12-25. David: "it feels better". Full code: commit 854a337.
+// Saved feel: 0.4.0, 2026-12-25. David: "it feels better", and after playing it next to 0.11.0: "Earlier is good and it has something", "u can actually tell what's happening". Full code: commit 854a337.
 // Distances are in world units: a phone screen shows 1950 to 3000 units across.
 
 export const FEEL = {

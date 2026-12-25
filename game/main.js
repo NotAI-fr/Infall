@@ -1,6 +1,5 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
-import { SHAPES } from './feel.js';
 import { loadFeel, setupPanel } from './panel.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
@@ -13,17 +12,15 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = loadFeel();
-const wardrobe = new Wardrobe(() => load('swing.looks'), (text) => store('swing.looks', text));
+const wardrobe = new Wardrobe(() => {
+  const now = load('swing.looks.12'), old = load('swing.looks');
+  if (now || !old) return now;
+  try { return JSON.stringify({ open: JSON.parse(old).open }); } catch { return null; } // earned before Dusk: kept, but Dusk is on
+}, (text) => store('swing.looks.12', text));
 view.setLook(wardrobe.look);
-let best = 0;
+let best = Number(load('swing.best.12')) || 0;
 let on = true; // false while the first version is being played
 
-const setShape = (name) => {
-  feel.shape = name;
-  Object.assign(feel, SHAPES[name]);
-  best = Number(load(`swing.best.11.${name}`)) || 0;
-};
-setShape(Object.keys(SHAPES)[0]);
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -72,7 +69,7 @@ function tick(now) {
     }
     wardrobe.check(run);
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 7000), run.fire.level);
+    else sound.setWind(Math.min(1, run.speed / 4600), run.fire.level);
 
     if (tempo > 0.95) { // one heavy moment should not lower the detail for good
       frames++;
@@ -134,7 +131,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store(`swing.best.11.${feel.shape}`, best);
+    store('swing.best.12', best);
   }
 }
 
@@ -170,13 +167,12 @@ function between(yes) {
   swings.show(yes);
   picker.show(yes && on);
 }
-const swings = setupSwings([...Object.keys(SHAPES), 'Earlier'], (name) => {
-  store('swing.shape.11', name);
+const swings = setupSwings(['New', 'Earlier'], (name) => {
+  store('swing.version', name);
   thumb = null;
   first.stop();
   on = name !== 'Earlier';
   if (on) {
-    setShape(name);
     fresh();
     state = 'ready';
     redraw();
@@ -228,7 +224,7 @@ window.addEventListener('resize', redraw);
 
 fresh();
 redraw();
-swings.choose(load('swing.shape.11'));
+swings.choose(load('swing.version'));
 
 // For the automatic browser check.
 window.swing = { get run() { return on ? run : first.run; }, get state() { return on ? state : first.state; }, wardrobe };

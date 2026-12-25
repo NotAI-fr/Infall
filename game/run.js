@@ -24,8 +24,9 @@ export class Run {
     this.opening = true; // the first swing holds itself until the bottom
     this.held = false;
     this.hooked = false;
-    this.cx = this.cy = this.rope = 0;
-    this.slack = -1; // seconds of falling on a slack rope, or -1
+    this.cx = this.cy = 0; // the point in the sky it hangs from
+    this.rope = 0; // and its length
+    this.hurt = false; // scraped the land and not made up for it: a second scrape ends the run
     this.swing = null; // where the ball is on its swing
     this.lowest = -1; // height at the bottom of this swing, once passed
     this.slow = 1;
@@ -64,7 +65,6 @@ export class Run {
   }
   // What letting go now would do: 'early', 'cut', 'launch' or 'late'.
   get grip() {
-    if (this.slack >= 0) return 'early';
     if (this.lowest < 0) return this.angle * DEG > -this.feel.cutEarly ? 'cut' : 'early';
     const past = (this.angle - Math.atan(this.land.slopeAt(this.x))) * DEG;
     return past < this.window ? 'cut' : past < this.window + this.feel.launchWindow ? 'launch' : 'late';
@@ -93,12 +93,13 @@ export class Run {
 
   // A low cut: the lower and the closer to the bottom, the better.
   lowCut(low, timing) {
+    this.hurt = false;
     const quality = this.scraped ? 0 : 0.5 * low + 0.5 * timing;
     this.moves++;
     this.good++;
     this.streak++;
     this.word = quality > 0.68 ? 'Perfect' : 'Good';
-    this.surge(0.55 + 0.45 * quality);
+    this.surge(0.3 + 0.7 * quality);
     this.earn(quality > 0.68 ? 3 : 1);
     this.report(this.fire.cut(quality), 'good', quality);
   }
@@ -147,8 +148,9 @@ export class Run {
     this.above = makeFloor(this.seed, this.floor.number + 1, f);
     this.land = new Land(this.floor, this.x, this.y + FLOORS.crust);
     this.moved = oldLevel - this.land.levelAt(this.x); // for the camera
-    this.vy = Math.max(this.vy, Math.sqrt(2 * this.gravity * f.launchRise * (FLOORS.crust + 1100)));
+    this.vy = Math.max(this.vy, Math.sqrt(2 * this.gravity * f.launchRise * (FLOORS.crust + 800)));
     this.vx = Math.max(this.vx, 1800);
+    this.hurt = false;
     this.hooked = this.launched = this.gliding = false;
     this.emerging = true;
     this.steering = 0;
@@ -189,10 +191,8 @@ export class Run {
 
     const dt = real * this.slow;
     const s = this.speed;
-    // Going for height and falling from it may carry more speed than low flight.
-    const free = this.vy < 0 || this.launched;
-    const top = this.topSpeed * (free ? f.fallSpeed : 1);
-    if (s > top) {
+    const top = this.topSpeed * (this.launched ? f.launchSpeed : 1);
+    if (s > top && !(this.hooked && this.vy < 0)) { // a dive keeps everything it gains
       const k = 1 - (1 - top / s) * Math.min(1, f.fade * dt);
       this.vx *= k;
       this.vy *= k;
@@ -213,8 +213,11 @@ export class Run {
 
   get angle() { return this.hooked ? this.swing.angle : Math.atan2(this.vy, this.vx); } // of the path, upward from level
 
-  // The longest rope if it hooked now: faster means longer and wider.
-  get reach() { return (Math.max(this.speed, 800) * this.feel.ropeTime) / this.floor.weight; }
+  // Length of the rope if it hooked now: faster means longer and wider.
+  get reach() {
+    const f = this.feel;
+    return Math.min(f.ropeMax, Math.max(f.ropeMin, this.speed ** 2 / (f.ropeGrip * this.floor.weight)));
+  }
 
   // One step along a swing. The rope takes a moment to load, so the ball sinks
   // into the swing before it is pulled round.
@@ -230,7 +233,7 @@ export class Run {
 
   // A rope tightened by a late hook also loads faster: a hard yank.
   begin(rope) {
-    const load = Math.max(0.01, this.feel.ropeLoad * Math.min(1, (rope / this.reach) ** 2));
+    const load = Math.max(0.01, this.feel.ropeLoad * Math.min(1, rope / this.reach));
     return { x: this.x, y: this.y, speed: this.speed, angle: Math.atan2(this.vy, this.vx), since: 0, load };
   }
 
@@ -247,49 +250,31 @@ export class Run {
     return gap - BALL;
   }
 
-  // The rope picks its own length: as long as it can be while the ball still
-  // clears the land. A hold always catches, however late; a very late one
-  // just turns harder (see scrape). A hold that comes early first falls on a
-  // slack rope, so that swing still gets down low.
+  // The rope pulls at once, so holding early swings high and holding late
+  // swings low. A late one tightens until it just skims the land, down to a
+  // limit; later than that it scrapes (see scrape).
   press() {
     if (this.held) return;
     this.held = true;
     if (this.hooked) return; // the opening swing is still going
-    if (this.angle * DEG > this.feel.letGoAngle && !this.sliding) return;
+    const { angle } = this;
+    if (angle * DEG > this.feel.letGoAngle && !this.sliding) return;
+    this.rope = this.reach;
+    if (this.opening) { // as long as it can be while it clears the land
+      let long = 9000;
+      while (long > this.rope && this.trace(long) < 90) long *= 0.94;
+      this.rope = long;
+    }
+    const shortest = this.rope * this.feel.ropeTight;
+    while (this.rope > shortest && this.trace(this.rope) < 50) this.rope *= 0.92;
+    this.swing = this.begin(this.rope);
+    this.cx = this.x - Math.sin(angle) * this.rope;
+    this.cy = this.y + Math.cos(angle) * this.rope;
     this.hooked = true;
     this.lowest = -1;
-    this.scraped = this.gliding = false;
     this.steering = 0;
-    this.slack = 0;
-    this.swing = this.begin(this.reach);
-    if (this.opening || this.trace(this.reach) < this.feel.ropeLow * 2) this.catch();
+    this.scraped = this.gliding = false;
     this.tell?.('hook', 0.5);
-  }
-
-  catch() {
-    this.slack = -1;
-    let short = 60;
-    let long = this.opening ? 9000 : this.reach;
-    if (this.trace(long) < this.feel.ropeLow) {
-      for (let i = 0; i < 9; i++) {
-        const middle = (short + long) / 2;
-        if (this.trace(middle) < this.feel.ropeLow) long = middle; else short = middle;
-      }
-      long = short;
-    }
-    this.rope = long;
-    this.swing = this.begin(long);
-  }
-
-  // Falling on a slack rope until it can catch low, or for as long as it may.
-  fall(dt) {
-    const f = this.feel;
-    this.slack += dt;
-    this.vy -= this.gravity * f.slackWeight * dt;
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
-    this.swing.angle = Math.atan2(this.vy, this.vx);
-    if (this.slack > f.slackTime || this.trace(this.reach) < f.ropeLow * 2) this.catch();
   }
 
   // Letting go just past the bottom cuts the upward arc: low, forward and
@@ -311,7 +296,7 @@ export class Run {
         else this.weak('Too high', FIRE.okay);
       } else if (grip === 'launch') this.launch();
       else this.hang('Too late', FIRE.waste);
-    } else if (this.hooked && this.slack < 0 && this.swing.since > 0.12) this.weak('Too early', -FIRE.waste);
+    } else if (this.hooked && this.swing.since > 0.12) this.weak('Too early', -FIRE.waste);
     this.held = this.hooked = false;
   }
 
@@ -324,7 +309,7 @@ export class Run {
       land = Math.max(land, Math.atan2(this.land.ground(this.x + s * t) - this.land.ground(this.x), s * t));
     }
     this.gliding = true;
-    const to = land + (this.feel.cutAngle + this.feel.cutRise * this.power) / DEG;
+    const to = land + this.feel.cutAngle / DEG;
     this.steerTo = to;
     this.steering = this.feel.steer;
   }
@@ -365,7 +350,7 @@ export class Run {
 
   bottom(height) {
     this.lowest = Math.max(0, height);
-    this.tell?.('bottom', Math.min(1, this.speed / 5000));
+    this.tell?.('bottom', Math.min(1, this.speed / 3800));
     if (!this.launched) return;
     this.launched = false;
     const over = this.peak - this.floor.line;
@@ -376,12 +361,8 @@ export class Run {
     this.tell?.('bank', 1);
   }
 
-  // Gravity in free flight. A cut glides; launches and falls are heavy.
-  pull(vy) {
-    const f = this.feel;
-    if (this.gliding) return vy < 0 ? f.glideFall : f.glide;
-    return vy < 0 ? f.fallWeight : f.launchRise;
-  }
+  // Gravity in free flight, as a multiple.
+  pull(vy) { return vy < 0 ? this.feel.fallWeight : this.launched || this.emerging ? this.feel.launchRise : this.gliding ? this.feel.cutRise : 1; }
 
   // Where the ball will touch the land if nothing is done, and in how long.
   // On a rope it looks one swing ahead.
@@ -399,8 +380,8 @@ export class Run {
     return { x, time };
   }
 
-  // On the rope the land never ends the run. A hook that came too late drags
-  // the ball over the ground instead, which costs speed and some heat.
+  // A hook that came too late drags the ball over the ground, which costs
+  // speed and heat. Once is forgiven; again before a good cut ends the run.
   scrape(o) {
     const low = this.land.ground(this.x) + BALL + 12;
     if (this.y > low || this.emerging) return;
@@ -414,7 +395,8 @@ export class Run {
     this.lowest = 0;
     if (this.launched) this.bottom(0);
     if (hard < 0.12) return;
-    this.scraped = true;
+    if (this.hurt && !this.scraped && !this.heat) return this.end();
+    this.hurt = this.scraped = true;
     const change = this.fire.lose(FIRE.scrape * Math.min(1, hard));
     this.tell?.('scrape', Math.min(1, hard));
     if (change) this.tell?.(change, 1);
@@ -422,16 +404,11 @@ export class Run {
 
   move(dt) {
     const f = this.feel;
-    if (this.hooked && this.slack >= 0) this.fall(dt);
-    else if (this.hooked) {
+    if (this.hooked) {
       const { grip } = this;
       const o = this.swing;
       const down = o.angle < 0;
       Object.assign(o, { x: this.x, y: this.y, speed: this.speed });
-      if (o.angle > 0) { // tighter on the way up, so the release comes soon
-        const up = Math.min(this.rope, (this.reach * f.ropeUp) / f.ropeTime);
-        this.rope += (up - this.rope) * Math.min(1, dt * 8);
-      }
       this.turn(o, this.rope, dt);
       this.x = o.x;
       this.y = o.y;

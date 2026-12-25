@@ -1,56 +1,60 @@
 // Decides what is on screen. No drawing here, so the simulator sees the same.
-// The land stays at one height of the screen. The view stays close: how far
-// things move on the glass is what reads as speed and weight, and every bit of
-// zooming out takes some of it away. It widens only with lasting speed, and to
-// fit a launch.
+// This is the camera of 0.4.0: close to the land when low, wide when high, so
+// every dive swoops in, and slow to follow a surge, so the ball runs ahead.
+// New is that it makes room for speed, launches and the place you will land.
 
 const BASE = 0.74; // where the land sits, as a share of the screen height
-const BALL_AT = 0.17; // where the ball sits, as a share of the width
+const BALL_AT = 0.2; // where the ball sits, as a share of the width
+const NEAR = 1950; // world units across the screen when low,
+const FAR = 3000; // and when high
+const AHEAD = 0.44; // seconds of travel that always fit in front of the ball
 
 export class Camera {
   constructor(run, w = 360, h = 760) {
-    this.cruise = run.speed; // the speed the view has got used to
-    this.wide = this.goal(run, w, h);
-    this.rate = 0; // speed of the zoom, so it starts and stops gently
-    this.push = 0; // how far a surge carries the ball ahead of the view
+    this.cruise = run.vx; // the speed the view has got used to
+    this.push = 0; // how far a surge has carried the ball ahead of the view
+    this.punch = 0; // sudden widening by a surge, 1 at most
+    this.lift = 0; // how far the view has moved up
+    this.dip = 0; // how far the pull of a swing presses it down
     this.shift = 0; // world height still to be made up after a new floor
+    this.zoom = this.goal(run, w, h);
+    this.update(run, run.x, 0, w, h);
   }
 
   goal(run, w, h) {
-    const { near, far, ahead } = run.feel;
-    const fast = Math.max(0, Math.min(1, (this.cruise - 2600) / 3000));
-    const wide = (near + (far - near) * fast) * Math.max(1, Math.min(1.7, w / h));
-    // Coming down from a launch, the place where the ball lands has to show.
-    const drop = run.launched && run.vy < 0 ? run.landing().x - run.x : 0;
-    return Math.max(wide, this.tall(run, w, h), Math.max(this.cruise * ahead, run.vx * ahead * 0.9, drop) / (0.95 - BALL_AT));
-  }
-
-  // Width needed so that the highest point of this flight fits above the land.
-  tall(run, w, h) {
-    const up = !run.hooked && run.vy > 0 ? run.vy ** 2 / (2 * run.gravity * run.pull(1)) : 0;
-    const top = Math.min(run.y + up, run.roof(run.x)) - run.land.levelAt(run.x);
-    return (top * w) / (h * (BASE - 0.1));
+    const near = NEAR + (FAR - NEAR) * Math.min(1, Math.max(0, run.height - 250) / 1500);
+    const drop = run.launched && run.vy < 0 ? run.landing().x - run.x : 0; // where a launch comes down
+    const ahead = Math.max(this.cruise * AHEAD, run.vx * AHEAD * 0.85, drop) / (0.96 - BALL_AT);
+    return Math.max(near, ahead);
   }
 
   // Called when a new floor moves the land by this much.
   jump(by) { this.shift += by; }
 
   update(run, x, dt, w, h, hold = false) {
-    const goal = Math.log(this.goal(run, w, h) / this.wide);
-    const stiff = goal > 0 ? 5 : 2; // widens in time, closes in calmly
-    this.rate += (goal * stiff * stiff - 2 * stiff * this.rate) * Math.min(dt, 0.03);
-    this.wide *= Math.exp(this.rate * dt);
+    const ease = (rate) => 1 - Math.exp(-dt * rate);
+    const goal = this.goal(run, w, h);
+    this.zoom += (goal - this.zoom) * ease(goal > this.zoom ? 4 : 2.2);
+    this.punch *= Math.exp(-dt * 3.5);
+    const above = run.y - run.land.levelAt(run.x);
+    this.lift += ((above - 500) * 0.25 + Math.max(0, above - 1700) * 0.5 - this.lift) * ease(5);
+    this.pull = run.hooked ? Math.min(4, run.speed ** 2 / (run.rope * run.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
+    this.dip += (this.pull * 45 - this.dip) * ease(10);
 
-    this.cruise += (run.vx - this.cruise) * (1 - Math.exp(-dt * 1.3));
-    const push = Math.max(-0.05, Math.min(0.1, (run.vx - this.cruise) / 9000));
-    this.push += (push - this.push) * (1 - Math.exp(-dt * 7));
+    this.cruise += (run.vx - this.cruise) * ease(1.1);
+    // Never so far ahead that the land in front no longer shows in time.
+    const room = 0.96 - BALL_AT - (Math.max(0, run.vx) * 0.42) / this.zoom;
+    const push = Math.max(-0.1, Math.min(0.24, room, (run.vx - this.cruise) / 5200));
+    this.push += (push - this.push) * ease(9);
     if (!hold) this.shift *= Math.exp(-dt * 4);
 
-    this.k = w / this.wide; // screen points per world unit
+    this.k = Math.min(w / this.zoom, h / Math.max(2500, above * 1.25)) / (1 + 0.09 * this.punch); // screen points per world unit
+    this.wide = w / this.k;
     this.left = x - this.wide * (BALL_AT + this.push);
     this.right = this.left + this.wide;
-    this.base = h * BASE + (run.land.levelAt(x) + this.shift) * this.k;
-    // On a wide, low screen a launch can outrun the zoom: then the view goes up with it.
+    this.base = h * BASE + (run.land.levelAt(x) + this.shift + this.lift + this.dip) * this.k;
+    // From high up both the ball and the land below it stay in view.
+    this.base = Math.min(this.base, h * 0.94 + run.land.ground(x) * this.k);
     this.base = Math.max(this.base, h * 0.08 + run.y * this.k);
   }
 

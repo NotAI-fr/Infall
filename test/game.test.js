@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEL, SHAPES } from '../game/feel.js';
+import { FEEL } from '../game/feel.js';
 import { Run } from '../game/run.js';
 import { Fire, FIRE } from '../game/fire.js';
 import { Land } from '../game/land.js';
@@ -27,7 +27,7 @@ test('it hooks wherever the ball is, without losing speed', () => {
 test('letting go just past the bottom goes low and fast, late goes high', () => {
   const swing = (angle) => {
     const run = flying();
-    until(run, (r) => r.vy < 0 && r.landing().time < 0.42);
+    until(run, (r) => r.vy < 0 && r.landing().time < 0.25);
     run.press();
     until(run, (r) => r.grip === angle);
     const { speed } = run;
@@ -58,8 +58,8 @@ test('height comes from speed, and dragging the ball up the arc does not pay', (
     return run.y - from;
   };
   assert.ok(top(2600, 'launch') < 700);
-  assert.ok(top(5200, 'launch') > 2000);
-  assert.ok(top(5200, 'late') < top(5200, 'launch'));
+  assert.ok(top(4200, 'launch') > 1600);
+  assert.ok(top(4200, 'late') < top(4200, 'launch'));
 });
 
 test('holding on never goes round in circles', () => {
@@ -77,11 +77,11 @@ test('touching the land ends the run', () => {
   assert.ok(run.dead);
 });
 
-test('low cuts light the fire: two perfect or three good, or five okay ones', () => {
+test('low cuts light the fire: two perfect or three good, and high ones hardly count', () => {
   const cuts = (heat) => { const f = new Fire(); let n = 0; while (!f.level) { heat(f); n++; } return n; };
   assert.equal(cuts((f) => f.cut(1)), 2);
   assert.equal(cuts((f) => f.cut(0.5)), 3);
-  assert.equal(cuts((f) => f.add(FIRE.okay)), 5);
+  assert.ok(cuts((f) => f.add(FIRE.okay)) > 20);
 });
 
 test('a hanging swing never gives heat, and only costs some', () => {
@@ -129,10 +129,10 @@ test('a run opens fast and steep, and any first tap or hold swings low out of it
   for (let seed = 1; seed <= 100; seed++) {
     for (const hold of [0.05, 0.3, 99]) {
       const run = start(seed);
-      assert.ok(run.speed > 3500 && run.vy < -run.vx);
+      assert.ok(run.speed > 2800 && run.vy < -run.vx);
       run.press();
       until(run, (r) => { if (r.held && r.time > hold) r.release(); return r.lowest >= 0; });
-      assert.ok(!run.dead && run.lowest < FEEL.close && run.speed > 3500 && run.time < 1.2, `seed ${seed}: ${run.lowest} ${run.speed} ${run.time}`);
+      assert.ok(!run.dead && run.lowest < FEEL.close && run.speed > 3000 && run.time < 1.2, `seed ${seed}: ${run.lowest} ${run.speed} ${run.time}`);
       if (hold < 99) assert.ok(!run.hooked && run.score < 3);
     }
   }
@@ -217,15 +217,13 @@ test('speed comes in surges: every good cycle has a clear fast and slow part', (
 });
 
 test('a release bends the path, it never kinks it', () => {
-  for (const shape of Object.values(SHAPES)) {
-    let last = null, worst = 0;
-    play({ ...FEEL, ...shape }, 3, { thumb: 0.05, climb: 0, maxTime: 30, watch: (r) => {
-      const now = Math.atan2(r.vy, r.vx) * 57.3;
-      if (last !== null && !r.sliding && !r.scraped) worst = Math.max(worst, Math.abs(now - last));
-      last = now;
-    } });
-    assert.ok(worst < 6, `${worst} degrees in one step`);
-  }
+  let last = null, worst = 0;
+  play(FEEL, 3, { thumb: 0.05, climb: 0, maxTime: 30, watch: (r) => {
+    const now = Math.atan2(r.vy, r.vx) * 57.3;
+    if (last !== null && !r.sliding && !r.scraped) worst = Math.max(worst, Math.abs(now - last));
+    last = now;
+  } });
+  assert.ok(worst < 6, `${worst} degrees in one step`);
 });
 
 test('good timing goes further than bad', () => {
@@ -238,17 +236,15 @@ test('good timing goes further than bad', () => {
   assert.ok(total(0.25) < total(0.03) * 0.65);
 });
 
-test('a hold always catches: on the rope the land never ends a run, however late', () => {
-  for (const shape of Object.values(SHAPES)) {
-    for (let seed = 1; seed <= 40; seed++) {
-      for (const late of [0.4, 0.2, 0.1, 0.05]) {
-        const run = new Run({ ...FEEL, ...shape }, seed);
-        Object.assign(run, { opening: false, x: 4000, y: run.land.ground(4000) + 300 + seed * 60, vx: 1500 + seed * 120 });
-        until(run, (r) => r.vy < 0 && r.landing().time <= late);
-        run.press();
-        until(run, (r) => !r.hooked);
-        assert.ok(!run.dead && run.height > 0, `seed ${seed}, ${late} s before the land`);
-      }
+test('a hold always catches the first time, however late', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const late of [0.4, 0.2, 0.1, 0.05]) {
+      const run = new Run(FEEL, seed);
+      Object.assign(run, { opening: false, x: 4000, y: run.land.ground(4000) + 300 + seed * 60, vx: 1500 + seed * 120 });
+      until(run, (r) => r.vy < 0 && r.landing().time <= late);
+      run.press();
+      until(run, (r) => !r.hooked);
+      assert.ok(!run.dead && run.height > 0, `seed ${seed}, ${late} s before the land`);
     }
   }
   const run = flying(); // even a blink after touching it
@@ -258,40 +254,56 @@ test('a hold always catches: on the rope the land never ends a run, however late
   assert.equal(run.dead, false);
 });
 
-test('a hold that is a bit early still swings low', () => {
-  const lowest = (early) => {
+test('when you hold matters: early swings high, late swings low', () => {
+  const lowest = (lead) => {
     const run = flying();
-    Object.assign(run, { vx: 4500, vy: 700 });
-    until(run, (r) => r.vy < 0 && r.landing().time < early);
+    until(run, (r) => r.vy < 0 && r.landing().time < lead);
     run.press();
     until(run, (r) => r.lowest >= 0);
     return run.lowest;
   };
-  for (const early of [0.35, 0.5, 0.6]) assert.ok(lowest(early) < FEEL.close / 2);
+  assert.ok(lowest(0.2) < lowest(0.32) && lowest(0.32) < lowest(0.45));
+  assert.ok(lowest(0.2) < FEEL.close / 2);
+});
+
+test('one hold that is far too late is forgiven, a second one is not, and a good cut makes up for it', () => {
+  const tooLate = (run) => {
+    Object.assign(run, { hooked: false, held: false, vx: 1500, vy: -3500 });
+    run.y = run.land.ground(run.x) + 180;
+    run.press();
+    until(run, (r) => r.lowest >= 0);
+  };
+  const run = flying();
+  tooLate(run);
+  assert.ok(!run.dead && run.hurt);
+  run.lowCut(0.9, 0.9);
+  assert.ok(!run.hurt);
+  tooLate(run);
+  assert.ok(!run.dead);
+  tooLate(run);
+  assert.ok(run.dead);
 });
 
 test('the player sees the land in time, upright and sideways, at every level of fire', () => {
-  for (const shape of Object.values(SHAPES)) {
-    for (const [w, h] of [[360, 760], [780, 360]]) {
-      let falls = 0, seen = 0, ticks = 0, inside = 0;
-      const ahead = [];
-      for (let seed = 1; seed <= 12; seed++) {
-        play({ ...FEEL, ...shape }, seed, { thumb: 0.13, w, h, watch: (r, camera, look) => {
-          if (look) {
-            if (r.vy < 0 && look.spot.time > 0.36 && look.spot.time < 0.42) { falls++; if (look.visible) seen++; }
-            return;
-          }
-          if (r.emerging) return; // passing through the rock
-          ticks++;
-          const y = camera.sy(r.y);
-          if (y > 0 && y < h && camera.sy(r.land.ground(r.x)) < h) inside++;
-          if (ticks % 50 === 0) ahead.push((camera.right - r.x) / Math.max(300, r.vx));
-        } });
-      }
-      ahead.sort((a, b) => a - b);
-      assert.ok(seen / falls > 0.93, `landing in view 0.4 s before ${seen / falls}`);
-      assert.ok(inside / ticks > 0.97, `ball and land in view ${inside / ticks}`);
-      assert.ok(ahead[Math.floor(ahead.length * 0.5)] > 0.6, `sees ${ahead[Math.floor(ahead.length * 0.5)]} s ahead`);
+  for (const [w, h] of [[360, 760], [780, 360]]) {
+    let falls = 0, seen = 0, ticks = 0, inside = 0;
+    const ahead = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      play(FEEL, seed, { thumb: 0.13, w, h, watch: (r, camera, look) => {
+        if (look) {
+          if (r.vy < 0 && look.spot.time > 0.36 && look.spot.time < 0.42) { falls++; if (look.visible) seen++; }
+          return;
+        }
+        if (r.emerging) return; // passing through the rock
+        ticks++;
+        const y = camera.sy(r.y);
+        if (y > 0 && y < h && camera.sy(r.land.ground(r.x)) < h) inside++;
+        if (ticks % 50 === 0) ahead.push((camera.right - r.x) / Math.max(300, r.vx));
+      } });
     }
+    ahead.sort((a, b) => a - b);
+    assert.ok(seen / falls > 0.93, `landing in view 0.4 s before ${seen / falls}`);
+    assert.ok(inside / ticks > 0.97, `ball and land in view ${inside / ticks}`);
+    assert.ok(ahead[Math.floor(ahead.length * 0.5)] > 0.6, `sees ${ahead[Math.floor(ahead.length * 0.5)]} s ahead`);
   }
 });
