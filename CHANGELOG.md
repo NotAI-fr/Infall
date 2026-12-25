@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - 2026-12-25
+
+Fixed points interrupted speed instead of rewarding it, so they are gone. Two bare versions to compare:
+
+- Rope: hooks the sky anywhere; letting go just past the bottom keeps you low and makes you faster
+- Slopes: hold to dive into valleys, let go to fly off crests
+- A switch between them, with separate tuning numbers and best scores
+- The points version stays saved in commit `7e3b12c`
+
 ## 0.2.0 - 2026-12-25
 
 After David's first play: too samey, too plain, circling, no weight.

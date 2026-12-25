@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Swing</title>
-<meta name="claude:search" content="Swing, a one-thumb momentum game for a phone. Hold to hook the next point and swing, release to fly, and never touch the ground. Flat layered landscapes, from orange dunes to a night descent, that change along the run. An endless swinging, rope and flying game, with a hidden panel for tuning gravity, rope and speed.">
+<meta name="claude:search" content="Swing, a one-thumb momentum game for a phone. Two versions to compare: a rope that hooks the sky anywhere, and slopes to dive into and fly off. Flat layered landscapes, from orange dunes to a night descent, that change along the run. An endless swinging, rope and flying game, with a hidden panel for tuning gravity, rope and speed.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#101010);--ink:light-dark(#111,#f2f2f2);--mid:light-dark(#8a8a8a,#8c8c8c);--soft:light-dark(#e6e6e6,#262626);--accent:light-dark(#e2470f,#ff6a33)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -17,6 +17,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #panel output{font-variant-numeric:tabular-nums}
 #panel input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--accent)}
 #panel div:last-child{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:12px}
+#pick{position:fixed;inset:112px 0 auto;display:flex;justify-content:center;pointer-events:none;transition:opacity .15s}
+#pick button{pointer-events:auto;min-width:112px;border-color:#fff;color:#fff;background:#0009;border-radius:0}
+#pick button:first-child{border-radius:10px 0 0 10px;border-right:0}
+#pick button:last-child{border-radius:0 10px 10px 0;border-left:0}
+#pick button[aria-pressed=true]{background:#fff;color:#111}
+.playing #pick{opacity:0;visibility:hidden}
 button{min-height:48px;border:2px solid var(--ink);border-radius:10px;background:none;color:inherit;font:inherit}
 button#done{background:var(--ink);color:var(--bg)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -24,7 +30,8 @@ button#done{background:var(--ink);color:var(--bg)}
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Swing. Hold to hook the next point and swing, release to fly."></canvas>
+<canvas id="game" aria-label="Swing. One-thumb game: hold and release."></canvas>
+<div id="pick" role="group" aria-label="Version"><button value="rope">Rope</button><button value="slopes">Slopes</button></div>
 <section id="panel" aria-label="Feel settings" inert>
   <div id="sliders"></div>
   <div><button id="reset">Reset</button><button id="copy">Copy</button><button id="done">Done</button></div>

@@ -1,6 +1,6 @@
-// Simulated players. They decide like a person: they see the ball, pick a
-// moment, and their thumb lands early or late by a random amount.
-import { Run, STEP } from '../game/physics.js';
+// Simulated players. They see the ball and the land, decide like a person,
+// and their thumb acts late by a random amount.
+import { newRun, STEP, BALL } from '../game/run.js';
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -13,86 +13,77 @@ export function rng(seed) {
 }
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-// Would the ball be too low to be saved soon?
-const sinking = (run) => run.vy < 0 && run.height + run.vy * 0.15 < 420;
+// Angle between path and slope where the ball would land.
+function landing(run, held) {
+  let { x, y, vx, vy } = run;
+  const g = run.feel.gravity * (held ? run.feel.holdWeight : 1);
+  const dt = 1 / 40;
+  for (let i = 0; i < 120; i++) {
+    vy -= g * dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (y < run.land.ground(x) + BALL) return Math.abs(Math.atan2(vy, vx) - Math.atan(run.land.slopeAt(x)));
+  }
+  return 3;
+}
 
-// timing: typical thumb error in seconds. aim: how far past the point to let go, degrees.
-export function play(feel, seed, { timing, aim = 45, maxTime = 600, watch }) {
-  const run = new Run(feel, seed);
-  run.press(); // the tap that starts a run also hooks the first point
+const wants = {
+  rope(run, margin) {
+    if (run.held) return run.hooked && (run.angle < 0 || run.angle < Math.atan(run.land.slopeAt(run.x)) + 0.1);
+    return run.vy < 0 && run.gap(run.reach) < margin;
+  },
+  slopes(run) {
+    if (run.grounded) return run.land.slopeAt(run.x + run.vx * 0.06) < -0.04;
+    return landing(run, true) < landing(run, false);
+  },
+};
+
+// timing: typical lateness of the thumb in seconds.
+export function play(mode, feel, seed, { timing, maxTime = 300, watch }) {
+  const run = newRun(mode, feel, seed);
   const r = rng(seed * 7919 + 13);
-  let act = -1; // when the decided action happens
-  let error = 0;
-  let decided = false;
-  const plan = () => { decided = false; error = Math.abs(gauss(r)) * timing; };
-  plan();
-  let target = aim + gauss(r) * timing * 60;
+  let due = -1; // when the decided change happens
+  let look = 0;
+  run.press();
   while (!run.dead && run.time < maxTime) {
-    if (!decided) {
-      let go = false;
-      if (!run.held) {
-        go = (run.canHook() && run.catchAngle() < feel.cleanAngle * 0.8) || sinking(run);
-      } else if (run.hook >= 0 && run.catchLeft <= 0) {
-        const dx = run.x - run.course.xs[run.hook];
-        const dy = run.course.ys[run.hook] - run.y;
-        const past = (Math.atan2(dx, dy) * 180) / Math.PI;
-        go = run.vx > 0 && past > target;
-      }
-      if (go) { decided = true; act = run.time + error; }
+    if (due < 0 && run.time >= look) {
+      look = run.time + 1 / 60;
+      // People leave more room when they know their timing is loose.
+      if (wants[mode](run, 90 + run.speed * timing) !== run.held) due = run.time + Math.abs(gauss(r)) * timing;
     }
-    if (decided && run.time >= act) {
-      if (run.held) { run.release(); target = aim + gauss(r) * timing * 60; } else run.press();
-      plan();
+    if (due >= 0 && run.time >= due) {
+      if (run.held) run.release(); else run.press();
+      due = -1;
     }
     run.step(STEP);
-    if (watch) watch(run);
+    watch?.(run);
   }
   return run;
 }
 
-// Hangs at rest under point i, lets go, and tries to catch the next one.
-export function deadHangHop(feel, seed, i) {
-  const run = new Run(feel, seed);
-  run.course.need(i + 4);
-  run.next = i;
-  run.x = run.course.xs[i];
-  run.y = run.course.ys[i] - Math.min(feel.ropeRest, run.course.ropes[i]);
-  run.vx = run.vy = 0;
-  run.press();
-  let t = 0;
-  while (!run.dead && t < 6) {
-    run.step(STEP);
-    t += STEP;
-    if (run.x > run.course.xs[i + 1]) return true;
-  }
-  return false;
-}
+const copy = (run) => Object.assign(Object.create(Object.getPrototypeOf(run)), run);
 
-const copy = (run) => Object.assign(Object.create(Run.prototype), run);
-
-// Replays a lost run and asks: how long before the crash could one release
-// and one new hold still have carried the ball past it? Returns seconds, or null if never.
-export function lastEscape(feel, seed, player) {
+// Replays a lost run and asks: how long before the crash could one or two
+// changes of the thumb still have carried the ball past it? Null if never.
+export function lastEscape(mode, feel, seed, player) {
   const past = [];
   let n = 0;
-  play(feel, seed, { ...player, watch: (r) => {
+  play(mode, feel, seed, { ...player, watch: (r) => {
     if (n++ % 24 === 0) { past.push(copy(r)); if (past.length > 31) past.shift(); }
   } });
   const end = past.at(-1).time;
   for (const start of past.reverse()) {
-    const lets = start.held ? [0, 0.1, 0.2, 0.3, 0.45, 0.6, 99] : [0];
-    for (const letGo of lets) {
-      for (let wait = 0; wait <= 1; wait += 0.1) {
+    for (let first = 0; first <= 1; first += 0.1) {
+      for (const second of [0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 99]) {
         const run = copy(start);
         const t0 = run.time;
-        let stage = start.held ? 0 : 1;
-        while (!run.dead && run.time < end + 1) {
-          if (stage === 0 && run.time >= t0 + letGo) { run.release(); stage = 1; }
-          if (stage === 1 && run.time >= t0 + (start.held ? letGo : 0) + wait) { run.press(); stage = 2; }
+        let stage = 0;
+        while (!run.dead && run.time < end + 0.7) {
+          if (stage === 0 && run.time >= t0 + first) { stage = 1; if (run.held) run.release(); else run.press(); }
+          if (stage === 1 && run.time >= t0 + first + second) { stage = 2; if (run.held) run.release(); else run.press(); }
           run.step(STEP);
         }
         if (!run.dead) return end - t0;
-        if (letGo === 99) break;
       }
     }
   }
