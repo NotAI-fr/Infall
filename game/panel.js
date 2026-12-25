@@ -1,7 +1,7 @@
 // Hidden tuning panel. Changes apply at once and are remembered on this device.
 import { FEEL, SLIDERS } from './feel.js';
 
-const KEY = 'swing.feel.7';
+const KEY = 'swing.feel.9';
 const $ = (id) => document.getElementById(id);
 const show = (s, v) => String(Number(v.toFixed((String(s.step).split('.')[1] || '').length)));
 
@@ -47,7 +47,7 @@ export function setupPanel(feel, onClose) {
 
   $('reset').addEventListener('click', () => {
     const before = { ...feel };
-    Object.assign(feel, undo || FEEL);
+    for (const { key } of SLIDERS) feel[key] = (undo || FEEL)[key];
     undo = undo ? null : before;
     refresh();
     save();

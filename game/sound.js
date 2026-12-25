@@ -84,6 +84,10 @@ export function bank(heat) { // a big jump caught
   tone('sine', 140, 40, 0.4, 1);
   buzz(40);
 }
+export function scrape(level) { // dragged over the land
+  tone('sawtooth', 90, 45, 0.16, 0.2 + 0.4 * level);
+  buzz(10 + 25 * level);
+}
 export function weak() {
   tone('triangle', 150, 105, 0.14, 0.3);
 }

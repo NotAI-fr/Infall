@@ -25,11 +25,14 @@ export class Run {
     this.held = false;
     this.hooked = false;
     this.cx = this.cy = this.rope = 0;
+    this.slack = -1; // seconds of falling on a slack rope, or -1
     this.swing = null; // where the ball is on its swing
     this.lowest = -1; // height at the bottom of this swing, once passed
     this.slow = 1;
     this.time = 0;
     this.bonus = 0; // points from good moves
+    this.sliding = 0; // seconds on the land without a rope
+    this.gliding = false; // sent off low by a cut
     this.launched = false; // flung up by a late release, not yet caught
     this.peak = 0; // height reached since
     this.far = 0;
@@ -59,6 +62,7 @@ export class Run {
   }
   // What letting go now would do: 'early', 'cut', 'launch' or 'late'.
   get grip() {
+    if (this.slack >= 0) return 'early';
     if (this.lowest < 0) return this.angle * DEG > -this.feel.cutEarly ? 'cut' : 'early';
     const past = (this.angle - Math.atan(this.land.slopeAt(this.x))) * DEG;
     return past < this.window ? 'cut' : past < this.window + this.feel.launchWindow ? 'launch' : 'late';
@@ -87,7 +91,7 @@ export class Run {
 
   // A low cut: the lower and the closer to the bottom, the better.
   lowCut(low, timing) {
-    const quality = 0.5 * low + 0.5 * timing;
+    const quality = this.scraped ? 0 : 0.5 * low + 0.5 * timing;
     this.moves++;
     this.good++;
     this.streak++;
@@ -112,7 +116,7 @@ export class Run {
     const to = Math.atan(this.land.slopeAt(this.x + s * 0.2)) + 0.5;
     this.vx = Math.cos(to) * s;
     this.vy = Math.sin(to) * s;
-    this.hooked = this.launched = false;
+    this.hooked = this.launched = this.gliding = false;
     this.streak = 0;
     this.word = 'Saved';
     this.gained = 0;
@@ -142,13 +146,28 @@ export class Run {
     this.moved = oldLevel - this.land.levelAt(this.x); // for the camera
     this.vy = Math.max(this.vy, Math.sqrt(2 * this.gravity * (FLOORS.crust + 1100)));
     this.vx = Math.max(this.vx, 1800);
-    this.hooked = this.launched = false;
+    this.hooked = this.launched = this.gliding = false;
     this.emerging = true;
     const change = this.fire.smash();
     this.word = '';
     this.earn(5);
     this.tell?.('floor', 1);
     if (change) this.tell?.(change, 1);
+  }
+
+  // Down on the land with no rope: a blink of sliding, then it is over.
+  slide(dt) {
+    if (!this.sliding) this.tell?.('touch', 1);
+    this.sliding += dt;
+    const along = Math.atan(this.land.slopeAt(this.x));
+    const s = this.speed;
+    this.y = this.land.ground(this.x) + BALL;
+    this.vx = Math.cos(along) * s;
+    this.vy = Math.sin(along) * s;
+    if (this.sliding < this.feel.grace) return;
+    this.sliding = 0;
+    if (this.heat) this.burst();
+    else this.end();
   }
 
   end() {
@@ -188,13 +207,10 @@ export class Run {
     }
   }
 
-  get angle() { return this.swing ? this.swing.angle : 0; } // of the path, upward from level
+  get angle() { return this.hooked ? this.swing.angle : Math.atan2(this.vy, this.vx); } // of the path, upward from level
 
-  // Length of the rope if it hooked now: faster means longer and wider.
-  get reach() {
-    const f = this.feel;
-    return Math.min(f.ropeMax * this.floor.speed, Math.max(f.ropeMin, this.speed ** 2 / (f.ropeGrip * this.floor.speed * this.floor.weight)));
-  }
+  // The longest rope if it hooked now: faster means longer and wider.
+  get reach() { return (Math.max(this.speed, 800) * this.feel.ropeTime) / this.floor.weight; }
 
   // One step along a swing. The rope takes a moment to load, so the ball sinks
   // into the swing before it is pulled round.
@@ -210,7 +226,7 @@ export class Run {
 
   // A rope tightened by a late hook also loads faster: a hard yank.
   begin(rope) {
-    const load = Math.max(0.01, this.feel.ropeLoad * Math.min(1, rope / this.reach));
+    const load = Math.max(0.01, this.feel.ropeLoad * Math.min(1, (rope / this.reach) ** 2));
     return { x: this.x, y: this.y, speed: this.speed, angle: Math.atan2(this.vy, this.vx), since: 0, load };
   }
 
@@ -227,24 +243,48 @@ export class Run {
     return gap - BALL;
   }
 
-  // A late hook gets a tighter rope that just skims the land, down to a limit.
+  // The rope picks its own length: as long as it can be while the ball still
+  // clears the land. A hold always catches, however late; a very late one
+  // just turns harder (see scrape). A hold that comes early first falls on a
+  // slack rope, so that swing still gets down low.
   press() {
     if (this.held) return;
     this.held = true;
     if (this.hooked) return; // the opening swing is still going
-    const angle = Math.atan2(this.vy, this.vx);
-    if (angle * DEG > this.feel.letGoAngle) return;
-    this.rope = this.reach;
-    const shortest = this.rope * this.feel.ropeTight;
-    while (this.rope > shortest && this.trace(this.rope) < 50) this.rope *= 0.92;
-    // The opening swing gets a longer one, so it sweeps all the way down.
-    if (this.opening) while (this.trace(this.rope * 1.03) > 120) this.rope *= 1.03;
-    this.swing = this.begin(this.rope);
-    this.cx = this.x - Math.sin(angle) * this.rope;
-    this.cy = this.y + Math.cos(angle) * this.rope;
+    if (this.angle * DEG > this.feel.letGoAngle && !this.sliding) return;
     this.hooked = true;
     this.lowest = -1;
+    this.scraped = this.gliding = false;
+    this.slack = 0;
+    this.swing = this.begin(this.reach);
+    if (this.opening || this.trace(this.reach) < this.feel.ropeLow * 2) this.catch();
     this.tell?.('hook', 0.5);
+  }
+
+  catch() {
+    this.slack = -1;
+    let short = 60;
+    let long = this.opening ? 9000 : this.reach;
+    if (this.trace(long) < this.feel.ropeLow) {
+      for (let i = 0; i < 9; i++) {
+        const middle = (short + long) / 2;
+        if (this.trace(middle) < this.feel.ropeLow) long = middle; else short = middle;
+      }
+      long = short;
+    }
+    this.rope = long;
+    this.swing = this.begin(long);
+  }
+
+  // Falling on a slack rope until it can catch low, or for as long as it may.
+  fall(dt) {
+    const f = this.feel;
+    this.slack += dt;
+    this.vy -= this.gravity * f.slackWeight * dt;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.swing.angle = Math.atan2(this.vy, this.vx);
+    if (this.slack > f.slackTime || this.trace(this.reach) < f.ropeLow * 2) this.catch();
   }
 
   // Letting go just past the bottom cuts the upward arc: low, forward and
@@ -266,7 +306,7 @@ export class Run {
         else this.weak('Too high', FIRE.okay);
       } else if (grip === 'launch') this.launch();
       else this.hang('Too late', FIRE.waste);
-    } else if (this.hooked && this.swing.since > 0.12) this.weak('Too early', -FIRE.waste);
+    } else if (this.hooked && this.slack < 0 && this.swing.since > 0.12) this.weak('Too early', -FIRE.waste);
     this.held = this.hooked = false;
   }
 
@@ -278,6 +318,7 @@ export class Run {
     for (let t = 0.2; t <= 0.8; t += 0.2) {
       land = Math.max(land, Math.atan2(this.land.ground(this.x + s * t) - this.land.ground(this.x), s * t));
     }
+    this.gliding = true;
     const to = land + (this.feel.cutAngle + this.feel.cutRise * this.power) / DEG;
     this.vx = Math.cos(to) * s;
     this.vy = Math.sin(to) * s;
@@ -304,6 +345,7 @@ export class Run {
     const { speed, power, launchPath: to } = this;
     this.vx = Math.cos(to) * speed;
     this.vy = Math.sin(to) * speed;
+    this.gliding = false;
     this.launched = true;
     this.peak = 0;
     this.tell?.('launch', power);
@@ -329,19 +371,69 @@ export class Run {
     this.tell?.('bank', 1);
   }
 
+  // Gravity in free flight. A cut glides; launches and falls are heavy.
+  pull(vy) {
+    const f = this.feel;
+    if (this.gliding) return vy < 0 ? f.glideFall : f.glide;
+    return vy < 0 ? f.fallWeight : 1;
+  }
+
+  // Where the ball will touch the land if nothing is done, and in how long.
+  // On a rope it looks one swing ahead.
+  landing() {
+    if (this.hooked) return { x: this.x + this.vx * 0.7, time: 9 };
+    let { x, y, vy } = this;
+    const dt = 0.04;
+    let time = 0;
+    while (time < 4 && (vy > 0 || y > this.land.ground(x) + BALL)) {
+      vy -= this.gravity * this.pull(vy) * dt;
+      x += this.vx * dt;
+      y += vy * dt;
+      time += dt;
+    }
+    return { x, time };
+  }
+
+  // On the rope the land never ends the run. A hook that came too late drags
+  // the ball over the ground instead, which costs speed and some heat.
+  scrape(o) {
+    const low = this.land.ground(this.x) + BALL + 12;
+    if (this.y > low || this.emerging) return;
+    this.y = o.y = low;
+    const along = Math.atan(this.land.slopeAt(this.x)) + 0.02;
+    if (o.angle >= along) return;
+    const hard = along - o.angle;
+    o.speed *= Math.cos(hard);
+    o.angle = along;
+    o.since = o.load; // the rope is tight at once
+    this.lowest = 0;
+    if (this.launched) this.bottom(0);
+    if (hard < 0.12) return;
+    this.scraped = true;
+    const change = this.fire.lose(FIRE.scrape * Math.min(1, hard));
+    this.tell?.('scrape', Math.min(1, hard));
+    if (change) this.tell?.(change, 1);
+  }
+
   move(dt) {
     const f = this.feel;
-    if (this.hooked) {
+    if (this.hooked && this.slack >= 0) this.fall(dt);
+    else if (this.hooked) {
       const { grip } = this;
       const o = this.swing;
       const down = o.angle < 0;
       Object.assign(o, { x: this.x, y: this.y, speed: this.speed });
+      if (o.angle > 0) { // tighter on the way up, so the release comes soon
+        const up = Math.min(this.rope, (this.reach * f.ropeUp) / f.ropeTime);
+        this.rope += (up - this.rope) * Math.min(1, dt * 8);
+      }
       this.turn(o, this.rope, dt);
       this.x = o.x;
       this.y = o.y;
+      this.scrape(o);
       this.vx = Math.cos(o.angle) * o.speed;
       this.vy = Math.sin(o.angle) * o.speed;
-      if (down && o.angle >= 0) this.bottom(this.height);
+      if (down && o.angle >= 0 && this.lowest < 0) this.bottom(this.height);
       if (down && o.angle >= 0 && this.opening) this.open();
       if (grip === 'cut' && this.grip === 'launch' && this.heat) this.tell?.('ready', this.power);
       if (this.angle * DEG > f.letGoAngle) {
@@ -349,15 +441,12 @@ export class Run {
         this.hang('Held too long', FIRE.hang);
       }
     } else {
-      this.vy -= this.gravity * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      this.vy -= this.gravity * this.pull(this.vy) * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
     }
     if (this.emerging) this.emerging = this.height < BALL + 5;
-    else if (this.height <= BALL) {
-      this.y = this.land.ground(this.x) + BALL + 1;
-      if (this.heat) this.burst();
-      else this.end();
-    }
+    else if (!this.hooked && this.height <= BALL + (this.sliding ? 8 : 0)) this.slide(dt);
+    else this.sliding = 0;
   }
 }

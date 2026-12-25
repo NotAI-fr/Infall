@@ -6,6 +6,7 @@ export const FIRE = {
   good: 0.34, perfect: 0.6, // heat from a low cut, from just good enough to perfect
   okay: 0.2, // from a cut in time, but not low
   hang: 0.15, // lost by dragging the ball up until the rope lets go by itself
+  scrape: 0.25, // lost, at most, by hooking so late that the ball drags over the land
   waste: 0.05, // lost by letting go well before the bottom, or too late
   fade: [0.012, 0.06, 0.08, 0.1], // lost per second, by level
   levels: 3,
@@ -49,9 +50,9 @@ export class Fire {
 
   smash() { return this.add(FIRE.smash); }
 
-  // Touching the land while burning: the weakest fire goes out, a stronger one drops to it.
+  // Touching the land while burning costs one level.
   touch() {
-    this.level = this.level > 1 ? 1 : 0;
-    this.heat = this.level ? 1 + FIRE.head : FIRE.after;
+    this.level--;
+    this.heat = this.level ? this.level + FIRE.head : FIRE.after;
   }
 }
