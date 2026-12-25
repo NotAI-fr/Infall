@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 - 2026-12-25
+
+- A hold always catches: the rope fits its length to the land, so a run never ends while you are on it. Before, most crashes did
+- New camera: the land stays at one height and the view reaches about 1 second ahead instead of 0.6
+- Two swings to compare, Low and Deep
+- No text, numbers, ring, arrow, dashed line or screen edges during a run. Fire shows in the ball, trail, rope, sky and the lit edge of the land
+- The next floor can be seen above the ceiling
+- Touching the land on fire costs one level, not all but one
+- Simulated players now see only what is on screen
+
 ## 0.8.0 - 2026-12-25
 
 - Fire is easier to light: okay releases give more, letting go slightly before the bottom counts, heat fades much slower and mistakes cost less

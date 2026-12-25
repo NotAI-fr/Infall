@@ -1,5 +1,6 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
+import { SHAPES } from './feel.js';
 import { loadFeel, setupPanel } from './panel.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
@@ -9,7 +10,10 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = loadFeel();
-let best = Number(load('swing.best.7')) || 0;
+let best = Number(load('swing.best.9')) || 0;
+
+const setShape = (name) => { feel.shape = name; Object.assign(feel, SHAPES[name]); };
+setShape(SHAPES[load('swing.shape')] ? load('swing.shape') : 'Low');
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -84,9 +88,11 @@ function heard(event, strength) {
     view.levelUp(run);
     view.jolt(8 + 5 * run.fire.level);
     sound.ignite(run.fire.level);
-    tempo = Math.min(tempo, 0.35);
+  } else if (event === 'scrape' || event === 'touch') {
+    view.grind(run, strength);
+    if (event === 'scrape') view.jolt(5 * strength);
+    sound.scrape(strength);
   } else if (event === 'weak' || event === 'bump') {
-    view.speak();
     if (event === 'bump') view.jolt(9);
     sound[event]();
   } else if (event === 'weaker' || event === 'out') {
@@ -116,7 +122,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store('swing.best.7', best);
+    store('swing.best.9', best);
   }
 }
 
@@ -149,7 +155,19 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.wake();
   if (thumb !== null) return;
-  if (e.clientY < 90 && Math.abs(e.clientX - window.innerWidth / 2) < 80) { // the score
+  if (state !== 'play') {
+    const name = view.swingAt(e.clientX, e.clientY);
+    if (name && state !== 'paused') {
+      setShape(name);
+      store('swing.shape', name);
+      fresh();
+      state = 'ready';
+      settle = 0.1;
+      wakeLoop();
+      return;
+    }
+  }
+  if (e.clientY < 90) { // the top of the screen
     pause();
     openPanel();
     return;

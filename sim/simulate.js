@@ -1,52 +1,44 @@
-// npm run simulate [runs]   Plays many runs and reports whether the game is fair and fast.
-import { FEEL } from '../game/feel.js';
-import { play, lastEscape } from './bots.js';
+// Plays many runs as people of different skill and prints whether the game is
+// fair to them: could they see the land in time, and did a hold always catch?
+// Run: node sim/simulate.js [runs per player] [Low or Deep]
+import { FEEL, SHAPES } from '../game/feel.js';
+import { playAsPerson } from './person.js';
 
-const runs = Number(process.argv[2] || 300);
-const LIMIT = 180;
-const at = (list, p) => list[Math.min(list.length - 1, Math.floor(list.length * p))];
-const PLAYERS = {
-  sharp: { timing: 0.03 },
-  'sharp climber': { timing: 0.03, climb: 0.5 },
-  steady: { timing: 0.07 },
-  'steady climber': { timing: 0.07, climb: 0.5 },
-  casual: { timing: 0.12, climb: 0.2 },
-  clumsy: { timing: 0.2, climb: 0.2 },
-};
+const runs = Number(process.argv[2]) || 100;
+const shapes = process.argv[3] ? [process.argv[3]] : Object.keys(SHAPES);
+const PLAYERS = [ // usual timing error of the thumb, in seconds
+  ['sharp', { thumb: 0.07 }], ['average', { thumb: 0.13 }], ['loose', { thumb: 0.19 }], ['very loose', { thumb: 0.26 }],
+];
+const at = (list, share) => list.sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] ?? NaN;
+const three = (list, digits = 0) => [0.1, 0.5, 0.9].map((p) => at(list, p).toFixed(digits)).join(' / ');
 
-console.log(`${runs} runs per player, each stopped after ${LIMIT} s`);
-for (const [name, player] of Object.entries(PLAYERS)) {
-  const times = [];
-  let time = 0, distance = 0, sky = 0, good = 0, moves = 0, fastest = 0, hot = 0, top = 0, first = 0, fires = 0, points = 0;
-  const floors = [];
-  for (let seed = 1; seed <= runs; seed++) {
-    let lit = false;
-    const run = play(FEEL, seed, { ...player, maxTime: LIMIT, watch: (r) => {
-      if (r.high) sky++;
-      if (r.heat) hot++;
-      if (r.fire.level === 3) top++;
-      if (r.heat && !lit) { lit = true; first += r.time; fires++; }
-      fastest = Math.max(fastest, r.speed);
-    } });
-    times.push(run.time);
-    time += run.time;
-    distance += run.far;
-    good += run.good;
-    moves += run.moves;
-    points += run.score;
-    floors.push(run.floor.number);
+console.log(`${runs} runs per player, stopped after 90 s. Three numbers are the low, middle and high of the runs.`);
+for (const shape of shapes) {
+  const feel = { ...FEEL, ...SHAPES[shape] };
+  for (const [name, player] of PLAYERS) {
+    const life = [], floors = [], first = [], ahead = [], swings = [], levels = [0, 0, 0, 0];
+    let spots = 0, seen = 0, crashed = 0, holding = 0, ticks = 0;
+    for (let seed = 1; seed <= runs; seed++) {
+      let lit = false, was = false, from = -1, n = 0;
+      const run = playAsPerson(feel, seed, { ...player, watch: (r, camera, look) => {
+        if (look) {
+          if (r.vy < 0 && look.spot.time > 0.5 && look.spot.time < 0.7) { spots++; if (look.visible) seen++; }
+          return;
+        }
+        if (r.hooked && !was) { if (from >= 0) swings.push(r.time - from); from = r.time; }
+        was = r.hooked;
+        if (r.heat && !lit) { lit = true; first.push(r.time); }
+        if (n++ % 24) return;
+        ticks++;
+        levels[r.fire.level]++;
+        ahead.push((camera.right - r.x) / Math.max(300, r.vx));
+      } });
+      life.push(run.time);
+      floors.push(run.floor.number);
+      if (run.dead) { crashed++; if (run.hooked) holding++; }
+    }
+    console.log(`${shape.padEnd(5)}${name.padEnd(11)}lasts ${three(life)} s, floor ${three(floors)}, first fire ${at(first, 0.5).toFixed(0)} s, `
+      + `time at fire 0 to 3: ${levels.map((v) => Math.round((100 * v) / ticks)).join(' / ')}%, a swing every ${three(swings, 1)} s, `
+      + `sees ${three(ahead, 2)} s ahead, landing in view 0.6 s before: ${((100 * seen) / spots).toFixed(0)}%, crashed ${crashed}, of which on the rope ${holding}`);
   }
-  times.sort((a, b) => a - b);
-  const share = (n) => `${((100 * n) / 240 / time).toFixed(0)}%`;
-  console.log(`${name.padEnd(14)} survives ${[0.1, 0.5, 0.9].map((p) => at(times, p).toFixed(0)).join(' / ')} s, `
-    + `forward speed ${(distance / time).toFixed(0)}, fastest ${fastest.toFixed(0)}, good moves ${((100 * good) / moves).toFixed(0)}%, `
-    + `${(moves / time).toFixed(2)} moves per s, ${(points / time * 60).toFixed(0)} points per minute, on fire ${share(hot)} (level 3 ${share(top)}), first fire after ${(first / fires).toFixed(0)} s in ${((100 * fires) / runs).toFixed(0)}% of runs, above the line ${share(sky)}, floor ${[0.1, 0.5, 0.9].map((p) => at(floors.sort((a, b) => a - b), p)).join(' / ')}`);
 }
-let trapped = 0;
-let crashes = 0;
-for (let seed = 1; crashes < 100 && seed <= 300; seed++) {
-  if (!play(FEEL, seed, { timing: 0.2, maxTime: 60 }).dead) continue;
-  crashes++;
-  if (lastEscape(FEEL, seed, { timing: 0.2, maxTime: 60 }) === null) trapped++;
-}
-console.log(`crashes replayed: ${crashes}, no way out in the last 3 s: ${trapped}`);

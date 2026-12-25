@@ -58,8 +58,8 @@ try {
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
       const want = r.held
-        ? r.hooked && (r.angle < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + (r.heat ? (r.window + 8) / 57.3 : 0.1))
-        : r.vy < 0 && r.trace(r.reach) < 280;
+        ? r.hooked && (r.slack >= 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + (r.heat ? (r.window + 8) / 57.3 : 0.1))
+        : r.vy < 0 && r.landing().time < 0.4;
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
@@ -95,7 +95,16 @@ try {
   console.log(`Breaking through: ${broke.length} frames in 0.7 s, middle ${broke[broke.length >> 1].toFixed(1)} ms, worst ${broke.at(-1).toFixed(1)} ms`);
   assert.ok(broke[broke.length >> 1] < 8);
 
-  // Hidden panel: opens from the score, changes the feel, is remembered.
+  // The two swings: a tap between runs switches, and is remembered.
+  if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(235, 36);
+  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Deep');
+  assert.equal(await state(), 'ready');
+  await page.touchscreen.tap(180, 600);
+  assert.equal(await state(), 'play');
+
+  // Hidden panel: opens from the top of the screen in a run, changes the feel, is remembered.
   if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
   await page.touchscreen.tap(180, 45);
   await page.waitForTimeout(400);
@@ -106,6 +115,7 @@ try {
   await page.locator('#reset').tap();
   assert.notEqual(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   await page.locator('#reset').tap(); // undo
+  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Deep');
   await page.locator('#done').tap();
   await page.reload();
   assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
