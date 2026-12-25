@@ -1,59 +1,74 @@
 // Every number that decides how Swing feels lives in this file.
-// Distances are in world units: a phone screen shows 1950 to 3000 units across, more in a launch.
-// The base is 0.4.0 (versions/0.4.0.js); compare with it before changing these.
+// Distances are in world units: a phone screen shows 1400 to 4200 units across.
+// The swing is that of 0.4.0 (first/), which David prefers. What is marked "fix"
+// takes out its faults: jerks, stalls and unwanted trips into the sky.
 
 export const FEEL = {
   // Gravity
   gravity: 2400, // downward pull, units per second squared
-  fallWeight: 2.2, // gravity multiplier on the way down
-  cutRise: 1.4, // the same going up after a low cut, so the next swing comes soon
-  launchRise: 1.15, // the same going up after a launch
+  fallWeight: 1.8, // gravity multiplier on the way down
 
   // Rope
-  ropeGrip: 8000, // how hard the rope turns you; higher gives tighter swings
-  ropeLoad: 0.15, // seconds the rope takes to load up before it pulls fully
+  ropeGrip: 7000, // how hard the rope turns you; higher gives tighter swings
+  ropeLoad: 0.2, // seconds the rope takes to load up before it pulls fully
   ropeMin: 420, // shortest and longest rope
-  ropeMax: 3200,
-  ropeTight: 0.3, // a late hook may tighten the rope to this share to skim the land; any later scrapes
-  grace: 0.13, // seconds the ball slides over the land before it counts, so a hold a blink late still saves it
-  letGoAngle: 65, // degrees upward where the rope lets go by itself
-  cutEarly: 8, // degrees before the bottom where letting go already counts as a cut
+  ropeMax: 2400,
+  ropeTight: 0.3, // a late hook may tighten the rope to this share to skim the land
+  letGoAngle: 33, // degrees upward where the rope lets go by itself (fix, was 65)
+  diveTo: 230, // fix: a hold that would swing higher than this over the land dives first
+  diveWeight: 4, // how sharply it dives, as a multiple of gravity; it adds no extra speed
+  payOut: 0.28, // fix: past the bottom the rope pays out, so the cut window lasts this many seconds at any speed
   cutWindow: 26, // degrees past the bottom where letting go still cuts the upward arc
-  cutAngle: 14, // the low forward angle, over the land, that a cut sends you off at
-  steer: 0.1, // seconds a release takes to turn the ball to its new path, so there is no kink
-  launchWindow: 24, // degrees after the cut window where letting go sends you up
-  launchAngle: [30, 60], // the angle it sends you up at, from no power to full power
-  powerFrom: 2500, // speed where launches start to gain power,
-  powerFull: 3900, // and where they have it all
+  cutAngle: 15, // the low forward angle, over the land, that a cut sends you off at
+  bend: 1.3, // fix: letting go bends the path at this multiple of the turn the rope had, never at once
+  spill: -15, // fix: letting go before the bottom levels the path to this many degrees, so a tap is no nosedive
+  lift: [120, 900], // fix: a late release rises about this far at most, at no pace and at full pace
   close: 500, // the bottom of a swing must be this near the land to add speed
 
   // Speed
-  startSpeed: 3000, // every run opens in a dive at this speed,
-  startAngle: 55, // this many degrees down a mountainside
-  topSpeed: 2200, // cruising speed; anything above it fades, except in a dive
-  launchSpeed: 1.3, // a launch may carry this many times the cruising speed
+  startSpeed: 3500, // every run opens in a dive at this speed,
+  startAngle: 42, // this many degrees down
+  topSpeed: 2200, // cruising speed at no pace; anything above it fades, except in a dive
+  paceSpeed: 2800, // full pace adds this much cruising speed
   fade: 1.5, // share of the extra speed that fades per second
-  surge: 1300, // burst of speed from a perfect cut, which then fades
-  warmSpeed: 250, // extra cruising speed just before the ball catches fire
-  gameSpeed: 1, // speed of time itself
+  surge: 600, // burst of speed from a good cut, which then fades
+  edgeSurge: 1700, // extra burst from a swing on the very edge
 
-  // Fire (how it is earned and lost is in fire.js)
-  fireSpeed: [450, 800, 1200], // extra cruising speed while burning, by level
-  fireSurge: 1.4, // surge at the moment the fire goes up a level, as a multiple
-  fireWindow: 4, // extra degrees of cut window
+  // Edge: 0 for a swing that only just counts as low, 0.4 for one that skims
+  // the land on a full rope, up to 1 for the latest hold that still saves you
+  paceSafe: 0.4, // the pace that cuts with no edge can build up to; edge 1 leads to full pace
+  paceStep: 0.3, // share of the way there that one good cut takes you
+  paceHigh: 0.05, // pace lost by a swing that does not count as low
+  paceBad: 0.5, // share of the pace lost by hanging on too long
+  rest: 1.1, // seconds between two cuts for the full reward; faster ones earn a smaller share
+  razor: 0.6, // from this much edge on, the game reacts: sparks, a hit, a sound of its own
+
+  gameSpeed: 1, // speed of time itself
 
   // Sky
   highLine: 1300, // height of the high line above the valleys
-  skySlow: 0.88, // speed of time above the high line
+
+  // View
+  viewLow: 1950, // world units across the screen, at the least, in flight
+  viewHigh: 4200, // and high up
+  ahead: 0.45, // seconds of travel that always show in front of the ball in flight
+  dive: 0.7, // the view closes in to this share of that at the bottom of a swing
+};
+
+// Two strengths of the same game, to play next to each other.
+export const VERSIONS = {
+  Razor: {},
+  Wild: { paceSpeed: 4200, paceStep: 0.35, surge: 700, edgeSurge: 2300, dive: 0.56, ahead: 0.42 },
 };
 
 // The numbers shown as sliders in the hidden panel.
 export const SLIDERS = [
   { key: 'gravity', name: 'Gravity', min: 1000, max: 5000, step: 50 },
-  { key: 'fallWeight', name: 'Fall weight', min: 1, max: 3.5, step: 0.1 },
+  { key: 'fallWeight', name: 'Fall weight', min: 1, max: 3, step: 0.1 },
   { key: 'ropeGrip', name: 'Rope grip', min: 3000, max: 12000, step: 250 },
   { key: 'ropeLoad', name: 'Rope stretch', min: 0.02, max: 0.5, step: 0.02 },
-  { key: 'topSpeed', name: 'Cruising speed', min: 1200, max: 4000, step: 50 },
-  { key: 'surge', name: 'Surge', min: 0, max: 2500, step: 50 },
+  { key: 'paceSpeed', name: 'Speed to build', min: 0, max: 6000, step: 100 },
+  { key: 'edgeSurge', name: 'Edge surge', min: 0, max: 3000, step: 50 },
+  { key: 'dive', name: 'Zoom at the bottom', min: 0.4, max: 1, step: 0.02 },
   { key: 'gameSpeed', name: 'Game speed', min: 0.6, max: 1.6, step: 0.05 },
 ];

@@ -1,0 +1,63 @@
+// A simulated thumb. hold(run) decides when to press, go(run) when to let go.
+// thumb is its usual timing error in seconds.
+import { Run, STEP, BALL } from '../game/run.js';
+
+function rng(seed) { // mulberry32
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Seconds until the ball touches the land if nothing is done.
+export function untilLand(run) {
+  const f = run.feel, d = 0.01;
+  let { x, y, vy } = run, t = 0;
+  while (t < 3 && (vy > 0 || y > run.land.ground(x) + BALL)) {
+    vy -= f.gravity * (vy < 0 ? f.fallWeight : 1) * d;
+    x += run.vx * d;
+    y += vy * d;
+    t += d;
+  }
+  return t;
+}
+
+const after = (angle) => (r) => r.lowest >= 0 && r.angle > angle;
+// lead: holds this many seconds before the land. Lets go about 7 degrees past the bottom.
+export const timed = (lead) => ({ hold: (r, off) => r.vy < 0 && untilLand(r) < lead + off, go: after(0.12) });
+// The odd things thumbs do.
+export const SLOPPY = {
+  'very early hold': { hold: (r) => r.vy < 0, go: after(0.12) },
+  'hold while rising': { hold: (r, off, free) => free > 0.05, go: after(0.12) },
+  'very late hold': timed(0.15),
+  'late release': { hold: timed(0.24).hold, go: after(0.55) },
+  'holds right through': { hold: timed(0.24).hold, go: (r) => r.lowest >= 0 && !r.hooked },
+  'never lets go': { hold: () => true, go: () => false },
+  'quick taps': { hold: timed(0.3).hold, go: (r, held) => held > 0.08 },
+  mashing: { hold: (r, off, free) => free > 0.1, go: (r, held) => held > 0.12 },
+};
+
+export function play(feel, seed, { hold, go }, { thumb = 0, maxTime = 60, watch } = {}) {
+  const run = new Run(feel, seed), random = rng(seed * 7919 + 13);
+  const error = () => thumb * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  let off = error(), since = 0;
+  run.press();
+  run.release();
+  while (!run.dead && run.time < maxTime) {
+    since += STEP;
+    if (!run.opening) {
+      if (run.held ? go(run, since) : !run.hooked && hold(run, off, since)) {
+        if (run.held) run.release(); else run.press();
+        since = 0;
+        off = error();
+      }
+    }
+    run.step();
+    watch?.(run);
+  }
+  return run;
+}
