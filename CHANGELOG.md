@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 - 2026-12-25
+
+- The swing is rebuilt to be heavier and faster to look at. 0.9.0 had pulled the view back so far that everything crossed the screen at almost half the speed of 0.4.0, with about 40% of its visible pull
+- Closer view that stays steady, and widens only as far as needed to show half a second ahead
+- Heavier falls, a rope that pulls sooner and harder, and shorter flights after a low cut
+- Letting go bends the path smoothly instead of kinking it
+- Three swings to compare: Skim, Swoop and Earlier (0.4.0 as it was). Low and Deep are gone
+- Fire adds less speed than before, so the land stays readable at full fire
+- Speed lines and background move with the land at any zoom. Dust when skimming, and the ball stretches with speed
+- Echo: marks in the land no longer shimmer, and its copies rise less so the ground reads lower. Exposure: lines of light stay on the land
+
 ## 0.10.0 - 2026-12-25
 
 - Three looks that change how the whole game is drawn. Echo is on at first. Reaching floor 3 earns Invert, reaching full fire earns Exposure

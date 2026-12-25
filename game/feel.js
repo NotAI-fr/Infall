@@ -1,30 +1,32 @@
 // Every number that decides how Swing feels lives in this file.
-// Distances are in world units: a phone screen shows 1900 to 4400 units across.
+// Distances are in world units: a phone screen shows 2500 to 3700 units across, more in a launch.
 
 export const FEEL = {
   // Gravity
-  gravity: 2700, // downward pull, units per second squared
-  fallWeight: 1.8, // gravity multiplier on the way down
+  gravity: 2700, // downward pull, units per second squared; the rest multiplies it
+  launchRise: 1.6, // going up after a launch
+  fallWeight: 2.6, // falling after a launch
 
   // Rope
-  ropeTime: 0.8, // length of the longest rope, in seconds of travel; shorter turns you harder
-  ropeUp: 0.6, // the same on the way up, after the bottom
+  ropeTime: 0.35, // length of the longest rope, in seconds of travel; shorter turns you harder
+  ropeUp: 0.5, // the same on the way up, after the bottom
   ropeLow: 90, // the rope picks its length so the ball passes this far above the land
   slackTime: 0.4, // seconds an early hold may first fall on a slack rope,
-  slackWeight: 2.4, // and how heavy the ball is meanwhile
-  ropeLoad: 0.2, // seconds the rope takes to load up before it pulls fully
+  slackWeight: 4, // and how heavy the ball is meanwhile: a hold is a plunge
+  ropeLoad: 0.08, // seconds the rope takes to load up before it pulls fully
   grace: 0.14, // seconds the ball slides over the land before it counts, so a hold a blink late still saves it
   letGoAngle: 65, // degrees upward where the rope lets go by itself
   cutEarly: 10, // degrees before the bottom where letting go already counts as a cut
   cutWindow: 26, // degrees past the bottom where letting go still cuts the upward arc
-  glide: 0.5, // gravity after a cut, going up and
-  glideFall: 1.8, // coming down
-  cutAngle: 10, // the low forward angle, over the land, that a cut sends you off at
+  glide: 1.8, // going up after a cut
+  glideFall: 2.6, // coming down after a cut
+  steer: 0.14, // seconds a release takes to turn the ball to its new path, so there is no kink
+  cutAngle: 14, // the low forward angle, over the land, that a cut sends you off at
   cutRise: 0, // extra degrees of a cut at full power, so your arcs grow with speed
   launchWindow: 24, // degrees after the cut window where letting go sends you up
   launchAngle: [30, 60], // the angle it sends you up at, from no power to full power
-  powerFrom: 3000, // speed where launches start to gain power,
-  powerFull: 5000, // and where they have it all
+  powerFrom: 2700, // speed where launches start to gain power,
+  powerFull: 4500, // and where they have it all
   close: 500, // the bottom of a swing must be this near the land to add speed
 
   // Speed
@@ -33,14 +35,19 @@ export const FEEL = {
   topSpeed: 2600, // cruising speed; anything above it fades
   fallSpeed: 1.35, // launches and falls may carry this many times the cruising speed
   fade: 1.6, // share of the extra speed that fades per second
-  surge: 1500, // burst of speed from a perfect cut, which then fades
+  surge: 1200, // burst of speed from a perfect cut, which then fades
   warmSpeed: 500, // extra cruising speed of a white-hot ball
   gameSpeed: 1, // speed of time itself
 
   // Fire (how it is earned and lost is in fire.js)
-  fireSpeed: [800, 1500, 2200], // extra cruising speed while burning, by level
+  fireSpeed: [500, 950, 1400], // extra cruising speed while burning, by level
   fireSurge: 1.8, // surge at the moment the fire goes up a level, as a multiple
   fireWindow: 4, // extra degrees of cut window
+
+  // View
+  near: 2500, // world units across an upright screen at low speed,
+  far: 3500, // and at full speed; less shows more weight and speed, more shows further ahead
+  ahead: 0.5, // seconds of travel that always fit in front of the ball
 
   // Sky
   highLine: 1700, // height of the high line above the valleys
@@ -57,9 +64,10 @@ export const SLIDERS = [
   { key: 'gameSpeed', name: 'Game speed', min: 0.6, max: 1.6, step: 0.05 },
 ];
 
-// Two shapes of swing to play back to back. Low skims the land in long flat
-// glides; Deep climbs higher after each cut and drops further into the next.
+// Swings to play back to back. Each is a set of the numbers above.
 export const SHAPES = {
-  Low: { cutAngle: 10, cutRise: 0, glide: 0.5 },
-  Deep: { cutAngle: 13, cutRise: 9, glide: 1 },
+  // Low and quick: about one swing a second, close over the land.
+  Skim: { ropeTime: 0.35, cutAngle: 14, glide: 1.8, glideFall: 2.6, near: 2500, far: 3500 },
+  // Twice as high and slower: a long drop into every swing.
+  Swoop: { ropeTime: 0.5, cutAngle: 30, glide: 2, glideFall: 3, near: 2600, far: 3700 },
 };

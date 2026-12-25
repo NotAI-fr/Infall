@@ -12,7 +12,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - A hold always catches. The rope picks its own length to pass just above the land. A bit early, the ball first drops on a slack rope; very late, it scrapes along the land and loses speed and heat. Only touching the land without a rope ends the run. One tap restarts.
 - The rope is bright and thick while letting go would still cut the arc.
 - Nothing is written on the screen during a run. Score, floor and best show after it.
-- Low and Deep, at the top between runs, are two shapes of swing to compare. The phone can also be turned sideways.
+- Three swings to compare, picked at the top between runs. Skim is low and quick, Swoop is higher and slower, and Earlier is version 0.4.0 exactly as it was, without floors, fire or looks. The phone can also be turned sideways.
 - Looks: Echo, Invert and Exposure, picked between runs. Reach floor 3 to earn Invert and full fire to earn Exposure. A look never changes how the game plays.
 
 Status: tuning the feel. The looks are first versions, not finished art. No music or APK yet.
@@ -33,7 +33,8 @@ Tap the top of the screen during a run. Changes apply at once and stay on that p
 - `game/camera.js`: what is on screen, shared with the simulator
 - `game/shatter.js`: the old floor breaking apart
 - `game/looks/`: the looks, one file each, and in `index.js` how each is earned. `kit.js` says what a look must draw
-- `game/picker.js`: the row of looks between runs
+- `game/picker.js`: the rows of swings and looks between runs
+- `first/`: version 0.4.0, only there to compare. It goes once a swing is chosen
 - `game/draw.js`, `game/sound.js`, `game/panel.js`, `game/main.js`: screen, sound and vibration, tuning panel, input and timing
 - `sim/`: simulated players that see only what is on screen, a moment late, with an imprecise thumb
 

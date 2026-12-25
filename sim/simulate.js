@@ -1,6 +1,6 @@
 // Plays many runs as people of different skill and prints whether the game is
 // fair to them: could they see the land in time, and did a hold always catch?
-// Run: node sim/simulate.js [runs per player] [Low or Deep]
+// Run: node sim/simulate.js [runs per player] [Skim or Swoop]
 import { FEEL, SHAPES } from '../game/feel.js';
 import { playAsPerson } from './person.js';
 
@@ -37,7 +37,7 @@ for (const shape of shapes) {
       floors.push(run.floor.number);
       if (run.dead) { crashed++; if (run.hooked) holding++; }
     }
-    console.log(`${shape.padEnd(5)}${name.padEnd(11)}lasts ${three(life)} s, floor ${three(floors)}, first fire ${at(first, 0.5).toFixed(0)} s, `
+    console.log(`${shape.padEnd(6)}${name.padEnd(11)}lasts ${three(life)} s, floor ${three(floors)}, first fire ${at(first, 0.5).toFixed(0)} s, `
       + `time at fire 0 to 3: ${levels.map((v) => Math.round((100 * v) / ticks)).join(' / ')}%, a swing every ${three(swings, 1)} s, `
       + `sees ${three(ahead, 2)} s ahead, landing in view 0.6 s before: ${((100 * seen) / spots).toFixed(0)}%, crashed ${crashed}, of which on the rope ${holding}`);
   }

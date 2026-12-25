@@ -20,17 +20,20 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 button{min-height:48px;border:2px solid var(--ink);border-radius:10px;background:none;color:inherit;font:inherit}
 button#done{background:var(--ink);color:var(--bg)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#looks{position:fixed;inset:72px 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:440px;margin:0 auto;padding:0 14px;transition:opacity .18s,visibility 0s}
-#looks[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
-#looks button{display:grid;align-content:center;gap:1px;min-height:54px;padding:4px;border-color:#fff;background:#000c;color:#fff;font-weight:700;touch-action:manipulation}
+#swings,#looks{position:fixed;inset:12px 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:440px;margin:0 auto;padding:0 14px;transition:opacity .18s,visibility 0s}
+#looks{inset:72px 0 auto}
+#swings[inert],#looks[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
+#swings button,#looks button{padding:4px;border-color:#fff;background:#000c;color:#fff;font-weight:700;touch-action:manipulation}
+#looks button{display:grid;align-content:center;gap:1px;min-height:54px}
 #looks small{font-size:13px;font-weight:500}
-#looks [aria-pressed=true]{background:#fff;color:#000;box-shadow:0 0 0 2px #000}
+#swings [aria-pressed=true],#looks [aria-pressed=true]{background:#fff;color:#000;box-shadow:0 0 0 2px #000}
 #looks [aria-disabled=true]{border-style:dashed;border-color:#fff9}
-@media(prefers-reduced-motion:reduce){#panel,#panel.open,#looks,#looks[inert]{transition:none}}
+@media(prefers-reduced-motion:reduce){#panel,#panel.open,#swings,#swings[inert],#looks,#looks[inert]{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Swing. Hold to swing, let go just past the bottom to stay low and fast."></canvas>
+<div id="swings" role="group" aria-label="Swing"></div>
 <div id="looks" role="group" aria-label="Look"></div>
 <section id="panel" aria-label="Feel settings" inert>
   <div id="sliders"></div>

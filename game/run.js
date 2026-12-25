@@ -32,6 +32,8 @@ export class Run {
     this.time = 0;
     this.bonus = 0; // points from good moves
     this.sliding = 0; // seconds on the land without a rope
+    this.steerTo = 0; // path a release is turning the ball to,
+    this.steering = 0; // and seconds left of that turn
     this.gliding = false; // sent off low by a cut
     this.launched = false; // flung up by a late release, not yet caught
     this.peak = 0; // height reached since
@@ -112,6 +114,7 @@ export class Run {
 
   // On fire the ground does not stop you: you blast off it, and the fire shrinks.
   burst() {
+    this.steering = 0;
     const s = Math.max(2400, this.speed * 0.9);
     const to = Math.atan(this.land.slopeAt(this.x + s * 0.2)) + 0.5;
     this.vx = Math.cos(to) * s;
@@ -144,10 +147,11 @@ export class Run {
     this.above = makeFloor(this.seed, this.floor.number + 1, f);
     this.land = new Land(this.floor, this.x, this.y + FLOORS.crust);
     this.moved = oldLevel - this.land.levelAt(this.x); // for the camera
-    this.vy = Math.max(this.vy, Math.sqrt(2 * this.gravity * (FLOORS.crust + 1100)));
+    this.vy = Math.max(this.vy, Math.sqrt(2 * this.gravity * f.launchRise * (FLOORS.crust + 1100)));
     this.vx = Math.max(this.vx, 1800);
     this.hooked = this.launched = this.gliding = false;
     this.emerging = true;
+    this.steering = 0;
     const change = this.fire.smash();
     this.word = '';
     this.earn(5);
@@ -255,6 +259,7 @@ export class Run {
     this.hooked = true;
     this.lowest = -1;
     this.scraped = this.gliding = false;
+    this.steering = 0;
     this.slack = 0;
     this.swing = this.begin(this.reach);
     if (this.opening || this.trace(this.reach) < this.feel.ropeLow * 2) this.catch();
@@ -320,8 +325,8 @@ export class Run {
     }
     this.gliding = true;
     const to = land + (this.feel.cutAngle + this.feel.cutRise * this.power) / DEG;
-    this.vx = Math.cos(to) * s;
-    this.vy = Math.sin(to) * s;
+    this.steerTo = to;
+    this.steering = this.feel.steer;
   }
 
   // The bottom of the first swing. With no thumb down it lets go here, with a
@@ -343,8 +348,8 @@ export class Run {
   }
   launch() {
     const { speed, power, launchPath: to } = this;
-    this.vx = Math.cos(to) * speed;
-    this.vy = Math.sin(to) * speed;
+    this.steerTo = to;
+    this.steering = this.feel.steer;
     this.gliding = false;
     this.launched = true;
     this.peak = 0;
@@ -375,7 +380,7 @@ export class Run {
   pull(vy) {
     const f = this.feel;
     if (this.gliding) return vy < 0 ? f.glideFall : f.glide;
-    return vy < 0 ? f.fallWeight : 1;
+    return vy < 0 ? f.fallWeight : f.launchRise;
   }
 
   // Where the ball will touch the land if nothing is done, and in how long.
@@ -441,7 +446,14 @@ export class Run {
         this.hang('Held too long', FIRE.hang);
       }
     } else {
-      this.vy -= this.gravity * this.pull(this.vy) * dt;
+      if (this.steering > 0) { // turning smoothly onto the path of the release
+        const now = Math.atan2(this.vy, this.vx);
+        const to = now + (this.steerTo - now) * Math.min(1, (2 * dt) / this.steering);
+        const s = this.speed;
+        this.vx = Math.cos(to) * s;
+        this.vy = Math.sin(to) * s;
+        this.steering -= dt;
+      } else this.vy -= this.gravity * this.pull(this.vy) * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
     }

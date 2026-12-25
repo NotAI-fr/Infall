@@ -111,7 +111,7 @@ export const echo = {
   land(g, v) {
     const lit = v.heat * 4; // how many copies burn
     // The copies fill at most part of the way to the ceiling, so the air stays clear.
-    const mid = v.points >> 1, room = Math.max(60, v.landY[mid] - (v.roofL + v.roofR) / 2) * 0.42;
+    const mid = v.points >> 1, room = Math.max(60, v.landY[mid] - (v.roofL + v.roofR) / 2) * 0.26;
     const lag = 3 + 9 * v.rush, rise = Math.min(room / COPIES, (6 + 0.8 * v.heat) * (0.8 + 0.35 * (v.run.floor.weight - 0.85) / 0.4));
     const band = rise + 9 + lag * 0.5;
     for (let i = COPIES; i >= 1; i--) {
@@ -137,7 +137,7 @@ export const echo = {
     g.lineWidth = 3;
     g.beginPath();
     for (let n = 1; n < v.points; n++) {
-      const r = hash(v.firstPoint + n);
+      const r = hash(v.firstPoint + n * v.step);
       if (r > 0.5) continue;
       const y = v.landY[n] + 20 + r * 260;
       g.moveTo(v.landX[n], y);

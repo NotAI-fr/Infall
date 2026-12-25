@@ -100,7 +100,7 @@ export const exposure = {
       const own = i < 3 ? [c.b, c.c, c.b][i] : FIRE[Math.min(2, Math.floor((i - 3) / 3))];
       if (c.kind === 2) g.setLineDash([2 + 8 * hash(i), 12 + 8 * hash(i + 2)]);
       else g.setLineDash([120 + 240 * hash(i), 40 + 110 * hash(i + 3)]);
-      g.lineDashOffset = v.travel * (1 + 0.45 * hash(i + 8)) + i * 91;
+      g.lineDashOffset = v.travel + v.landX[0] + i * 91;
       g.globalAlpha = clamp(count - i) * (0.85 - i * 0.03);
       g.strokeStyle = own;
       g.lineWidth = 1.6 + 2.2 * hash(i + 5);
