@@ -1,65 +1,93 @@
-// Everything a look needs to know about one frame. The looks themselves are in looks/: this file decides where things are, they decide
-// what things look like.
+// Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
-import { GRID } from './land.js';
-import { Camera } from './camera.js';
-import { shatter, drawShatter, clear } from './shatter.js';
-import { clamp, fillDisc } from './looks/kit.js';
+import { ZONES, GRID, BLEND } from './land.js';
+
+const SHAPES = [ // outlines of the distant hills
+  (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
+  (p) => 1 / (1 + Math.exp(-9 * (Math.sin(2 * Math.PI * p) + 0.25))),
+  (p) => { const t = Math.abs((p % 1) * 2 - 1); return 0.85 * t + 0.15 * t * t; },
+];
+const HILLS = { dunes: [1, 0, 0], canyon: [0, 1, 0], peaks: [0, 0, 1], descent: [0.7, 0, 0.3] };
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const palette = (...c) => c.map(rgb);
+// Sky top, sky bottom, sun, far hills, near hills, land, lines in the land, accent.
+const LOOK = {
+  dunes: palette('#b8433a', '#f2a65e', '#ffd08a', '#dd7f50', '#ad4a3d', '#3a1426', '#5c2435', '#ffe9a8'),
+  canyon: palette('#12606b', '#e3a76f', '#fff0cf', '#7f9a86', '#b0573a', '#3b1713', '#64291c', '#ffd65c'),
+  peaks: palette('#33235f', '#ea6a83', '#ffd3b5', '#a04a7e', '#5c2f66', '#1a0f2e', '#35204f', '#ffc86b'),
+  descent: palette('#050b1f', '#1f6480', '#e8f4ff', '#174a66', '#0d2c47', '#030a16', '#103049', '#7ff0e6'),
+};
+const SUN = { dunes: [0.7, 0.42, 0.17], canyon: [0.3, 0.2, 0.09], peaks: [0.62, 0.5, 0.22], descent: [0.75, 0.16, 0.07] };
+const WHITE = '#fff';
+const BALL_AT = 0.18; // where the ball sits, as a share of the width
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
+let w = 0, h = 0; // size in CSS pixels
 let detail = Math.min(2, window.devicePixelRatio || 1);
-let look = null;
-export const setLook = (l) => { look = l; };
 
-let camera;
+let zoom = 2000; // world units across the screen
+let near = 0; // how far the view has dived in, 0 to 1
+let hit = 0; // 1 at the moment of a swing on the edge, then fading
+let kick = 0; // the same for its release
+let cruise = 0; // the speed the camera has got used to
+let ahead = 0; // how far the ball has run ahead of the camera
+let punch = 0; // sudden widening of the view by a surge
+let lift = 0; // how far the camera has moved up
+let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
-let seenLeft = 0; // left side of the view one frame ago
-let still = 0; // seconds the view holds still after a break
+export const seen = { wide: 0, ahead: 0 }; // for the browser check: world units across, and seconds shown in front of the ball
+let clock = 0;
 
-const TRAIL = 72;
+// Colours of the current place, rebuilt only while one zone blends into the next.
+let lookKey = '';
+let sky;
+let color = [];
+let sun = [0, 0, 0];
+let hills = [1, 0, 0];
+let stars = 0;
+
+function setLook(course, x) {
+  const at = course.zoneAt(x);
+  const before = course.zones[course.zones.indexOf(at) - 1] || at;
+  const t = Math.round(Math.min(1, Math.max(0, (x - at.x) / BLEND)) * 100) / 100;
+  const key = `${before.zone} ${at.zone} ${t} ${h}`;
+  if (key === lookKey) return;
+  lookKey = key;
+  const a = ZONES[before.zone];
+  const b = ZONES[at.zone];
+  const mix = (p, q) => p + (q - p) * t;
+  color = LOOK[a.name].map((c, i) => `rgb(${c.map((v, j) => Math.round(mix(v, LOOK[b.name][i][j])))})`);
+  sun = SUN[a.name].map((v, i) => mix(v, SUN[b.name][i]));
+  hills = HILLS[a.name].map((v, i) => mix(v, HILLS[b.name][i]));
+  stars = mix(a.name === 'descent' ? 1 : 0, b.name === 'descent' ? 1 : 0);
+  sky = g.createLinearGradient(0, 0, 0, h * 0.75);
+  sky.addColorStop(0, color[0]);
+  sky.addColorStop(1, color[1]);
+}
+
+const TRAIL = 26;
 const trailX = new Float32Array(TRAIL);
 const trailY = new Float32Array(TRAIL);
-let trailAt = 0; // the newest place remembered
+let trailAt = 0;
 let trailWait = 0;
 
-// The frame handed to the looks. One object, reused.
-const v = {
-  run: null, w: 0, h: 0, k: 1, state: 'ready', clock: 0,
-  bx: 0, by: 0, r: 0, // the ball on screen
-  heat: 0, // fire.heat, smoothed: up to 1 is warming, above is burning
-  burn: 0, // 0 to 1, how much the picture has turned to fire
-  flicker: 0, // above 0 when the last of the fire is about to go out
-  rush: 0, // speed, 0 to 1
-  dirX: 1, dirY: 0, // direction of flight on screen
-  travel: 0, // distance the land has moved, in screen points, for things that scroll past
-  lift: 0, // how far the camera still has to rise to a new floor, in screen points
-  landX: new Float32Array(400), landY: new Float32Array(400), points: 0, firstPoint: 0, step: 1, // surface of the land; every step-th point of it from firstPoint on
-  roofL: -99, roofR: -99, open: 0, // the ceiling at both sides, and whether fire can break it
-  hit: null, // where and how soon the ceiling will be hit
-  hooked: false, held: 0, hookX: 0, hookY: 0, grip: 'early', pull: 0, // the rope, what letting go would do, and how hard it pulls
-  path: new Float32Array(240), pathPoints: 0, pathLow: false, // the swing a hold would give now, and whether it passes low
-  pulses: [], // good releases, spreading
-  past: 0,
-  pastX: (i) => sx(i ? trailX[(trailAt - i + 1 + TRAIL * 2) % TRAIL] : ballX),
-  pastY: (i) => sy(i ? trailY[(trailAt - i + 1 + TRAIL * 2) % TRAIL] : ballY) - raise,
-};
-const hit = { x: 0, y: 0, near: 0 };
-let ballX = 0, ballY = 0, jump = 0;
-let raise = 0; // the ball is drawn larger than it is when far away, but still touches the land
-const sx = (x) => camera.sx(x);
-const sy = (y) => camera.sy(y) + jump;
-
-const BITS = 40; // grit from the land, reused so nothing is created during play
+const BITS = 60; // dust and sparks, reused so nothing is created during play
 const bits = Array.from({ length: BITS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, spark: false }));
 let bitAt = 0;
-let dust = 0; // grains due while skimming
+function throwBit(x, y, vx, vy, spark) {
+  const b = bits[bitAt];
+  bitAt = (bitAt + 1) % BITS;
+  b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.life = spark ? 0.35 : 0.6; b.spark = spark;
+}
 
 export function resize() {
-  v.w = window.innerWidth;
-  v.h = window.innerHeight;
-  canvas.width = Math.round(v.w * detail);
-  canvas.height = Math.round(v.h * detail);
+  w = window.innerWidth;
+  h = window.innerHeight;
+  canvas.width = Math.round(w * detail);
+  canvas.height = Math.round(h * detail);
+  lookKey = '';
 }
 
 // Fewer pixels when the phone cannot keep up. Returns false at the minimum.
@@ -71,201 +99,364 @@ export function lowerDetail() {
 }
 
 export function resetView(run) {
-  v.past = 0;
-  v.pulses.length = 0;
-  v.heat = v.burn = v.open = 0;
-  shake = still = trailWait = 0;
-  camera = new Camera(run, v.w || window.innerWidth, v.h || window.innerHeight);
-  seenLeft = camera.left;
-  v.travel = 0;
+  trailX.fill(run.x);
+  trailY.fill(run.y);
   for (const b of bits) b.life = 0;
-  clear();
+  shake = lift = dip = 0;
+  zoom = 2400;
+  near = hit = kick = 0;
+  cruise = run.vx;
+  ahead = punch = 0;
 }
-
 export const jolt = (size) => { shake = size; };
-export function glint(run, size = 1) {
-  if (v.pulses.length > 3) v.pulses.shift();
-  v.pulses.push({ x: run.x, y: run.y, age: 0, size: Math.min(2, size), sx: 0, sy: 0 });
-  camera.punch = Math.min(1, size);
-  const n = 4 + Math.round(3 * run.fire.heat);
-  for (let i = 0; i < n; i++) { // sparks
-    const a = (i / n) * 6.283, b = bits[bitAt];
-    bitAt = (bitAt + 1) % BITS;
-    Object.assign(b, { x: run.x, y: run.y, vx: run.vx * 0.5 + Math.cos(a) * 700, vy: run.vy * 0.5 + Math.sin(a) * 700, life: 0.35, spark: true });
+// The bottom of a swing on the edge: the land bursts up behind the ball.
+export function razor(run, edge) {
+  hit = edge;
+  shake = 5 + 7 * edge;
+  for (let i = 0; i < 14; i++) {
+    throwBit(run.x - 40 * i * Math.random(), run.y - run.height + 10, run.vx * (0.15 + 0.6 * Math.random()), 300 + 1500 * Math.random(), i % 3 > 0);
   }
 }
-// Grit from the land, when a late hold drags the ball over it.
-export function grind(run, size) {
-  for (let i = 0; i < 5 + 9 * size; i++) {
-    const b = bits[bitAt];
-    bitAt = (bitAt + 1) % BITS;
-    Object.assign(b, { x: run.x, y: run.y - BALL, vx: run.vx * (0.2 + 0.6 * Math.random()), vy: 400 + 1700 * Math.random(), life: 0.5, spark: false });
+export function glint(run, edge) {
+  punch = 0.4 + edge;
+  kick = edge;
+  const n = 4 + Math.round(8 * edge);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283;
+    throwBit(run.x, run.y, run.vx * 0.5 + Math.cos(a) * 700, run.vy * 0.5 + Math.sin(a) * 700, true);
   }
 }
-// Up through the crust: the camera stays put and then rises after the ball.
-export function newFloor(run) {
-  shatter(canvas, v.w, v.h, v.bx, v.by, look.glass(v));
-  camera.jump(run.moved);
-  still = 0.12;
-}
 
-function remember(x, y, dt) {
-  trailWait += dt;
-  if (v.past && trailWait < 0.016) return;
-  trailWait = 0;
-  trailAt = (trailAt + 1) % TRAIL;
-  trailX[trailAt] = x;
-  trailY[trailAt] = y;
-  v.past = Math.min(TRAIL - 2, v.past + 1);
-}
+const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
-function frame(run, x, y, dt, state) {
-  const { w, h } = v, { land, fire } = run;
-  const ease = (rate) => 1 - Math.exp(-dt * rate);
-  still -= dt;
-  shake *= Math.exp(-dt * 12);
-  jump = shake > 0.3 ? Math.sin(v.clock * 90) * shake : 0;
-  camera.update(run, x, dt, w, h, still > 0);
-  const { k, left, right } = camera;
-  v.k = k;
-  ballX = x;
-  ballY = y;
-
-  v.run = run;
-  v.state = state;
-  v.clock += dt;
-  v.bx = sx(x);
-  v.r = Math.max(BALL * k, 9);
-  raise = v.r - BALL * k;
-  v.by = sy(y) - raise;
-  v.heat += (fire.heat - v.heat) * ease(9);
-  v.burn += ((run.heat ? 1 : 0) - v.burn) * ease(run.heat ? 8 : 3);
-  v.flicker = fire.level === 1 && fire.part < 0.2 ? 0.5 + 0.5 * Math.sin(v.clock * 30) : 0;
-  v.rush = clamp((run.speed - 1400) / 3600);
-  v.dirX = run.vx / (run.speed || 1);
-  v.dirY = -run.vy / (run.speed || 1);
-  v.travel += (left - seenLeft) * k; // so 1 is exactly as fast as the land, at any zoom
-  seenLeft = left;
-  v.lift = (camera.shift + camera.lift) * k;
-  if (state === 'play') {
-    remember(x, y, dt);
-    // Skimming tears dust off the land: the closest and fastest thing to see.
-    dust += run.height < 320 && !run.emerging ? dt * 30 * v.rush : 0;
-    for (; dust > 1; dust--) {
-      Object.assign(bits[bitAt], { x: x - 60 + 200 * Math.random(), y: land.ground(x), vx: run.vx * (0.1 + 0.3 * Math.random()), vy: 500 + 900 * Math.random(), life: 0.35, spark: false });
-      bitAt = (bitAt + 1) % BITS;
-    }
+// A row of distant hills. pace: share of the ball's movement they follow.
+function ridge(shift, wave, base, tall) {
+  g.beginPath();
+  g.moveTo(0, h);
+  for (let px = 0; ; px += 9) {
+    const p = (px + shift) / wave + 50;
+    const size = 0.65 + 0.35 * Math.sin(p * 2.1);
+    let v = 0;
+    for (let i = 0; i < 3; i++) if (hills[i] > 0.02) v += hills[i] * SHAPES[i](p);
+    g.lineTo(px, base - tall * size * v);
+    if (px > w) break;
   }
-
-  // The land, a little past the right side: some looks draw it shifted. Every
-  // second point is enough when the view is wide.
-  const step = right - left > 7000 ? 2 : 1;
-  let a = Math.max(0, Math.floor((left - land.from) / GRID) - 2);
-  a -= a % step;
-  v.points = Math.min(v.landX.length, Math.ceil((right + 160 / k - land.from) / GRID / step) - a / step + 2);
-  v.firstPoint = a;
-  v.step = step;
-  land.build(land.from + (a + v.points * step) * GRID);
-  for (let n = 0; n < v.points; n++) {
-    const i = a + n * step;
-    v.landX[n] = sx(land.from + i * GRID);
-    v.landY[n] = sy(land.height(i));
-  }
-
-  v.roofL = sy(run.roof(left));
-  v.roofR = sy(run.roof(right));
-  v.open += ((run.heat ? 1 : 0) - v.open) * ease(8);
-  v.hit = null;
-  const far = run.roof(x) - y, pull = run.gravity * run.pull(1);
-  if (run.heat && !run.hooked && run.vy > 0 && far > 0 && far < 2400 && run.vy ** 2 > 2.1 * pull * far) {
-    const t = (run.vy - Math.sqrt(run.vy ** 2 - 2 * pull * far)) / pull; // time until the hit
-    hit.x = sx(x + run.vx * t);
-    hit.y = sy(run.roof(x + run.vx * t));
-    hit.near = 1 - far / 2400;
-    v.hit = hit;
-  }
-
-  v.hooked = run.hooked;
-  if (run.hooked) {
-    v.held = run.swing.since;
-    v.grip = run.grip;
-    v.pull = camera.pull;
-    v.hookX = sx(run.cx);
-    v.hookY = sy(run.cy);
-  }
-  v.pathPoints = 0;
-  if (look.aim && state === 'play' && !run.hooked && !run.emerging && run.vy < 0) {
-    const gap = run.trace(run.reach, (px, py) => {
-      if (v.pathPoints >= 120) return;
-      v.path[v.pathPoints * 2] = sx(px);
-      v.path[v.pathPoints * 2 + 1] = sy(py);
-      v.pathPoints++;
-    });
-    v.pathLow = gap < run.feel.close;
-  }
-  for (const p of v.pulses) { p.age += dt; p.sx = sx(p.x); p.sy = sy(p.y); }
-  while (v.pulses.length && v.pulses[0].age > 0.8) v.pulses.shift();
+  g.lineTo(w + 9, h);
+  g.fill();
 }
 
 export function draw(run, x, y, dt, state, best) {
-  frame(run, x, y, dt, state);
+  const f = run.feel;
+  const course = run.land;
+  clock += dt;
+  const speed = Math.min(1, run.speed / 6000);
+  const ease = (rate) => 1 - Math.exp(-dt * rate);
+  // The view breathes with every swing. In flight it opens, so you see where
+  // you come down. On the rope it dives in at the land, and the ground tears past.
+  const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
+  const wide = Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.vx * f.ahead) / (0.96 - BALL_AT));
+  zoom += (wide - zoom) * ease(wide > zoom ? 6 : 2.5);
+  const angle = run.hooked ? run.angle : 0.5;
+  const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
+  near += (goal - near) * ease(goal > near ? 11 : 7);
+  hit *= Math.exp(-dt * 5);
+  kick *= Math.exp(-dt * 4);
+  punch *= Math.exp(-dt * 3.5);
+  const level = course.levelAt(x);
+  lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5 - lift) * ease(5);
+  const pull = run.hooked && !run.diving ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
+  dip += (pull * 45 + hit * 60 - dip) * ease(10);
+  shake *= Math.exp(-dt * 12);
+
+  // The camera is slow to follow a change of speed, so a surge carries the
+  // ball across the screen before the view catches up.
+  cruise += (run.vx - cruise) * ease(1.1);
+  ahead += (Math.max(-0.05, Math.min(0.2, (run.vx - cruise) / 7000)) - ahead) * ease(9);
+
+  const k = Math.min(w / zoom, h / 2500) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
+  const left = x - (w / k) * (BALL_AT + ahead * (1 - 0.5 * near));
+  const right = left + w / k;
+  seen.wide = w / k;
+  seen.ahead = (right - x) / Math.max(300, run.vx);
+  const base = h * 0.74 + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
+  const sx = (wx) => (wx - left) * k;
+  const sy = (wy) => base - wy * k;
+
+  setLook(course, x + 500);
   g.setTransform(detail, 0, 0, detail, 0, 0);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  if (stars > 0) {
+    g.fillStyle = WHITE;
+    g.globalAlpha = stars * 0.7;
+    for (let i = 0; i < 26; i++) {
+      const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
+      g.fillRect(px, hash(i + 40) * h * 0.5, 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+    }
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = color[2];
+  const size = Math.min(w, h);
+  dot(w * sun[0], h * sun[1] + lift * k * 0.1, size * sun[2]);
+
+  g.fillStyle = color[3];
+  ridge(left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
+  g.fillStyle = color[4];
+  ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
+
+  // High line, following the land.
+  g.strokeStyle = WHITE;
+  g.globalAlpha = 0.55;
+  g.lineWidth = 1.5;
+  g.setLineDash([9, 11]);
+  g.lineDashOffset = (left * k) % 20;
+  line(0, sy(course.levelAt(left) + f.highLine), w, sy(course.levelAt(right) + f.highLine));
+  g.setLineDash([]);
   g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-  look.back(g, v);
-  if (Math.max(v.roofL, v.roofR) > -60) look.roof(g, v);
-  look.land(g, v);
-  drawShatter(g, dt);
-  look.trail(g, v);
-  look.edge(g, v);
-  const spark = look.grit?.(v) ?? look.ink(v)[0], plain = look.dust?.(v) ?? look.ink(v)[0];
+
+  drawLand(course, run.speed, left, right, k, sx, sy);
+  drawWind(run, k, left);
+
+  const bx = sx(x);
+  const by = sy(y);
+  drawTrail(run, x, y, dt, state, k, sx, sy);
+  drawBits(run, dt, state, k, sx, sy);
+
+  drawRope(run, bx, by, state, k, sx, sy, pull);
+  drawHit(bx, by, base - (level + course.hillAt(x)) * k);
+
+  // The ball stretches along its path as it speeds up.
+  const stretch = 1 + 0.7 * speed * speed;
+  g.fillStyle = WHITE;
+  g.beginPath();
+  g.ellipse(bx, by, BALL * k * stretch, (BALL * k) / Math.sqrt(stretch), -Math.atan2(run.vy, run.vx), 0, 6.2832);
+  g.fill();
+
+  drawText(run, state, best);
+}
+
+function drawRope(run, bx, by, state, k, sx, sy, pull) {
+  const f = run.feel;
+  if (run.hooked) {
+    // The rope lights up while letting go would cut the upward arc.
+    const land = Math.atan(run.land.slopeAt(run.x + run.vx * 0.15));
+    const cut = run.lowest >= 0 && ((run.angle - land) * 180) / Math.PI < f.cutWindow;
+    g.strokeStyle = cut ? color[7] : WHITE;
+    g.lineWidth = 2 + pull * 0.7 + (cut ? 2 : 0);
+    // It bows while it loads, then snaps straight.
+    const slack = run.diving ? 1 : 1 - Math.min(1, run.swing.since / run.swing.load);
+    const tx = sx(run.cx);
+    const ty = sy(run.cy);
+    g.beginPath();
+    g.moveTo(bx, by);
+    g.quadraticCurveTo((bx + tx) / 2 + slack * 40, (by + ty) / 2 + slack * 50, tx, ty);
+    g.stroke();
+    g.fillStyle = color[7];
+    dot(sx(run.cx), sy(run.cy), 5);
+  } else if (state === 'play' && run.vy < 0) {
+    // The swing a hold would give right now. Thin dots: safe. Solid, and
+    // thicker the closer to too late: on the edge.
+    const { late } = run;
+    if (late > 1) return; // no hold saves this
+    g.beginPath();
+    g.moveTo(bx, by);
+    run.plan((wx, wy) => g.lineTo(sx(wx), sy(wy)));
+    g.strokeStyle = late > 0 ? color[7] : WHITE;
+    g.globalAlpha = late > 0 ? 0.9 : 0.45;
+    g.lineWidth = 2 + 4 * late;
+    if (!late) g.setLineDash([5, 7]);
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = 1;
+  }
+}
+
+// A swing on the edge: the land flashes where you passed it, and the release
+// leaves a flat streak. Both thin, so they never cover the way ahead.
+function drawHit(bx, by, ground) {
+  if (hit > 0.05) {
+    g.fillStyle = color[7];
+    g.globalAlpha = Math.min(1, hit * 1.2);
+    const long = w * 0.5 * hit;
+    g.beginPath();
+    g.moveTo(bx - long, ground);
+    g.lineTo(bx + long * 0.3, ground - 2);
+    g.lineTo(bx - long, ground + 5 * hit);
+    g.fill();
+  }
+  if (kick > 0.05) {
+    g.fillStyle = WHITE;
+    g.globalAlpha = 0.8 * kick;
+    g.beginPath();
+    g.moveTo(0, by - 1.5);
+    g.lineTo(bx, by - 4 * kick);
+    g.lineTo(bx, by + 4 * kick);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function drawLand(course, speed, left, right, k, sx, sy) {
+  const a = Math.max(0, Math.floor((left - course.from) / GRID));
+  const b = Math.ceil((right - course.from) / GRID);
+  course.build(right + GRID * 2);
+  const px = (i) => sx(course.from + i * GRID);
+  g.fillStyle = color[5];
+  g.beginPath();
+  g.moveTo(px(a), h);
+  for (let i = a; i <= b; i++) g.lineTo(px(i), sy(course.height(i)));
+  g.lineTo(px(b), h);
+  g.fill();
+  // Layers in the land, following its surface.
+  g.strokeStyle = color[6];
+  for (let n = 0; n < 3; n++) {
+    g.lineWidth = (26 - n * 6) * k;
+    g.beginPath();
+    for (let i = a; i <= b; i++) {
+      const py = sy(course.level[i] + course.hills[i] * (1 - n * 0.12) - 70 - n * 190);
+      if (i === a) g.moveTo(px(i), py); else g.lineTo(px(i), py);
+    }
+    g.stroke();
+  }
+  // Flecks in the land, drawn out by speed.
+  g.beginPath();
+  const smear = 20 + speed * 0.022;
+  for (let i = a; i < b; i++) {
+    const r = hash(i + 0.5);
+    if (r > 0.7) continue;
+    const py = sy(course.height(i) - 40 - r * 700);
+    g.rect(px(i), py, smear * k, 2.2);
+  }
+  g.fillStyle = color[6];
+  g.fill();
+  // Grass on the surface. Close to the ball it shows the speed; it lies down
+  // in the wind of a fast ball.
+  g.beginPath();
+  const lean = 20 + speed * 0.02;
+  for (let i = a; i < b; i++) {
+    const r = hash(i);
+    if (r > 0.55) continue;
+    const tall = (50 + r * 210) * k;
+    const x0 = px(i) + r * 40 * k;
+    const y0 = sy(course.height(i)) + 2;
+    g.moveTo(x0 - 9 * k, y0);
+    g.lineTo(x0 - (lean + r * 60) * k, y0 - tall);
+    g.lineTo(x0 + 9 * k, y0);
+  }
+  g.fillStyle = color[5];
+  g.fill();
+}
+
+function drawWind(run, k, left) {
+  const strength = Math.min(1, Math.max(0, (run.speed - 1700) / 3000));
+  if (!strength) return;
+  const dx = run.vx / run.speed;
+  const dy = -run.vy / run.speed;
+  g.strokeStyle = WHITE;
+  g.lineWidth = 1.2;
+  g.globalAlpha = 0.32 * strength;
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const span = w + 260;
+    const px = ((((hash(i + 9) * span - left * k * (1.25 + 0.3 * hash(i))) % span) + span) % span) - 60;
+    const py = h * (0.1 + 0.6 * hash(i + 77));
+    const len = (40 + 190 * hash(i + 5)) * strength;
+    g.moveTo(px, py);
+    g.lineTo(px + dx * len, py + dy * len);
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+}
+
+function drawTrail(run, x, y, dt, state, k, sx, sy) {
+  trailWait += dt;
+  if (state === 'play' && trailWait > 0.016) {
+    trailWait = 0;
+    trailX[trailAt] = x;
+    trailY[trailAt] = y;
+    trailAt = (trailAt + 1) % TRAIL;
+  }
+  // Longer, wider and brighter with every clean catch in a row.
+  const heat = run.pace;
+  const from = Math.floor((1 - heat) * 12);
+  const wide = BALL * (0.55 + 0.45 * heat) * k;
+  g.fillStyle = heat > 0.25 ? color[7] : WHITE;
+  g.globalAlpha = 0.35 + 0.5 * heat;
+  g.beginPath();
+  for (let side = -1; side <= 1; side += 2) {
+    for (let n = from; n <= TRAIL; n++) {
+      const i = side < 0 ? n : TRAIL + from - n;
+      const j = (trailAt + Math.min(i, TRAIL - 1)) % TRAIL;
+      const j0 = (trailAt + Math.max(from, i - 1)) % TRAIL;
+      const wx = i === TRAIL ? x : trailX[j];
+      const wy = i === TRAIL ? y : trailY[j];
+      const dx = wx - trailX[j0];
+      const dy = wy - trailY[j0];
+      const d = Math.hypot(dx, dy) || 1;
+      const s = (side * wide * (i - from)) / (TRAIL - from);
+      const px = sx(wx) + (dy / d) * s;
+      const py = sy(wy) + (dx / d) * s;
+      if (side < 0 && n === from) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+  }
+  g.fill();
+  g.globalAlpha = 1;
+}
+
+let dustWait = 0;
+function drawBits(run, dt, state, k, sx, sy) {
+  const height = run.height;
+  dustWait -= dt;
+  if (state === 'play' && height < 420 && run.speed > 900 && dustWait <= 0) { // skimming the land
+    dustWait = 0.02;
+    throwBit(run.x, run.y - height + 8, run.vx * (0.2 + 0.3 * Math.random()), 200 + 500 * Math.random(), false);
+  }
   for (const b of bits) {
     if (b.life <= 0) continue;
     b.life -= dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    if (!b.spark) b.vy -= 6000 * dt;
-    g.fillStyle = b.spark ? spark : plain;
-    const size = 1 + 5 * Math.max(0, b.life);
-    g.fillRect(sx(b.x) - size / 2, sy(b.y) - size / 2, size, size);
+    if (!b.spark) b.vy -= 1500 * dt;
+    g.globalAlpha = Math.max(0, Math.min(1, b.life * 3));
+    g.fillStyle = b.spark ? color[7] : color[4];
+    const s = (b.spark ? 16 : 22) * k;
+    g.fillRect(sx(b.x) - s / 2, sy(b.y) - s / 2, s, s);
   }
-  if (v.hooked) look.rope(g, v);
-  else look.aim?.(g, v);
-  // The ball is drawn out a little along its path by speed.
-  const drawn = 0.22 * v.rush;
-  g.save();
-  g.translate(v.bx, v.by);
-  g.rotate(Math.atan2(v.dirY, v.dirX));
-  g.scale(1 + drawn, 1 - drawn * 0.5);
-  g.rotate(-Math.atan2(v.dirY, v.dirX));
-  g.translate(-v.bx, -v.by);
-  look.ball(g, v);
-  if (run.hurt && Math.sin(v.clock * 22) > 0) fillDisc(g, v.bx, v.by, v.r * 0.8, look.ink(v)[1]); // scraped: it blinks dark until a good cut
-  g.restore();
-  if (state !== 'play') words(run, state, best);
+  g.globalAlpha = 1;
 }
 
-// Between runs only. Nothing is written on the screen during play.
-function words(run, state, best) {
-  const { w, h } = v, [ink, rim] = look.ink(v);
-  const say = (text, y, size, weight = 600, x = w / 2) => {
-    g.font = `${weight} ${size}px system-ui, sans-serif`;
-    g.lineWidth = Math.max(7, size * 0.22);
-    g.strokeText(text, x, y);
-    g.fillText(text, x, y);
-  };
+function drawText(run, state, best) {
   g.textAlign = 'center';
-  g.lineJoin = 'round';
-  g.fillStyle = ink;
-  g.strokeStyle = rim;
-  const y0 = Math.max(200, h * 0.3); // below the choices at the top
-  if (state === 'ready') {
-    say('Hold to swing', y0, 28, 800);
-    say('Let go just past the bottom', y0 + 30, 16);
-    if (best) say(`Best ${best}`, y0 + 58, 16);
-  } else {
-    say(run.score, y0, 64, 800);
-    say(`Floor ${run.floor.number}${best ? `, best ${best}` : ''}`, y0 + 32, 17);
-    say(state === 'paused' ? 'Hold to continue' : 'Tap to go again', y0 + 60, 17);
+  g.fillStyle = WHITE;
+  g.font = '700 40px system-ui, sans-serif';
+  const down = state === 'play' ? 0 : 60; // below the choices at the top
+  g.fillText(run.score, w / 2, 58 + down);
+  if (state === 'play' || state === 'paused') {
+    const n = 8; // the pace you have built
+    for (let i = 0; i < Math.round(run.pace * n); i++) {
+      g.fillStyle = color[7];
+      dot(w / 2 + (i - (Math.round(run.pace * n) - 1) / 2) * 12, 76 + down, i === n - 1 ? 4.5 : 3.5);
+    }
   }
+  g.font = '500 17px system-ui, sans-serif';
+  if (state === 'play') {
+    if (run.high) {
+      g.fillStyle = WHITE;
+      g.fillText(`+${Math.round(15 + 45 * run.skyTime)} per second`, w / 2, 104);
+    }
+    return;
+  }
+  g.fillStyle = WHITE;
+  const row = h * 0.88;
+  if (state === 'ready') {
+    const [first, second] = ['Hold to swing', 'The later you hold, the faster you get'];
+    g.fillText(first, w / 2, row - 12);
+    g.font = '500 15px system-ui, sans-serif';
+    g.fillText(second, w / 2, row + 12);
+  }
+  if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
+  if (state === 'dead') g.fillText('Tap to go again', w / 2, row);
+  if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 84 + down);
 }

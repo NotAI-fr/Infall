@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.0 - 2026-12-25
+
+Started again from the code of 0.4.0, which still felt better than 0.12.0.
+
+- Fixed in the swing of 0.4.0: letting go snapped the path up by up to 20 degrees at once, holding early or while rising climbed and nearly stopped, and late releases shot into the sky
+- Edge: the later you hold, the bigger the burst, the points and the pace, right next to too late. The line ahead of the ball shows how close you are
+- Pace replaces the chain. Speed can now build to more than twice the start
+- The view dives in at the bottom of a swing and opens in flight
+- A swing on the edge throws up dust and sparks, with its own sound and vibration
+- Hills grow longer with speed, so slopes do not jump out
+- Grass on the land shows the speed near the ball
+- Two strengths: Razor and Wild. Earlier stays to compare
+- Fire, floors, the four looks and slow motion are left out for now
+
 ## 0.12.1 - 2026-12-25
 
 - Exposure paints its haze as flat strips instead of one huge soft light, so it runs much smoother

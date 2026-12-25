@@ -1,24 +1,16 @@
 // Hidden tuning panel. Changes apply at once and are remembered on this device.
-import { FEEL, SLIDERS } from './feel.js';
+import { FEEL, SLIDERS, VERSIONS } from './feel.js';
 
 const KEY = 'swing.feel.12';
 const $ = (id) => document.getElementById(id);
 const show = (s, v) => String(Number(v.toFixed((String(s.step).split('.')[1] || '').length)));
 
-export function loadFeel() {
-  const feel = { ...FEEL };
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY)) || {};
-    for (const s of SLIDERS) {
-      if (Number.isFinite(saved[s.key])) feel[s.key] = Math.min(s.max, Math.max(s.min, saved[s.key]));
-    }
-  } catch { /* nothing saved */ }
-  return feel;
-}
-
-// Returns a function that opens the panel.
+// Returns a function that opens the panel, and use(name), which loads the numbers
+// of a version, with what was changed on this phone, into feel.
 export function setupPanel(feel, onClose) {
   let undo = null; // the numbers from before a reset
+  let base = FEEL; // the numbers of this version, unchanged
+  let key = KEY;
   const rows = SLIDERS.map((s) => {
     const label = document.createElement('label');
     const value = document.createElement('output');
@@ -41,13 +33,13 @@ export function setupPanel(feel, onClose) {
   // Only changed numbers are saved, so later improvements to feel.js still arrive.
   function save() {
     const changed = {};
-    for (const { s } of rows) if (feel[s.key] !== FEEL[s.key]) changed[s.key] = feel[s.key];
-    try { localStorage.setItem(KEY, JSON.stringify(changed)); } catch { /* storage is off */ }
+    for (const { s } of rows) if (feel[s.key] !== base[s.key]) changed[s.key] = feel[s.key];
+    try { localStorage.setItem(key, JSON.stringify(changed)); } catch { /* storage is off */ }
   }
 
   $('reset').addEventListener('click', () => {
     const before = { ...feel };
-    for (const { key } of SLIDERS) feel[key] = (undo || FEEL)[key];
+    for (const { key } of SLIDERS) feel[key] = (undo || base)[key];
     undo = undo ? null : before;
     refresh();
     save();
@@ -65,10 +57,22 @@ export function setupPanel(feel, onClose) {
     onClose();
   });
 
-  return () => {
+  const open = () => {
     undo = null;
     refresh();
     $('panel').inert = false;
     $('panel').classList.add('open');
   };
+  const use = (name) => {
+    base = { ...FEEL, ...VERSIONS[name] };
+    key = KEY + name;
+    Object.assign(feel, base);
+    try {
+      const saved = JSON.parse(localStorage.getItem(key)) || {};
+      for (const s of SLIDERS) {
+        if (Number.isFinite(saved[s.key])) feel[s.key] = Math.min(s.max, Math.max(s.min, saved[s.key]));
+      }
+    } catch { /* nothing saved */ }
+  };
+  return { open, use };
 }

@@ -1,26 +1,20 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
-import { loadFeel, setupPanel } from './panel.js';
+import { FEEL, VERSIONS } from './feel.js';
+import { setupPanel } from './panel.js';
+import { setupChoice } from './choice.js';
+import { first } from '../first/main.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
-import { Wardrobe } from './looks/index.js';
-import { setupPicker, setupSwings } from './picker.js';
-import { first } from '../first/main.js';
 
 const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
-const feel = loadFeel();
-const wardrobe = new Wardrobe(() => {
-  const now = load('swing.looks.12'), old = load('swing.looks');
-  if (now || !old) return now;
-  try { return JSON.stringify({ open: JSON.parse(old).open }); } catch { return null; } // earned before Dusk: kept, but Dusk is on
-}, (text) => store('swing.looks.12', text));
-view.setLook(wardrobe.look);
-let best = Number(load('swing.best.12')) || 0;
-let on = true; // false while the first version is being played
-
+const feel = { ...FEEL }; // the panel changes these
+let on = false; // false while Earlier is being played
+let version = '';
+let best = 0;
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -29,7 +23,6 @@ let last = 0;
 let spare = 0; // time not yet simulated
 let oldX = 0; // the ball one physics step ago
 let oldY = 0;
-let tempo = 1; // dips for a moment when breaking through
 let settle = 0; // seconds to keep drawing after a crash
 let frame = 0;
 let slowFrames = 0;
@@ -40,7 +33,6 @@ const fresh = () => {
   run.tell = heard;
   view.resetView(run);
   spare = 0;
-  tempo = 1;
   oldX = run.x;
   oldY = run.y;
 };
@@ -59,23 +51,19 @@ function tick(now) {
   last = now;
 
   if (state === 'play') {
-    tempo += (1 - tempo) * (1 - Math.exp(-dt * 4));
-    spare += dt * feel.gameSpeed * tempo;
+    spare += dt * feel.gameSpeed;
     while (spare >= STEP && !run.dead) {
       oldX = run.x;
       oldY = run.y;
       run.step();
       spare -= STEP;
     }
-    wardrobe.check(run);
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 4600), run.fire.level);
+    else sound.setWind(Math.min(1, run.speed / 6500));
 
-    if (tempo > 0.95) { // one heavy moment should not lower the detail for good
-      frames++;
-      if (gap > 22) slowFrames++;
-    }
-    if (frames >= 120) {
+    frames++;
+    if (gap > 22) slowFrames++;
+    if (frames === 120) {
       if (slowFrames > 30) view.lowerDetail();
       frames = slowFrames = 0;
     }
@@ -89,36 +77,12 @@ function tick(now) {
 
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength) {
-  if (event === 'good' || event === 'bank') {
-    view.glint(run, event === 'bank' ? 1.6 : 0.6 + 0.8 * strength);
-    sound[event](run.fire.heat);
-  } else if (event === 'ignite' || event === 'stronger') {
-    view.glint(run, 2.2);
-    view.jolt(8 + 5 * run.fire.level);
-    sound.ignite(run.fire.level);
-  } else if (event === 'scrape' || event === 'touch') {
-    view.grind(run, strength);
-    if (event === 'scrape') view.jolt(5 * strength);
-    sound.scrape(strength);
-  } else if (event === 'weak' || event === 'bump') {
-    if (event === 'bump') view.jolt(9);
-    sound[event]();
-  } else if (event === 'weaker' || event === 'out') {
-    sound.cool();
-  } else if (event === 'open') {
-    view.glint(run, 0.8);
-    sound.good();
-  } else if (event === 'floor') {
-    view.newFloor(run);
-    view.glint(run, 2.5);
-    view.jolt(22);
-    sound.floor(run.floor.number);
-    tempo = 0.12;
-    oldY = run.y;
-  } else if (event === 'burst') {
-    view.glint(run, 1.5);
-    view.jolt(16);
-    sound.burst();
+  if (event === 'good') {
+    view.glint(run, strength);
+    sound.good(run.pace, strength);
+  } else if (event === 'razor') {
+    view.razor(run, strength);
+    sound.razor(strength);
   } else if (event !== 'crash') sound[event](strength);
 }
 
@@ -131,7 +95,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store('swing.best.12', best);
+    store(`swing.best.13.${version}`, best);
   }
 }
 
@@ -156,44 +120,33 @@ function press() {
   wakeLoop();
 }
 
-const picker = setupPicker(wardrobe, () => {
-  view.setLook(wardrobe.look);
-  settle = 0.1;
-  wakeLoop();
-});
-
+const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
-function between(yes) {
-  swings.show(yes);
-  picker.show(yes && on);
-}
-const swings = setupSwings(['New', 'Earlier'], (name) => {
-  store('swing.version', name);
+const choice = setupChoice([...Object.keys(VERSIONS), 'Earlier'], (name) => {
+  store('swing.choice', name);
   thumb = null;
   first.stop();
   on = name !== 'Earlier';
   if (on) {
-    fresh();
+    version = name;
+    best = Number(load(`swing.best.13.${name}`)) || 0;
+    panel.use(name);
     state = 'ready';
+    fresh();
     redraw();
   } else first.start(between);
   between(true);
 });
-
-const openPanel = setupPanel(feel, () => {
-  if (state === 'ready') fresh(); // so a new start speed shows
-  settle = 0.1;
-  wakeLoop();
-});
+function between(yes) { choice.show(yes); }
 
 canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
   if (!on) return;
+  e.preventDefault();
   sound.wake();
   if (thumb !== null) return;
-  if (e.clientY < 90) { // the top of the screen
+  if (state === 'play' && e.clientY < 90) { // the top of the screen
     pause();
-    openPanel();
+    panel.open();
     return;
   }
   thumb = e.pointerId;
@@ -215,16 +168,14 @@ window.addEventListener('keydown', (e) => {
   press();
 });
 window.addEventListener('keyup', (e) => { if (on && e.code === 'Space') run.release(); });
-canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-window.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (on && document.hidden) pause(); });
 
 const redraw = () => { if (!on) return; view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
 
-fresh();
-redraw();
-swings.choose(load('swing.version'));
+canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+choice.choose(load('swing.choice'));
 
 // For the automatic browser check.
-window.swing = { get run() { return on ? run : first.run; }, get state() { return on ? state : first.state; }, wardrobe };
+window.swing = { get run() { return on ? run : first.run; }, get state() { return on ? state : first.state; }, seen: view.seen };

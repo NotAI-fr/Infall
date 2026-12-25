@@ -1,41 +1,38 @@
-// Plays many runs as people of different skill and prints whether the game is
-// fair to them: could they see the land in time, and did a hold always catch?
-// Run: node sim/simulate.js [runs per player]
-import { FEEL } from '../game/feel.js';
-import { playAsPerson } from './person.js';
+// Plays many runs with thumbs of different skill, and with sloppy ones, and
+// prints what they get and whether anything breaks the flow.
+// Run: node sim/simulate.js [runs per line]
+import { FEEL, VERSIONS } from '../game/feel.js';
+import { STEP } from '../game/run.js';
+import { play, timed, SLOPPY } from './player.js';
 
-const runs = Number(process.argv[2]) || 100;
-const PLAYERS = [ // usual timing error of the thumb, in seconds
-  ['sharp', { thumb: 0.07 }], ['average', { thumb: 0.13 }], ['loose', { thumb: 0.19 }], ['very loose', { thumb: 0.26 }],
-];
-const at = (list, share) => list.sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] ?? NaN;
-const three = (list, digits = 0) => [0.1, 0.5, 0.9].map((p) => at(list, p).toFixed(digits)).join(' / ');
+const runs = Number(process.argv[2]) || 40;
+const at = (list, share) => list.sort((a, b) => a - b)[Math.floor((list.length - 1) * share)] ?? NaN;
+const THUMBS = {
+  'safe, exact': [timed(0.3), 0.03], 'safe, loose': [timed(0.3), 0.09],
+  'closer, exact': [timed(0.22), 0.03], 'closer, loose': [timed(0.22), 0.06],
+  'on the edge, exact': [timed(0.16), 0.03], 'on the edge, loose': [timed(0.15), 0.05],
+  ...Object.fromEntries(Object.entries(SLOPPY).map(([name, thumb]) => [name, [thumb, 0]])),
+};
 
-console.log(`${runs} runs per player, stopped after 90 s. Three numbers are the low, middle and high of the runs.`);
-for (const [name, player] of PLAYERS) {
-  const life = [], scores = [], floors = [], first = [], ahead = [], swings = [], levels = [0, 0, 0, 0];
-  let spots = 0, seen = 0, crashed = 0, holding = 0, ticks = 0;
-  for (let seed = 1; seed <= runs; seed++) {
-    let lit = false, was = false, from = -1, n = 0;
-    const run = playAsPerson(FEEL, seed, { ...player, watch: (r, camera, look) => {
-      if (look) {
-        if (r.vy < 0 && look.spot.time > 0.5 && look.spot.time < 0.7) { spots++; if (look.visible) seen++; }
-        return;
-      }
-      if (r.hooked && !was) { if (from >= 0) swings.push(r.time - from); from = r.time; }
-      was = r.hooked;
-      if (r.heat && !lit) { lit = true; first.push(r.time); }
-      if (n++ % 24) return;
-      ticks++;
-      levels[r.fire.level]++;
-      ahead.push((camera.right - r.x) / Math.max(300, r.vx));
-    } });
-    life.push(run.time);
-    scores.push(run.score);
-    floors.push(run.floor.number);
-    if (run.dead) { crashed++; if (run.hooked) holding++; }
+for (const [version, own] of Object.entries(VERSIONS)) {
+  console.log(`\n${version}, ${runs} runs each, stopped after 60 s`);
+  for (const [name, [thumb, error]] of Object.entries(THUMBS)) {
+    const life = [], speed = [], score = [], top = [], slow = [];
+    let kink = 0;
+    for (let seed = 1; seed <= runs; seed++) {
+      let last = null, high = 0, least = Infinity, n = 0;
+      const run = play({ ...FEEL, ...own }, seed, thumb, { thumb: error, watch: (r) => {
+        if (r.opening) { last = null; return; }
+        const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
+        if (last !== null && !r.dead) kink = Math.max(kink, Math.abs(angle - last));
+        last = angle;
+        high = Math.max(high, r.height);
+        least = Math.min(least, r.vx);
+        if (n++ % 24 === 0) speed.push(r.speed);
+      } });
+      life.push(run.time); score.push((run.score / run.time) * 60); top.push(high); slow.push(least);
+    }
+    console.log(`${name.padEnd(20)} lasts ${at(life, 0.1).toFixed(0)} / ${at(life, 0.5).toFixed(0)} s, points a minute ${at(score, 0.5).toFixed(0)}, `
+      + `speed ${at(speed, 0.5).toFixed(0)} to ${at(speed, 0.95).toFixed(0)}, highest ${at(top, 0.5).toFixed(0)}, slowest ${at(slow, 0.1).toFixed(0)}, sharpest bend ${(kink / STEP).toFixed(0)} degrees a second`);
   }
-  console.log(`${name.padEnd(11)}lasts ${three(life)} s, score ${three(scores)}, floor ${three(floors)}, first fire ${at(first, 0.5).toFixed(0)} s, `
-    + `time at fire 0 to 3: ${levels.map((v) => Math.round((100 * v) / ticks)).join(' / ')}%, a swing every ${three(swings, 1)} s, `
-    + `sees ${three(ahead, 2)} s ahead, landing in view 0.6 s before: ${((100 * seen) / spots).toFixed(0)}%, crashed ${crashed}, of which on the rope ${holding}`);
 }
