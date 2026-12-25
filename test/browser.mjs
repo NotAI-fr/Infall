@@ -63,7 +63,7 @@ try {
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
-  for (let i = 0; i < 5; i++) { await page.waitForTimeout(1700); await snap(`play${i}`); }
+  for (let i = 0; i < 7; i++) { await page.waitForTimeout(1500); await snap(`play${i}`); }
   await page.waitForTimeout(500);
   const result = await page.evaluate(() => {
     clearInterval(window.bot);

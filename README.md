@@ -3,14 +3,16 @@
 A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 
 - Hold and a rope hooks the sky from wherever you are. It takes a moment to load, then pulls you round.
-- Let go just past the bottom to cut the upward arc: you surge forward and stay low. Let go late and you fly up and lose the chain.
+- Low cut: let go just past the bottom, close to the land. You surge forward and score 1.
+- Launch: let go later and you fly up. If you pass the dashed high line and catch the next swing, it pays more the higher you went.
+- Both build the streak. A cut that wasn't low, or a launch that didn't reach the line, ends it.
+- Heat: four good moves in a row set the ball on fire. It is faster, the cut is easier, points double, and touching the land once spends the heat instead of ending the run.
 - Hook late and the rope yanks tight to skim the land. Too late and you hit it, and the run is over. One tap restarts.
-- Good cuts in a row raise the cruising speed (the dots under the score).
-- The dotted line shows the swing a hold would give right now. It is bright when that swing passes low. The rope is bright while letting go would still cut the arc.
+- The dotted line shows the swing a hold would give right now. The rope is bright while letting go would still cut the arc.
 
 Status: tuning the feel. The look is a direction, not finished art. No music or APK yet.
 
-Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`.
+Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`.
 
 ## Hidden tuning panel
 
