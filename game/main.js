@@ -1,17 +1,15 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
-import { newRun, STEP } from './run.js';
+import { Run, STEP } from './run.js';
 import { loadFeel, setupPanel } from './panel.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
 
 const canvas = document.getElementById('game');
-const picks = [...document.querySelectorAll('#pick button')];
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
-let mode = load('swing.mode') === 'slopes' ? 'slopes' : 'rope';
-let feel;
-let best = 0;
+const feel = loadFeel();
+let best = Number(load('swing.best.4')) || 0;
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -26,7 +24,7 @@ let slowFrames = 0;
 let frames = 0;
 
 const fresh = () => {
-  run = newRun(mode, feel, Math.floor(Math.random() * 2 ** 32));
+  run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;
   view.resetView(run);
   spare = 0;
@@ -76,32 +74,24 @@ function heard(event, strength) {
   if (event === 'good') {
     view.glint(run);
     sound.good(Math.max(1, run.streak));
-  } else if (event === 'bad') {
-    view.jolt(4 + 10 * strength);
-    sound.bad();
   } else if (event !== 'crash') sound[event](strength);
 }
 
-function setState(next) {
-  state = next;
-  document.body.classList.toggle('playing', state === 'play');
-}
-
 function crashed() {
-  setState('dead');
+  state = 'dead';
   settle = 0.5;
   view.jolt(12);
   sound.crash();
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store(`swing.best.3.${mode}`, best);
+    store('swing.best.4', best);
   }
 }
 
 function pause() {
   if (state !== 'play') return;
-  setState('paused');
+  state = 'paused';
   thumb = null;
   run.release();
   sound.setWind(0);
@@ -113,12 +103,12 @@ function press() {
     if (settle > 0.25) return; // a press meant for the lost run
     fresh();
   }
-  setState('play');
+  state = 'play';
   run.press();
   wakeLoop();
 }
 
-const openPanel = setupPanel(() => {
+const openPanel = setupPanel(feel, () => {
   if (state === 'ready') fresh(); // so a new start speed shows
   settle = 0.1;
   wakeLoop();
@@ -130,7 +120,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (thumb !== null) return;
   if (e.clientY < 90 && Math.abs(e.clientX - window.innerWidth / 2) < 80) { // the score
     pause();
-    openPanel(mode, feel);
+    openPanel();
     return;
   }
   thumb = e.pointerId;
@@ -158,21 +148,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
 
-// Switches between the two versions. The buttons show only between runs.
-function choose(next) {
-  mode = next;
-  store('swing.mode', mode);
-  feel = loadFeel(mode);
-  best = Number(load(`swing.best.3.${mode}`)) || 0;
-  for (const b of picks) b.setAttribute('aria-pressed', b.value === mode);
-  fresh();
-  setState('ready');
-  settle = 0.1;
-  wakeLoop();
-}
-for (const b of picks) b.addEventListener('click', () => choose(b.value));
-
-choose(mode);
+fresh();
 redraw();
 
 // For the automatic browser check.

@@ -54,10 +54,6 @@ export function good(streak) {
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
   buzz(15);
 }
-export function bad() {
-  tone('sawtooth', 130, 55, 0.2, 0.5);
-  buzz(45);
-}
 export function bottom(level) { // the heaviest moment of a swing
   if (level < 0.4) return;
   tone('sine', 80, 38, 0.3, level);

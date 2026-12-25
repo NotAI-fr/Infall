@@ -1,32 +1,33 @@
 // Endless, seeded land. It is built hill by hill, each running smoothly from
-// one valley to the next, in zones with their own kind of hills and colours.
+// one valley to the next, in sets of similar hills, and in zones with their own kind of hills and colours.
 
 export const GRID = 60; // distance between two samples of the ground
 
 // slope: rise per unit forward. wave: length of a hill. tall: its height.
-// rough: how much hills differ from each other.
 export const ZONES = [
-  { name: 'dunes', slope: -0.05, rope: { wave: 3200, tall: 300, rough: 0.2 }, slopes: { wave: 3000, tall: 640, rough: 0.15 } },
-  { name: 'canyon', slope: -0.03, rope: { wave: 4600, tall: 560, rough: 0.25 }, slopes: { wave: 4300, tall: 980, rough: 0.2 } },
-  { name: 'peaks', slope: -0.04, rope: { wave: 2700, tall: 300, rough: 0.35 }, slopes: { wave: 2500, tall: 560, rough: 0.3 } },
-  { name: 'descent', slope: -0.2, rope: { wave: 3800, tall: 280, rough: 0.25 }, slopes: { wave: 3600, tall: 620, rough: 0.2 } },
+  { name: 'dunes', slope: -0.05, wave: 7000, tall: 480 },
+  { name: 'canyon', slope: -0.04, wave: 9000, tall: 760 },
+  { name: 'peaks', slope: -0.04, wave: 6000, tall: 460 },
+  { name: 'descent', slope: -0.13, wave: 8000, tall: 440 },
 ];
+export const BLEND = 14000; // distance over which one zone turns into the next
+const SET = 5; // hills in a row that are nearly alike, so a rhythm can settle
 
-const HARD_AT = 200000; // distance over which most of the difficulty arrives
+const HARD_AT = 500000; // distance over which most of the difficulty arrives
 export const difficulty = (x) => 1 - Math.exp((-2 * Math.max(0, x)) / HARD_AT);
 
 export class Land {
-  constructor(seed, mode) {
+  constructor(seed) {
     this.state = seed >>> 0;
-    this.mode = mode;
     this.from = -40 * GRID;
     this.level = [0]; // height of the valleys at every GRID
     this.hills = [0]; // height of the hill on top of that
     this.slope = 0;
     const zone = Math.floor(this.random() * 3); // never start in the descent
     this.zones = [{ x: this.from, zone }];
-    this.zoneEnd = 16000;
+    this.zoneEnd = 60000;
     this.slope = ZONES[zone].slope;
+    this.count = 0; // hills so far
     this.part = 0; // progress through the current hill, 0 to 1
     this.newHill(this.from);
   }
@@ -44,13 +45,17 @@ export class Land {
       const old = this.zones.at(-1).zone;
       const zone = (old + 1 + Math.floor(this.random() * (ZONES.length - 1))) % ZONES.length;
       this.zones.push({ x, zone });
-      this.zoneEnd = x + 18000 + this.random() * 8000;
+      this.zoneEnd = x + 65000 + this.random() * 20000;
     }
-    const { wave, tall, rough } = ZONES[this.zones.at(-1).zone][this.mode];
-    const vary = rough * (1 + difficulty(x));
-    const size = 1 + (this.random() * 2 - 1) * vary;
-    this.wave = wave * size * (1 + (this.random() * 2 - 1) * vary * 0.5);
-    this.tall = tall * size * (1 + 0.15 * difficulty(x)); // big hills are long too, so none turns into a wall
+    if (this.count % SET === 0) { // a new set, a little different from the last
+      const vary = 0.1 + 0.15 * difficulty(x);
+      this.size = 1 + (this.random() * 2 - 1) * vary;
+    }
+    this.count++;
+    const { wave, tall } = ZONES[this.zones.at(-1).zone];
+    const near = (now, goal) => (now ? now + (goal - now) * 0.25 : goal); // no sudden jumps
+    this.wave = near(this.wave, wave * this.size);
+    this.tall = near(this.tall, tall * this.size);
   }
 
   build(x) {
@@ -62,7 +67,7 @@ export class Land {
         this.newHill(at);
         this.part = over / this.wave;
       }
-      this.slope += (ZONES[this.zones.at(-1).zone].slope - this.slope) * 0.04;
+      this.slope += (ZONES[this.zones.at(-1).zone].slope - this.slope) * 0.01;
       this.level.push(this.level.at(-1) + this.slope * GRID);
       this.hills.push(this.tall * (0.5 - 0.5 * Math.cos(2 * Math.PI * this.part)));
     }
@@ -79,6 +84,10 @@ export class Land {
   levelAt(x) {
     this.locate(x);
     return this.level[this.i] + (this.level[this.i + 1] - this.level[this.i]) * this.t;
+  }
+  hillAt(x) {
+    this.locate(x);
+    return this.hills[this.i] + (this.hills[this.i + 1] - this.hills[this.i]) * this.t;
   }
   // A smooth curve through the samples, so the ball never feels their corners.
   ground(x) {

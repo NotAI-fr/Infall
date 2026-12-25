@@ -1,66 +1,44 @@
-// Every number that decides how the two versions feel lives in this file.
-// Distances are in world units: a phone screen shows 1900 to 3000 units across.
+// Every number that decides how Swing feels lives in this file.
+// Distances are in world units: a phone screen shows 1950 to 3000 units across.
 
-const SHARED = {
-  startSpeed: 1700,
-  topSpeed: 2300, // above this, extra speed bleeds off gently
-  chainSpeed: 150, // each good move in a row raises the top speed this much
-  chainKick: 110, // speed given at once by a good move
-  chainMax: 8, // good moves in a row that still add speed
+export const FEEL = {
+  // Gravity
+  gravity: 2400, // downward pull, units per second squared
+  fallWeight: 1.8, // gravity multiplier on the way down
+
+  // Rope
+  ropeGrip: 7000, // how hard the rope turns you; higher gives tighter swings
+  ropeLoad: 0.2, // seconds the rope takes to load up before it pulls fully
+  ropeMin: 420, // shortest and longest rope
+  ropeMax: 2400,
+  ropeTight: 0.3, // a late hook may tighten the rope to this share to skim the land
+  letGoAngle: 65, // degrees upward where the rope lets go by itself
+  cutWindow: 26, // degrees past the bottom where letting go still cuts the upward arc
+  cutAngle: 15, // the low forward angle, over the land, that a cut sends you off at
+  lateAngle: 45, // letting go later than this ends the chain
+  close: 500, // the bottom of a swing must be this near the land to add speed
+
+  // Speed
+  startSpeed: 1800,
+  topSpeed: 2200, // cruising speed; anything above it fades, except in a dive
+  fade: 1.5, // share of the extra speed that fades per second
+  surge: 900, // burst of speed from a good cut, which then fades
+  chainSpeed: 80, // each good cut in a row raises the cruising speed this much
+  chainMax: 8, // good cuts in a row that still add cruising speed
   gameSpeed: 1, // speed of time itself
-  highLine: 1500, // height of the high line above the valleys
+
+  // Sky
+  highLine: 1900, // height of the high line above the valleys
   skySlow: 0.85, // speed of time above the high line
 };
 
-export const FEEL = {
-  // Hold: a rope hooks the sky and swings you from wherever you are.
-  rope: {
-    ...SHARED,
-    gravity: 2600, // downward pull, units per second squared
-    fallWeight: 1.6, // gravity multiplier on the way down
-    ropeGrip: 9000, // how hard the rope turns you; higher gives tighter swings
-    ropeMin: 420, // shortest and longest rope
-    ropeMax: 1700,
-    ropeTight: 0.3, // a late hook may tighten the rope to this share to skim the land
-    letGoAngle: 65, // degrees upward where the rope lets go by itself
-    cutWindow: 26, // degrees past the bottom where letting go still cuts the upward arc
-    cutAngle: 11, // the low forward angle, over the land, that a cut sends you off at
-    lateAngle: 45, // letting go later than this ends the chain
-    close: 450, // the bottom of a swing must be this near the land to add speed
-  },
-  // Hold: get heavy. Dive into valleys, let go to fly off crests.
-  slopes: {
-    ...SHARED,
-    topSpeed: 2700,
-    gravity: 2300,
-    holdWeight: 2.4, // gravity multiplier while holding
-    cleanAngle: 17, // degrees between path and slope that still count as a smooth landing
-    crashAngle: 70, // a hard landing steeper than this ends the run
-    crashSpeed: 1400, // slower impacts than this never end the run
-    landingLoss: 0.6, // share of the speed into the ground that is lost
-  },
-};
-
-const slider = (key, name, min, max, step) => ({ key, name, min, max, step });
-const SPEED = [
-  slider('topSpeed', 'Top speed', 1200, 4000, 50),
-  slider('chainSpeed', 'Speed per good move', 0, 400, 10),
-  slider('gameSpeed', 'Game speed', 0.6, 1.6, 0.05),
+// The numbers shown as sliders in the hidden panel.
+export const SLIDERS = [
+  { key: 'gravity', name: 'Gravity', min: 1000, max: 5000, step: 50 },
+  { key: 'fallWeight', name: 'Fall weight', min: 1, max: 3, step: 0.1 },
+  { key: 'ropeGrip', name: 'Rope grip', min: 3000, max: 12000, step: 250 },
+  { key: 'ropeLoad', name: 'Rope stretch', min: 0.02, max: 0.5, step: 0.02 },
+  { key: 'topSpeed', name: 'Cruising speed', min: 1200, max: 4000, step: 50 },
+  { key: 'surge', name: 'Surge', min: 0, max: 2000, step: 50 },
+  { key: 'gameSpeed', name: 'Game speed', min: 0.6, max: 1.6, step: 0.05 },
 ];
-// The numbers shown in the hidden panel.
-export const SLIDERS = {
-  rope: [
-    slider('gravity', 'Gravity', 1000, 5000, 50),
-    slider('fallWeight', 'Fall weight', 1, 3, 0.1),
-    slider('ropeGrip', 'Rope grip', 3000, 12000, 250),
-    slider('cutWindow', 'Cut window', 8, 60, 1),
-    ...SPEED,
-  ],
-  slopes: [
-    slider('gravity', 'Gravity', 1000, 5000, 50),
-    slider('holdWeight', 'Hold weight', 1, 5, 0.1),
-    slider('cleanAngle', 'Smooth landing angle', 8, 40, 1),
-    slider('crashAngle', 'Crash angle', 30, 90, 5),
-    ...SPEED,
-  ],
-};
