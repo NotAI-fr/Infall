@@ -5,7 +5,8 @@ import { loadFeel, setupPanel } from './panel.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
 import { Wardrobe } from './looks/index.js';
-import { setupPicker } from './picker.js';
+import { setupPicker, setupSwings } from './picker.js';
+import { first } from '../first/main.js';
 
 const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
@@ -14,10 +15,15 @@ const store = (name, value) => { try { localStorage.setItem(name, value); } catc
 const feel = loadFeel();
 const wardrobe = new Wardrobe(() => load('swing.looks'), (text) => store('swing.looks', text));
 view.setLook(wardrobe.look);
-let best = Number(load('swing.best.9')) || 0;
+let best = 0;
+let on = true; // false while the first version is being played
 
-const setShape = (name) => { feel.shape = name; Object.assign(feel, SHAPES[name]); };
-setShape(SHAPES[load('swing.shape')] ? load('swing.shape') : 'Low');
+const setShape = (name) => {
+  feel.shape = name;
+  Object.assign(feel, SHAPES[name]);
+  best = Number(load(`swing.best.11.${name}`)) || 0;
+};
+setShape(Object.keys(SHAPES)[0]);
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -43,13 +49,14 @@ const fresh = () => {
 };
 
 function wakeLoop() {
-  if (frame) return;
+  if (frame || !on) return;
   last = performance.now();
   frame = requestAnimationFrame(tick);
 }
 
 function tick(now) {
   frame = 0;
+  if (!on) return;
   const gap = Math.max(0, now - last);
   const dt = Math.min(0.05, gap / 1000);
   last = now;
@@ -65,7 +72,7 @@ function tick(now) {
     }
     wardrobe.check(run);
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 6000), run.fire.level);
+    else sound.setWind(Math.min(1, run.speed / 7000), run.fire.level);
 
     if (tempo > 0.95) { // one heavy moment should not lower the detail for good
       frames++;
@@ -119,7 +126,7 @@ function heard(event, strength) {
 }
 
 function crashed() {
-  picker.show();
+  between(true);
   state = 'dead';
   settle = 0.5;
   view.jolt(12);
@@ -127,14 +134,14 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store('swing.best.9', best);
+    store(`swing.best.11.${feel.shape}`, best);
   }
 }
 
 function pause() {
   if (state !== 'play') return;
   state = 'paused';
-  picker.show();
+  between(true);
   thumb = null;
   run.release();
   sound.setWind(0);
@@ -147,7 +154,7 @@ function press() {
     fresh();
   }
   state = 'play';
-  picker.hide();
+  between(false);
   run.press();
   wakeLoop();
 }
@@ -158,6 +165,25 @@ const picker = setupPicker(wardrobe, () => {
   wakeLoop();
 });
 
+// The choices show between runs only.
+function between(yes) {
+  swings.show(yes);
+  picker.show(yes && on);
+}
+const swings = setupSwings([...Object.keys(SHAPES), 'Earlier'], (name) => {
+  store('swing.shape.11', name);
+  thumb = null;
+  first.stop();
+  on = name !== 'Earlier';
+  if (on) {
+    setShape(name);
+    fresh();
+    state = 'ready';
+    redraw();
+  } else first.start(between);
+  between(true);
+});
+
 const openPanel = setupPanel(feel, () => {
   if (state === 'ready') fresh(); // so a new start speed shows
   settle = 0.1;
@@ -166,20 +192,9 @@ const openPanel = setupPanel(feel, () => {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  if (!on) return;
   sound.wake();
   if (thumb !== null) return;
-  if (state !== 'play') {
-    const name = view.swingAt(e.clientX, e.clientY);
-    if (name && state !== 'paused') {
-      setShape(name);
-      store('swing.shape', name);
-      fresh();
-      state = 'ready';
-      settle = 0.1;
-      wakeLoop();
-      return;
-    }
-  }
   if (e.clientY < 90) { // the top of the screen
     pause();
     openPanel();
@@ -190,6 +205,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 for (const type of ['pointerup', 'pointercancel']) {
   window.addEventListener(type, (e) => {
+    if (!on) return;
     sound.wake();
     if (e.pointerId !== thumb) return;
     thumb = null;
@@ -197,22 +213,22 @@ for (const type of ['pointerup', 'pointercancel']) {
   });
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || e.target !== document.body) return;
+  if (!on || e.code !== 'Space' || e.repeat || e.target !== document.body) return;
   e.preventDefault();
   sound.wake();
   press();
 });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space') run.release(); });
+window.addEventListener('keyup', (e) => { if (on && e.code === 'Space') run.release(); });
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (on && document.hidden) pause(); });
 
-const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
+const redraw = () => { if (!on) return; view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
 
 fresh();
 redraw();
-picker.show();
+swings.choose(load('swing.shape.11'));
 
 // For the automatic browser check.
-window.swing = { get run() { return run; }, get state() { return state; }, wardrobe };
+window.swing = { get run() { return on ? run : first.run; }, get state() { return on ? state : first.state; }, wardrobe };

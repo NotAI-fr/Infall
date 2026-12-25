@@ -1,6 +1,26 @@
-// The row of looks between runs. Locked ones say how to earn them.
+// The two rows of choices between runs.
 import { LOOKS } from './looks/index.js';
 
+// The swings to compare. choose(name) picks one; an unknown name picks the first.
+export function setupSwings(names, chosen) {
+  const row = document.getElementById('swings');
+  const buttons = names.map((name) => {
+    const button = document.createElement('button');
+    button.id = `swing-${name}`;
+    button.textContent = name;
+    button.addEventListener('click', () => choose(name));
+    row.append(button);
+    return button;
+  });
+  function choose(wanted) {
+    const name = names.includes(wanted) ? wanted : names[0];
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', names[i] === name));
+    chosen(name);
+  }
+  return { choose, show(yes) { row.inert = !yes; } };
+}
+
+// The looks. Locked ones say how to earn them.
 export function setupPicker(wardrobe, changed) {
   const row = document.getElementById('looks');
   const buttons = LOOKS.map(({ look, how }) => {
@@ -23,7 +43,6 @@ export function setupPicker(wardrobe, changed) {
     }
   }
   return {
-    show() { refresh(); row.inert = false; },
-    hide() { row.inert = true; },
+    show(yes) { refresh(); row.inert = !yes; },
   };
 }

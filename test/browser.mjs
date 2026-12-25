@@ -95,7 +95,7 @@ try {
     r.release();
     Object.assign(r.fire, { level: 2, heat: 2.6 });
     window.from = r.floor.number;
-    Object.assign(r, { launched: true, vx: 2600, vy: 7000 });
+    Object.assign(r, { launched: true, gliding: false, steering: 0, vx: 2600, vy: 7000, y: r.roof(r.x) - 900 }); // on higher floors the ceiling is further up
   });
   await page.waitForFunction(() => window.swing.run.floor.number > window.from);
   await page.evaluate(() => { window.work.length = 0; });
@@ -117,8 +117,8 @@ try {
   assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'invert');
   assert.equal(await state(), 'dead', 'choosing a look does not start a run');
   await snap('picker');
-  await page.touchscreen.tap(235, 36);
-  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Deep');
+  await page.locator('#swing-Swoop').tap();
+  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Swoop');
   assert.equal(await state(), 'ready');
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play');
@@ -134,11 +134,30 @@ try {
   await page.locator('#reset').tap();
   assert.notEqual(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   await page.locator('#reset').tap(); // undo
-  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Deep');
+  assert.equal(await page.evaluate(() => window.swing.run.feel.shape), 'Swoop');
   await page.locator('#done').tap();
   await page.reload();
   assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   assert.equal(await page.evaluate(() => window.swing.wardrobe.on), 'invert');
+
+  // The first version plays too, has its choices between runs only, and hands back cleanly.
+  await page.locator('#swing-Earlier').tap();
+  await page.waitForTimeout(200);
+  await snap('first-ready');
+  await page.touchscreen.tap(180, 600);
+  assert.equal(await state(), 'play');
+  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 2400);
+  assert.equal(await page.locator('#swings').evaluate((e) => e.inert), true);
+  await page.waitForTimeout(700);
+  await snap('first-play');
+  await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 8000 });
+  await page.waitForTimeout(600);
+  await snap('first-dead');
+  await page.reload();
+  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 2400, 'the choice is remembered');
+  await page.locator('#swing-Skim').tap();
+  await page.touchscreen.tap(180, 600);
+  assert.equal(await page.evaluate(() => [window.swing.state, window.swing.run.feel.shape].join()), 'play,Skim');
   assert.deepEqual(errors, []);
   console.log('Browser check passed');
 } finally {

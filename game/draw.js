@@ -3,7 +3,6 @@
 import { BALL } from './run.js';
 import { GRID } from './land.js';
 import { Camera } from './camera.js';
-import { SHAPES as SWINGS } from './feel.js';
 import { shatter, drawShatter, clear } from './shatter.js';
 import { clamp } from './looks/kit.js';
 
@@ -15,6 +14,7 @@ export const setLook = (l) => { look = l; };
 
 let camera;
 let shake = 0;
+let seenLeft = 0; // left side of the view one frame ago
 let still = 0; // seconds the view holds still after a break
 
 const TRAIL = 72;
@@ -32,9 +32,9 @@ const v = {
   flicker: 0, // above 0 when the last of the fire is about to go out
   rush: 0, // speed, 0 to 1
   dirX: 1, dirY: 0, // direction of flight on screen
-  travel: 0, // distance covered, in screen points, for things that scroll past
+  travel: 0, // distance the land has moved, in screen points, for things that scroll past
   lift: 0, // how far the camera still has to rise to a new floor, in screen points
-  landX: new Float32Array(400), landY: new Float32Array(400), points: 0, firstPoint: 0, // surface of the land
+  landX: new Float32Array(400), landY: new Float32Array(400), points: 0, firstPoint: 0, step: 1, // surface of the land; every step-th point of it from firstPoint on
   roofL: -99, roofR: -99, open: 0, // the ceiling at both sides, and whether fire can break it
   hit: null, // where and how soon the ceiling will be hit
   hooked: false, held: 0, hookX: 0, hookY: 0, grip: 'early', // the rope, and what letting go would do
@@ -52,6 +52,7 @@ const sy = (y) => camera.sy(y) + jump;
 const BITS = 32; // grit from the land, reused so nothing is created during play
 const bits = Array.from({ length: BITS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
 let bitAt = 0;
+let dust = 0; // grains due while skimming
 
 export function resize() {
   v.w = window.innerWidth;
@@ -74,6 +75,9 @@ export function resetView(run) {
   v.heat = v.burn = v.open = 0;
   shake = still = trailWait = 0;
   camera = new Camera(run, v.w || window.innerWidth, v.h || window.innerHeight);
+  camera.update(run, run.x, 0, v.w || window.innerWidth, v.h || window.innerHeight);
+  seenLeft = camera.left;
+  v.travel = 0;
   for (const b of bits) b.life = 0;
   clear();
 }
@@ -124,7 +128,7 @@ function frame(run, x, y, dt, state) {
   v.state = state;
   v.clock += dt;
   v.bx = sx(x);
-  v.r = Math.max(BALL * k, 8);
+  v.r = Math.max(BALL * k, 9);
   raise = v.r - BALL * k;
   v.by = sy(y) - raise;
   v.heat += (fire.heat - v.heat) * ease(9);
@@ -133,9 +137,18 @@ function frame(run, x, y, dt, state) {
   v.rush = clamp((run.speed - 1400) / 5000);
   v.dirX = run.vx / (run.speed || 1);
   v.dirY = -run.vy / (run.speed || 1);
-  v.travel = left * 0.18; // at one fixed scale, so zooming does not make things slide
+  v.travel += (left - seenLeft) * k; // so 1 is exactly as fast as the land, at any zoom
+  seenLeft = left;
   v.lift = camera.shift * k;
-  if (state === 'play') remember(x, y, dt);
+  if (state === 'play') {
+    remember(x, y, dt);
+    // Skimming tears dust off the land: the closest and fastest thing to see.
+    dust += run.height < 320 && !run.emerging ? dt * 30 * v.rush : 0;
+    for (; dust > 1; dust--) {
+      Object.assign(bits[bitAt], { x: x - 60 + 200 * Math.random(), y: land.ground(x), vx: run.vx * (0.1 + 0.3 * Math.random()), vy: 500 + 900 * Math.random(), life: 0.35 });
+      bitAt = (bitAt + 1) % BITS;
+    }
+  }
 
   // The land, a little past the right side: some looks draw it shifted. Every
   // second point is enough when the view is wide.
@@ -144,6 +157,7 @@ function frame(run, x, y, dt, state) {
   a -= a % step;
   v.points = Math.min(v.landX.length, Math.ceil((right + 160 / k - land.from) / GRID / step) - a / step + 2);
   v.firstPoint = a;
+  v.step = step;
   land.build(land.from + (a + v.points * step) * GRID);
   for (let n = 0; n < v.points; n++) {
     const i = a + n * step;
@@ -155,9 +169,9 @@ function frame(run, x, y, dt, state) {
   v.roofR = sy(run.roof(right));
   v.open += ((run.heat ? 1 : 0) - v.open) * ease(8);
   v.hit = null;
-  const far = run.roof(x) - y;
-  if (run.heat && !run.hooked && run.vy > 0 && far > 0 && far < 2400 && run.vy ** 2 > 2.1 * run.gravity * far) {
-    const t = (run.vy - Math.sqrt(run.vy ** 2 - 2 * run.gravity * far)) / run.gravity; // time until the hit
+  const far = run.roof(x) - y, pull = run.gravity * run.pull(1);
+  if (run.heat && !run.hooked && run.vy > 0 && far > 0 && far < 2400 && run.vy ** 2 > 2.1 * pull * far) {
+    const t = (run.vy - Math.sqrt(run.vy ** 2 - 2 * pull * far)) / pull; // time until the hit
     hit.x = sx(x + run.vx * t);
     hit.y = sy(run.roof(x + run.vx * t));
     hit.near = 1 - far / 2400;
@@ -199,7 +213,16 @@ export function draw(run, x, y, dt, state, best) {
     g.fillRect(sx(b.x) - size / 2, sy(b.y) - size / 2, size, size);
   }
   if (v.hooked) look.rope(g, v);
+  // The ball is drawn out a little along its path by speed.
+  const drawn = 0.22 * v.rush;
+  g.save();
+  g.translate(v.bx, v.by);
+  g.rotate(Math.atan2(v.dirY, v.dirX));
+  g.scale(1 + drawn, 1 - drawn * 0.5);
+  g.rotate(-Math.atan2(v.dirY, v.dirX));
+  g.translate(-v.bx, -v.by);
   look.ball(g, v);
+  g.restore();
   if (state !== 'play') words(run, state, best);
 }
 
@@ -226,18 +249,4 @@ function words(run, state, best) {
     say(`Floor ${run.floor.number}${best ? `, best ${best}` : ''}`, y0 + 32, 17);
     say(state === 'paused' ? 'Hold to continue' : 'Tap to go again', y0 + 60, 17);
   }
-  if (state === 'paused') return;
-  // The two swings to compare.
-  Object.keys(SWINGS).forEach((name, i, all) => {
-    const x = w / 2 + (i - (all.length - 1) / 2) * 110, on = run.feel.shape === name;
-    g.globalAlpha = on ? 1 : 0.7;
-    say(name, 40, 17, on ? 800 : 500, x);
-    if (on) { g.strokeRect(x - 26, 50, 52, 3); g.fillRect(x - 26, 50, 52, 3); }
-  });
-  g.globalAlpha = 1;
-}
-// Which of the two was tapped, if any.
-export function swingAt(x, y) {
-  const names = Object.keys(SWINGS);
-  return y < 70 ? names[Math.floor((x - v.w / 2) / 110 + names.length / 2)] : undefined;
 }

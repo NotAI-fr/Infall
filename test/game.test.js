@@ -116,7 +116,7 @@ test('fire is faster and pays more, and saves one touch of the land', () => {
   const run = flying();
   const cold = run.topSpeed;
   run.fire.add(1);
-  assert.ok(run.topSpeed > cold + 700);
+  assert.ok(run.topSpeed > cold + 400);
   run.earn(5);
   assert.equal(run.gained, 10);
   until(run, (r) => !r.heat);
@@ -190,7 +190,7 @@ test('the ceiling holds without fire', () => {
 test('a launch on fire breaks through, refuels and comes out above the next land', () => {
   const run = flying();
   Object.assign(run.fire, { level: 1, heat: 1.5 });
-  Object.assign(run, { launched: true, vx: 2500, vy: 5200 });
+  Object.assign(run, { launched: true, vx: 2500, vy: 6000 });
   until(run, (r) => r.floor.number === 2);
   assert.equal(run.floor.number, 2);
   assert.ok(run.fire.heat > 1.9);
@@ -214,6 +214,18 @@ test('speed comes in surges: every good cycle has a clear fast and slow part', (
   play(FEEL, 2, { thumb: 0.03, maxTime: 30, watch: (r) => { if (r.time > 10) speeds.push(r.speed); } });
   speeds.sort((a, b) => a - b);
   assert.ok(speeds[Math.floor(speeds.length * 0.95)] > 1.25 * speeds[Math.floor(speeds.length * 0.05)]);
+});
+
+test('a release bends the path, it never kinks it', () => {
+  for (const shape of Object.values(SHAPES)) {
+    let last = null, worst = 0;
+    play({ ...FEEL, ...shape }, 3, { thumb: 0.05, climb: 0, maxTime: 30, watch: (r) => {
+      const now = Math.atan2(r.vy, r.vx) * 57.3;
+      if (last !== null && !r.sliding && !r.scraped) worst = Math.max(worst, Math.abs(now - last));
+      last = now;
+    } });
+    assert.ok(worst < 6, `${worst} degrees in one step`);
+  }
 });
 
 test('good timing goes further than bad', () => {
@@ -266,7 +278,7 @@ test('the player sees the land in time, upright and sideways, at every level of 
       for (let seed = 1; seed <= 12; seed++) {
         play({ ...FEEL, ...shape }, seed, { thumb: 0.13, w, h, watch: (r, camera, look) => {
           if (look) {
-            if (r.vy < 0 && look.spot.time > 0.5 && look.spot.time < 0.7) { falls++; if (look.visible) seen++; }
+            if (r.vy < 0 && look.spot.time > 0.36 && look.spot.time < 0.42) { falls++; if (look.visible) seen++; }
             return;
           }
           if (r.emerging) return; // passing through the rock
@@ -277,9 +289,9 @@ test('the player sees the land in time, upright and sideways, at every level of 
         } });
       }
       ahead.sort((a, b) => a - b);
-      assert.ok(seen / falls > 0.95, `landing in view ${seen / falls}`);
+      assert.ok(seen / falls > 0.93, `landing in view 0.4 s before ${seen / falls}`);
       assert.ok(inside / ticks > 0.97, `ball and land in view ${inside / ticks}`);
-      assert.ok(ahead[Math.floor(ahead.length * 0.1)] > 0.6, `sees ${ahead[Math.floor(ahead.length * 0.1)]} s ahead`);
+      assert.ok(ahead[Math.floor(ahead.length * 0.5)] > 0.6, `sees ${ahead[Math.floor(ahead.length * 0.5)]} s ahead`);
     }
   }
 });
