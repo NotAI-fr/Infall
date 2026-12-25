@@ -1,26 +1,34 @@
-// Draws the game: flat layers of land that change colour and shape by zone.
+// Draws the game: flat layers of land, coloured by the settings of each floor.
 import { BALL } from './run.js';
-import { ZONES, GRID, BLEND } from './land.js';
+import { GRID } from './land.js';
 
 const SHAPES = [ // outlines of the distant hills
   (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
   (p) => 1 / (1 + Math.exp(-9 * (Math.sin(2 * Math.PI * p) + 0.25))),
   (p) => { const t = Math.abs((p % 1) * 2 - 1); return 0.85 * t + 0.15 * t * t; },
 ];
-const HILLS = { dunes: [1, 0, 0], canyon: [0, 1, 0], peaks: [0, 0, 1], descent: [0.7, 0, 0.3] };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const palette = (...c) => c.map(rgb);
+function hsl(hue, s, l) { // to [r, g, b]
+  const a = s * Math.min(l, 1 - l);
+  return [0, 8, 4].map((n) => {
+    const k = (n + hue / 30 + 12) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  });
+}
 // Sky top, sky bottom, sun, far hills, near hills, land, lines in the land, accent.
-const LOOK = {
-  dunes: palette('#b8433a', '#f2a65e', '#ffd08a', '#dd7f50', '#ad4a3d', '#3a1426', '#5c2435', '#ffe9a8'),
-  canyon: palette('#12606b', '#e3a76f', '#fff0cf', '#7f9a86', '#b0573a', '#3b1713', '#64291c', '#ffd65c'),
-  peaks: palette('#33235f', '#ea6a83', '#ffd3b5', '#a04a7e', '#5c2f66', '#1a0f2e', '#35204f', '#ffc86b'),
-  descent: palette('#050b1f', '#1f6480', '#e8f4ff', '#174a66', '#0d2c47', '#030a16', '#103049', '#7ff0e6'),
-};
+function floorColors({ hue, night }, drift = 0) {
+  const a = (hue + drift + 360) % 360;
+  const b = (a + 42) % 360;
+  return night
+    ? [hsl(a, 0.6, 0.07), hsl(b, 0.55, 0.32), hsl(b, 0.8, 0.93), hsl(a + 14, 0.5, 0.25), hsl(a, 0.52, 0.16), hsl(a, 0.6, 0.05), hsl(a, 0.45, 0.16), hsl(b + 20, 0.9, 0.74)]
+    : [hsl(a, 0.52, 0.32), hsl(b, 0.72, 0.62), hsl(b + 8, 0.95, 0.83), hsl(a + 16, 0.5, 0.48), hsl(a, 0.46, 0.34), hsl(a, 0.5, 0.12), hsl(a, 0.42, 0.24), hsl(b + 14, 1, 0.8)];
+}
 // Everything leans towards these while the ball burns.
+// The sky's glow turns most; the rest keeps the floor's own colour.
+const FIRE_SHARE = [0.45, 0.85, 0.35, 0.3, 0.2, 0.25, 0.35, 0.7];
 const FIRE = palette('#3d0714', '#ff7a2e', '#fff0b8', '#b8371d', '#741b1c', '#1f060c', '#7a2413', '#ffd84a');
-const SUN = { dunes: [0.7, 0.42, 0.17], canyon: [0.3, 0.2, 0.09], peaks: [0.62, 0.5, 0.22], descent: [0.75, 0.16, 0.07] };
 const WHITE = '#fff';
 
 const canvas = document.getElementById('game');
@@ -39,32 +47,38 @@ let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let clock = 0;
 
-// Colours of the current place, rebuilt only while one zone blends into the next.
+// Colours of this floor, drifting slowly as you travel and rebuilt in small steps.
 let lookKey = '';
 let sky;
 let color = [];
-let sun = [0, 0, 0];
-let hills = [1, 0, 0];
-let stars = 0;
+let roofColor = '';
+let roofGlow = '';
+let title = 0; // time left to show the name of a new floor
+let white = 0; // flash when breaking through
 
-function setLook(course, x) {
-  const warm = Math.round(hot * 10) / 10 * 0.6;
-  const at = course.zoneAt(x);
-  const before = course.zones[course.zones.indexOf(at) - 1] || at;
-  const t = Math.round(Math.min(1, Math.max(0, (x - at.x) / BLEND)) * 100) / 100;
-  const key = `${before.zone} ${at.zone} ${t} ${h} ${warm}`;
+function setLook(run, x) {
+  const warm = Math.round(hot * 10) / 10;
+  const drift = Math.round(26 * Math.sin(x / 60000));
+  const key = `${run.floor.seed} ${drift} ${h} ${warm}`;
   if (key === lookKey) return;
   lookKey = key;
-  const a = ZONES[before.zone];
-  const b = ZONES[at.zone];
-  const mix = (p, q) => p + (q - p) * t;
-  color = LOOK[a.name].map((c, i) => `rgb(${c.map((v, j) => Math.round(mix(v, LOOK[b.name][i][j]) * (1 - warm) + FIRE[i][j] * warm))})`);
-  sun = SUN[a.name].map((v, i) => mix(v, SUN[b.name][i]));
-  hills = HILLS[a.name].map((v, i) => mix(v, HILLS[b.name][i]));
-  stars = mix(a.name === 'descent' ? 1 : 0, b.name === 'descent' ? 1 : 0);
+  color = floorColors(run.floor, drift).map((c, i) => `rgb(${c.map((v, j) => Math.round(v + (FIRE[i][j] - v) * warm * FIRE_SHARE[i]))})`);
+  const next = floorColors(run.above);
+  roofColor = `rgb(${next[5]})`;
+  roofGlow = `rgb(${next[7]})`;
   sky = g.createLinearGradient(0, 0, 0, h * 0.75);
   sky.addColorStop(0, color[0]);
   sky.addColorStop(1, color[1]);
+}
+
+// Up through the crust: the camera stays put and then rises after the ball.
+export function newFloor(run) {
+  lift += run.moved;
+  title = 2.4;
+  white = 1;
+  for (let i = 0; i < 34; i++) {
+    throwBit(run.x + (Math.random() - 0.4) * 900, run.y + 200 * Math.random(), run.vx * (0.3 + 0.9 * Math.random()), 600 + 2600 * Math.random(), false);
+  }
 }
 
 const TRAIL = 26;
@@ -118,7 +132,7 @@ export function resetView(run) {
   shake = lift = dip = 0;
   zoom = 2200;
   cruise = run.vx;
-  ahead = punch = hot = pop = 0;
+  ahead = punch = hot = pop = title = white = 0;
 }
 export const jolt = (size) => { shake = size; };
 export function glint(run, size = 1) {
@@ -136,14 +150,14 @@ const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2,
 const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
 // A row of distant hills. pace: share of the ball's movement they follow.
-function ridge(shift, wave, base, tall) {
+function ridge(shape, shift, wave, base, tall) {
   g.beginPath();
   g.moveTo(0, h);
   for (let px = 0; ; px += 9) {
     const p = (px + shift) / wave + 50;
     const size = 0.65 + 0.35 * Math.sin(p * 2.1);
     let v = 0;
-    for (let i = 0; i < 3; i++) if (hills[i] > 0.02) v += hills[i] * SHAPES[i](p);
+    for (let i = 0; i < 3; i++) if (shape[i]) v += SHAPES[i](p);
     g.lineTo(px, base - tall * size * v);
     if (px > w) break;
   }
@@ -165,7 +179,7 @@ export function draw(run, x, y, dt, state, best) {
   punch *= Math.exp(-dt * 3.5);
   const level = course.levelAt(x);
   lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.45 - lift) * ease(5);
-  const pull = run.hooked ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
+  const pull = run.hooked ? Math.min(4, (run.speed * run.speed) / (run.rope * run.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
   dip += (pull * 45 - dip) * ease(10);
   shake *= Math.exp(-dt * 12);
 
@@ -181,13 +195,14 @@ export function draw(run, x, y, dt, state, best) {
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
 
-  setLook(course, x + 500);
+  setLook(run, x);
+  const { sun, shape, night } = run.floor;
   g.setTransform(detail, 0, 0, detail, 0, 0);
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
-  if (stars > 0) {
+  if (night) {
     g.fillStyle = WHITE;
-    g.globalAlpha = stars * 0.7;
+    g.globalAlpha = 0.7;
     for (let i = 0; i < 26; i++) {
       const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
       g.fillRect(px, hash(i + 40) * h * 0.5, 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
@@ -199,9 +214,9 @@ export function draw(run, x, y, dt, state, best) {
   dot(w * sun[0], h * sun[1] + lift * k * 0.1, size * sun[2]);
 
   g.fillStyle = color[3];
-  ridge(left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
+  ridge(shape, left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
   g.fillStyle = color[4];
-  ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
+  ridge(shape, left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
 
   // High line, following the land.
   g.strokeStyle = WHITE;
@@ -209,10 +224,11 @@ export function draw(run, x, y, dt, state, best) {
   g.lineWidth = 1.5;
   g.setLineDash([9, 11]);
   g.lineDashOffset = (left * k) % 20;
-  line(0, sy(course.levelAt(left) + f.highLine), w, sy(course.levelAt(right) + f.highLine));
+  line(0, sy(course.levelAt(left) + run.floor.line), w, sy(course.levelAt(right) + run.floor.line));
   g.setLineDash([]);
   g.globalAlpha = 1;
 
+  drawRoof(run, left, right, k, sx, sy);
   drawLand(course, run.speed, left, right, k, sx, sy);
   drawWind(run, k, left);
 
@@ -235,6 +251,14 @@ export function draw(run, x, y, dt, state, best) {
   g.fill();
 
   drawForeground(left, k);
+  title = Math.max(0, title - dt);
+  if (white > 0.02) {
+    g.globalAlpha = white * 0.8;
+    g.fillStyle = WHITE;
+    g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1;
+    white *= Math.exp(-dt * 9);
+  }
   drawText(run, state, best);
 }
 
@@ -269,6 +293,29 @@ function drawRope(run, bx, by, state, k, sx, sy, pull) {
     g.setLineDash([]);
     g.globalAlpha = 1;
   }
+}
+
+// The underside of the next floor, in its own colours, waiting to be broken.
+function drawRoof(run, left, right, k, sx, sy) {
+  const y0 = sy(run.roof(left));
+  const y1 = sy(run.roof(right));
+  if (Math.max(y0, y1) < -40) return;
+  g.fillStyle = roofColor;
+  g.beginPath();
+  g.moveTo(-9, -9);
+  g.lineTo(-9, y0);
+  for (let i = Math.floor(left / 150); i * 150 < right; i++) { // jagged, hanging rock
+    const wx = i * 150;
+    g.lineTo(sx(wx), sy(run.roof(wx) - 130 * hash(i)));
+    g.lineTo(sx(wx + 75), sy(run.roof(wx + 75)));
+  }
+  g.lineTo(w + 9, y1);
+  g.lineTo(w + 9, -9);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = roofGlow;
+  g.lineWidth = 2;
+  g.stroke();
 }
 
 function drawLand(course, speed, left, right, k, sx, sy) {
@@ -428,6 +475,15 @@ function drawForeground(left, k) {
   g.fill();
 }
 
+// Readable on any sky, also across the sun.
+function outlined(text, x, y) {
+  g.strokeStyle = color[5];
+  g.lineWidth = 5;
+  g.lineJoin = 'round';
+  g.strokeText(text, x, y);
+  g.fillText(text, x, y);
+}
+
 // Fills up to the heat; then shows how long the streak is.
 function drawStreak(run) {
   const need = run.feel.heatAt;
@@ -445,7 +501,7 @@ function drawStreak(run) {
   if (pop > 0 && run.gained) {
     g.globalAlpha = Math.min(1, pop * 3);
     g.font = `700 ${run.gained > 3 ? 30 : 19}px system-ui, sans-serif`;
-    g.fillText(`+${run.gained}`, w / 2, 122 - (0.9 - pop) * 14);
+    outlined(`+${run.gained}`, w / 2, 122 - (0.9 - pop) * 14);
     g.globalAlpha = 1;
   }
 }
@@ -456,6 +512,21 @@ function drawText(run, state, best) {
   g.font = '700 40px system-ui, sans-serif';
   g.fillText(run.score, w / 2, 58);
   if (state === 'play' || state === 'paused') drawStreak(run);
+  g.fillStyle = WHITE;
+  g.textAlign = 'left';
+  g.font = '600 15px system-ui, sans-serif';
+  g.fillText(`Floor ${run.floor.number}`, 16, 32);
+  g.textAlign = 'center';
+  if (title > 0) {
+    g.globalAlpha = Math.min(1, title * 2);
+    g.font = '700 46px system-ui, sans-serif';
+    outlined(`Floor ${run.floor.number}`, w / 2, h * 0.3);
+    g.font = '600 17px system-ui, sans-serif';
+    const { weight, points } = run.floor;
+    const pull = weight > 1.08 ? 'heavier, ' : weight < 0.95 ? 'lighter, ' : '';
+    outlined(`Faster, ${pull}points x${points}`, w / 2, h * 0.3 + 30);
+    g.globalAlpha = 1;
+  }
   g.font = '500 17px system-ui, sans-serif';
   if (state === 'play') return;
   g.fillStyle = WHITE;
@@ -465,6 +536,7 @@ function drawText(run, state, best) {
     g.fillText(first, w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(second, w / 2, row + 12);
+    g.fillText('Let go later to launch at the ceiling', w / 2, row + 34);
   }
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') g.fillText('Tap to go again', w / 2, row);

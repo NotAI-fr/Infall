@@ -88,6 +88,13 @@ export function ignite() {
   tone('sine', 120, 35, 0.6, 1);
   buzz([30, 30, 70]);
 }
+export function floor(number) { // breaking through
+  tone('sawtooth', 220, 30, 0.6, 0.9);
+  tone('sine', 90, 30, 0.9, 1);
+  const f = 262 * 2 ** (NOTES[number % NOTES.length] / 12);
+  tone('triangle', f, f * 2, 0.7, 0.5);
+  buzz([60, 25, 120]);
+}
 export function cool() {
   tone('triangle', 330, 90, 0.35, 0.3);
 }

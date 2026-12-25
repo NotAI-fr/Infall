@@ -1,6 +1,7 @@
 // The rules of the game with no drawing or sound, so the simulator and
 // the phone run exactly the same code.
 import { Land } from './land.js';
+import { makeFloor, FLOORS } from './floors.js';
 
 export const STEP = 1 / 240;
 export const BALL = 62;
@@ -9,7 +10,12 @@ const DEG = 180 / Math.PI;
 export class Run {
   constructor(feel, seed) {
     this.feel = feel;
-    this.land = new Land(seed);
+    this.seed = seed;
+    this.floor = makeFloor(seed, 1, feel);
+    this.above = makeFloor(seed, 2, feel);
+    this.land = new Land(this.floor);
+    this.emerging = false; // on the way up through the crust
+    this.miles = 0; // points for distance
     this.x = 0;
     this.y = Math.max(this.land.ground(0), this.land.ground(700)) + 800;
     this.vx = feel.startSpeed * 0.88;
@@ -33,20 +39,21 @@ export class Run {
     this.tell = null; // called with (event, strength 0 to 1) for sound and pictures
   }
 
-  get score() { return Math.floor(this.far / 2000) + this.bonus; }
+  get score() { return Math.floor(this.miles) + this.bonus; }
   get speed() { return Math.hypot(this.vx, this.vy); }
   get chain() { return Math.min(this.streak, this.feel.chainMax); }
   get heat() { return this.streak >= this.feel.heatAt; }
   get topSpeed() {
     const f = this.feel;
-    return f.topSpeed + f.chainSpeed * this.chain + (this.heat ? f.heatSpeed : 0);
+    return (f.topSpeed + f.chainSpeed * this.chain + (this.heat ? f.heatSpeed : 0)) * this.floor.speed;
   }
-  get window() { return this.feel.cutWindow + (this.heat ? this.feel.heatWindow : 0); }
+  get window() { return this.feel.cutWindow + this.floor.window + (this.heat ? this.feel.heatWindow : 0); }
   get height() { return this.y - this.land.ground(this.x); }
-  get high() { return this.y > this.land.levelAt(this.x) + this.feel.highLine; }
+  get high() { return this.y > this.land.levelAt(this.x) + this.floor.line; }
+  get gravity() { return this.feel.gravity * this.floor.weight; }
 
   // A good move adds points, a surge and a step to the streak. Anything
-  // half-hearted ends the streak. In heat, points count double.
+  // half-hearted ends the streak. Points grow with the floor, and double in heat.
   judge(good, points = 1) {
     this.moves++;
     if (!good) {
@@ -55,7 +62,7 @@ export class Run {
       return;
     }
     this.good++;
-    this.gained = points * (this.heat ? 2 : 1);
+    this.gained = points * this.floor.points * (this.heat ? 2 : 1);
     this.bonus += this.gained;
     const before = this.heat;
     this.streak++;
@@ -74,6 +81,26 @@ export class Run {
     this.hooked = this.launched = false;
     this.streak = 0;
     this.tell?.('burst', 1);
+  }
+
+  roof(x) { return this.land.levelAt(x) + this.floor.ceiling; }
+
+  // Smashes up into the next floor. The old one is gone.
+  breakThrough() {
+    const f = this.feel;
+    const oldLevel = this.land.levelAt(this.x);
+    this.floor = this.above;
+    this.above = makeFloor(this.seed, this.floor.number + 1, f);
+    this.land = new Land(this.floor, this.x, this.y + FLOORS.crust);
+    this.moved = oldLevel - this.land.levelAt(this.x); // for the camera
+    this.vy = Math.max(this.vy, Math.sqrt(2 * this.gravity * (FLOORS.crust + 1100)));
+    this.vx = Math.max(this.vx, 1800);
+    this.hooked = this.launched = false;
+    this.emerging = true;
+    this.gained = 10 * this.floor.points;
+    this.bonus += this.gained;
+    this.streak++;
+    this.tell?.('floor', 1);
   }
 
   end() {
@@ -101,7 +128,11 @@ export class Run {
     }
     this.move(dt);
     if (this.launched) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
-    if (this.x > this.far) this.far = this.x;
+    if (this.x > this.far) {
+      this.miles += ((this.x - this.far) / 2000) * this.floor.points;
+      this.far = this.x;
+    }
+    if (!this.dead && this.y + BALL > this.roof(this.x)) this.breakThrough();
   }
 
   get angle() { return this.swing ? this.swing.angle : 0; } // of the path, upward from level
@@ -109,14 +140,14 @@ export class Run {
   // Length of the rope if it hooked now: faster means longer and wider.
   get reach() {
     const f = this.feel;
-    return Math.min(f.ropeMax, Math.max(f.ropeMin, this.speed ** 2 / f.ropeGrip));
+    return Math.min(f.ropeMax * this.floor.speed, Math.max(f.ropeMin, this.speed ** 2 / (f.ropeGrip * this.floor.speed * this.floor.weight)));
   }
 
   // One step along a swing. The rope takes a moment to load, so the ball sinks
   // into the swing before it is pulled round.
   turn(o, rope, dt) {
     const f = this.feel;
-    o.speed = Math.max(200, o.speed - f.gravity * (o.angle < 0 ? f.fallWeight : 1) * Math.sin(o.angle) * dt);
+    o.speed = Math.max(200, o.speed - this.gravity * (o.angle < 0 ? f.fallWeight : 1) * Math.sin(o.angle) * dt);
     o.since += dt;
     const load = Math.min(1, o.since / o.load);
     o.angle += (o.speed / rope) * load * load * (3 - 2 * load) * dt;
@@ -194,7 +225,7 @@ export class Run {
     this.tell?.('bottom', Math.min(1, this.speed / 5000));
     if (!this.launched) return;
     this.launched = false;
-    const over = this.peak - this.feel.highLine;
+    const over = this.peak - this.floor.line;
     this.judge(over > 0, 3 + Math.round(over / 150));
   }
 
@@ -215,11 +246,12 @@ export class Run {
         this.launch();
       }
     } else {
-      this.vy -= f.gravity * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      this.vy -= this.gravity * (this.vy < 0 ? f.fallWeight : 1) * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
     }
-    if (this.height <= BALL) {
+    if (this.emerging) this.emerging = this.height < BALL + 5;
+    else if (this.height <= BALL) {
       this.y = this.land.ground(this.x) + BALL + 1;
       if (this.heat) this.burst();
       else this.end();
