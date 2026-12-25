@@ -48,7 +48,7 @@ function tone(type, from, to, length, volume) {
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not available */ } };
 
 const NOTES = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-export function clean(streak) {
+export function good(streak) {
   const f = 220 * 2 ** (NOTES[Math.min(streak - 1, NOTES.length - 1)] / 12);
   tone('triangle', f, f, 0.35, 0.45);
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
@@ -62,6 +62,13 @@ export function bottom(level) { // the heaviest moment of a swing
   if (level < 0.4) return;
   tone('sine', 80, 38, 0.3, level);
   buzz(level > 0.7 ? 22 : 12);
+}
+export function hook() {
+  tone('triangle', 180, 240, 0.07, 0.3);
+  buzz(12);
+}
+export function cut() {
+  tone('triangle', 240, 200, 0.12, 0.3);
 }
 export function slip() {
   tone('triangle', 300, 120, 0.12, 0.25);

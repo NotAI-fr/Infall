@@ -1,13 +1,17 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
-import { Run, STEP } from './physics.js';
+import { newRun, STEP } from './run.js';
 import { loadFeel, setupPanel } from './panel.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
 
 const canvas = document.getElementById('game');
-const feel = loadFeel();
+const picks = [...document.querySelectorAll('#pick button')];
+const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
+const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
+
+let mode = load('swing.mode') === 'slopes' ? 'slopes' : 'rope';
+let feel;
 let best = 0;
-try { best = Number(localStorage.getItem('swing.best.2')) || 0; } catch { /* storage is off */ }
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -21,9 +25,9 @@ let frame = 0;
 let slowFrames = 0;
 let frames = 0;
 
-const newRun = () => {
-  run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
-  run.findNext();
+const fresh = () => {
+  run = newRun(mode, feel, Math.floor(Math.random() * 2 ** 32));
+  run.tell = heard;
   view.resetView(run);
   spare = 0;
   oldX = run.x;
@@ -47,16 +51,11 @@ function tick(now) {
     while (spare >= STEP && !run.dead) {
       oldX = run.x;
       oldY = run.y;
-      const { catches, slips } = run;
-      const falling = run.vy < 0;
       run.step();
       spare -= STEP;
-      if (run.catches > catches) caught();
-      if (run.slips > slips) sound.slip();
-      if (falling && run.vy >= 0 && run.hook >= 0) sound.bottom(Math.min(1, run.speed / 2600));
     }
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 2600));
+    else sound.setWind(Math.min(1, run.speed / 4200));
 
     frames++;
     if (gap > 22) slowFrames++;
@@ -72,31 +71,37 @@ function tick(now) {
   if (state === 'play' || settle > 0) frame = requestAnimationFrame(tick);
 }
 
-function caught() {
-  if (run.quality === 1) {
+// What the run reports, turned into sound, vibration and pictures.
+function heard(event, strength) {
+  if (event === 'good') {
     view.glint(run);
-    sound.clean(Math.max(1, run.streak));
-  } else {
-    view.jolt(24 * (1 - run.quality) + 3);
+    sound.good(Math.max(1, run.streak));
+  } else if (event === 'bad') {
+    view.jolt(4 + 10 * strength);
     sound.bad();
-  }
+  } else if (event !== 'crash') sound[event](strength);
+}
+
+function setState(next) {
+  state = next;
+  document.body.classList.toggle('playing', state === 'play');
 }
 
 function crashed() {
-  state = 'dead';
+  setState('dead');
   settle = 0.5;
   view.jolt(12);
   sound.crash();
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    try { localStorage.setItem('swing.best.2', best); } catch { /* storage is off */ }
+    store(`swing.best.3.${mode}`, best);
   }
 }
 
 function pause() {
   if (state !== 'play') return;
-  state = 'paused';
+  setState('paused');
   thumb = null;
   run.release();
   sound.setWind(0);
@@ -106,15 +111,15 @@ function pause() {
 function press() {
   if (state === 'dead') {
     if (settle > 0.25) return; // a press meant for the lost run
-    newRun();
+    fresh();
   }
-  state = 'play';
+  setState('play');
   run.press();
   wakeLoop();
 }
 
-const openPanel = setupPanel(feel, () => {
-  if (state === 'ready') newRun(); // so a new start speed shows
+const openPanel = setupPanel(() => {
+  if (state === 'ready') fresh(); // so a new start speed shows
   settle = 0.1;
   wakeLoop();
 });
@@ -125,7 +130,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (thumb !== null) return;
   if (e.clientY < 90 && Math.abs(e.clientX - window.innerWidth / 2) < 80) { // the score
     pause();
-    openPanel();
+    openPanel(mode, feel);
     return;
   }
   thumb = e.pointerId;
@@ -153,7 +158,21 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
 
-newRun();
+// Switches between the two versions. The buttons show only between runs.
+function choose(next) {
+  mode = next;
+  store('swing.mode', mode);
+  feel = loadFeel(mode);
+  best = Number(load(`swing.best.3.${mode}`)) || 0;
+  for (const b of picks) b.setAttribute('aria-pressed', b.value === mode);
+  fresh();
+  setState('ready');
+  settle = 0.1;
+  wakeLoop();
+}
+for (const b of picks) b.addEventListener('click', () => choose(b.value));
+
+choose(mode);
 redraw();
 
 // For the automatic browser check.
