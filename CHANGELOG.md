@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 - 2026-12-25
+
+- Endless floors: break through the ceiling with speed and height. Each floor is generated from settings (speed, gravity, hills, difficulty, points, colour), not made by hand
+- Every floor has its own colours, which drift as you travel
+- A run starts on floor 1
+
 ## 0.5.0 - 2026-12-25
 
 - Land much gentler and longer, and a cut is never aimed into a hill, so no slope jumps out

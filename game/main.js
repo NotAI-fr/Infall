@@ -9,7 +9,7 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = loadFeel();
-let best = Number(load('swing.best.5')) || 0;
+let best = Number(load('swing.best.6')) || 0;
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -78,6 +78,12 @@ function heard(event, strength) {
     view.glint(run, 2);
     view.jolt(8);
     sound.ignite();
+  } else if (event === 'floor') {
+    view.newFloor(run);
+    view.glint(run, 2.5);
+    view.jolt(22);
+    sound.floor(run.floor.number);
+    oldY = run.y;
   } else if (event === 'burst') {
     view.glint(run, 1.5);
     view.jolt(16);
@@ -93,7 +99,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store('swing.best.5', best);
+    store('swing.best.6', best);
   }
 }
 

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEEL } from '../game/feel.js';
 import { Run } from '../game/run.js';
+import { Land } from '../game/land.js';
+import { makeFloor } from '../game/floors.js';
 import { play, lastEscape } from '../sim/bots.js';
 
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
@@ -77,7 +79,7 @@ test('in heat, touching the land spends the heat instead of ending the run', () 
 
 test('going up pays: a launch over the high line, once caught, beats a low cut', () => {
   const run = start();
-  Object.assign(run, { launched: true, peak: FEEL.highLine + 1500 });
+  Object.assign(run, { launched: true, peak: run.floor.line + 1500 });
   run.bottom(100);
   assert.ok(run.gained >= 10 && run.streak === 1);
   const rate = (climb) => {
@@ -88,19 +90,54 @@ test('going up pays: a launch over the high line, once caught, beats a low cut',
   assert.ok(rate(0.5) > 1.3 * rate(0));
 });
 
-test('the land is calm: hills in a row are alike, zones are long and turn slowly', () => {
-  for (let seed = 1; seed <= 20; seed++) {
-    const { land } = start(seed);
-    const crests = [];
-    for (let x = 0; x < 300000; x += 60) {
-      assert.ok(Math.abs(land.slopeAt(x)) < 0.27, `seed ${seed} x ${x}`);
-      if (land.hillAt(x) > land.hillAt(x - 60) && land.hillAt(x) >= land.hillAt(x + 60)) crests.push(x);
+test('the land is calm on every floor: gentle slopes, hills in a row alike', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    for (const number of [1, 2, 5, 12, 30]) {
+      const land = new Land(makeFloor(seed, number, FEEL), 5000, 700);
+      assert.ok(Math.abs(land.ground(5000) - 700) < 1);
+      const crests = [];
+      for (let x = 5000; x < 200000; x += 60) {
+        assert.ok(Math.abs(land.slopeAt(x)) < 0.4, `seed ${seed} floor ${number}`);
+        if (land.hillAt(x) > land.hillAt(x - 60) && land.hillAt(x) >= land.hillAt(x + 60)) crests.push(x);
+      }
+      const gaps = crests.slice(1).map((x, i) => x - crests[i]);
+      for (let i = 1; i < gaps.length; i++) assert.ok(Math.abs(gaps[i] / gaps[i - 1] - 1) < 0.2);
     }
-    const gaps = crests.slice(1).map((x, i) => x - crests[i]);
-    for (let i = 1; i < gaps.length; i++) assert.ok(Math.abs(gaps[i] / gaps[i - 1] - 1) < 0.2, `seed ${seed}`);
-    assert.ok(new Set(land.zones.map((z) => z.zone)).size >= 2);
-    land.zones.slice(1).forEach((z, i) => assert.ok(z.x - land.zones[i].x > 75000));
   }
+});
+
+test('floors are endless: each is faster, pays more and looks different', () => {
+  let last = makeFloor(7, 1, FEEL);
+  assert.deepEqual(last, makeFloor(7, 1, FEEL));
+  for (let n = 2; n <= 40; n++) {
+    const floor = makeFloor(7, n, FEEL);
+    assert.ok(floor.speed >= last.speed && floor.points > last.points);
+    assert.ok(FEEL.cutWindow + floor.window >= 13.9);
+    const turn = Math.abs(floor.hue - last.hue);
+    assert.ok(Math.min(turn, 360 - turn) > 60);
+    last = floor;
+  }
+});
+
+test('a launch in heat breaks through to the next floor and comes out above its land', () => {
+  const run = start();
+  run.streak = FEEL.heatAt;
+  Object.assign(run, { launched: true, vx: 2500, vy: 5200 });
+  until(run, (r) => r.floor.number === 2);
+  assert.equal(run.floor.number, 2);
+  until(run, (r) => !r.emerging);
+  until(run, (r) => r.vy < 0);
+  assert.ok(!run.dead && run.height > 600);
+});
+
+test('good players climb; how high depends on timing', () => {
+  const middle = (timing) => {
+    const floors = [];
+    for (let seed = 1; seed <= 15; seed++) floors.push(play(FEEL, seed, { timing, climb: 0.5, maxTime: 90 }).floor.number);
+    return floors.sort((a, b) => a - b)[7];
+  };
+  const sharp = middle(0.03);
+  assert.ok(sharp >= 4 && sharp > middle(0.2));
 });
 
 test('speed comes in surges: every good cycle has a clear fast and slow part', () => {
