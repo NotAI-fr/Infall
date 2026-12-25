@@ -47,50 +47,38 @@ try {
   assert.equal(await state(), 'play', 'one tap restarts');
 
   // A steady player, using real pointer events, on a processor six times slower.
-  for (const mode of ['rope', 'slopes']) {
-    if (mode === 'slopes') {
-      await page.waitForTimeout(100);
-      await page.reload();
-      await page.getByRole('button', { name: 'Slopes' }).tap();
-      await page.waitForTimeout(150);
-      await snap('slopes-ready');
-      await page.touchscreen.tap(180, 600);
-      assert.equal(await state(), 'play');
-    }
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
-    await page.evaluate(() => {
-      const c = document.getElementById('game');
-      const send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
-      window.work.length = 0;
-      window.bot = setInterval(() => {
-        const r = window.swing.run;
-        if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
-        if (window.swing.state !== 'play') return;
-        const want = r.mode === 'rope'
-          ? (r.held ? r.hooked && (r.angle < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.1) : r.vy < 0 && r.gap(r.reach) < 280)
-          : r.land.slopeAt(r.x + r.vx * (r.grounded ? 0.06 : 0.35)) < -0.04;
-        if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
-      }, 8);
-    });
-    for (let i = 0; i < 5; i++) { await page.waitForTimeout(1700); await snap(`${mode}${i}`); }
-    await page.waitForTimeout(500);
-    const result = await page.evaluate(() => {
-      clearInterval(window.bot);
-      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
-      const w = window.work.slice().sort((a, b) => a - b);
-      const { score, good } = window.swing.run;
-      return { score, good, frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
-    });
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    console.log(`${mode}: script time per frame at 6x slowdown, ms:`, result);
-    assert.ok(result.frames > 300 && result.buzzes > 0);
-    assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.evaluate(() => {
+    const c = document.getElementById('game');
+    const send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
+    window.work.length = 0;
+    window.bot = setInterval(() => {
+      const r = window.swing.run;
+      if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
+      if (window.swing.state !== 'play') return;
+      const want = r.held
+        ? r.hooked && (r.angle < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.1)
+        : r.vy < 0 && r.trace(r.reach) < 280;
+      if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
+    }, 8);
+  });
+  for (let i = 0; i < 5; i++) { await page.waitForTimeout(1700); await snap(`play${i}`); }
+  await page.waitForTimeout(500);
+  const result = await page.evaluate(() => {
+    clearInterval(window.bot);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
+    const w = window.work.slice().sort((a, b) => a - b);
+    const { score, good } = window.swing.run;
+    return { score, good, frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  console.log(`Script time per frame at 6x slowdown, ms:`, result);
+  assert.ok(result.frames > 300 && result.buzzes > 0);
+  assert.ok(result.middle < 8, 'fits a 120 Hz frame');
 
   // Hidden panel: opens from the score, changes the feel, is remembered.
   if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
-  assert.equal(await page.getByRole('button', { name: 'Rope' }).isVisible(), false, 'nothing to press by mistake while playing');
   await page.touchscreen.tap(180, 45);
   await page.waitForTimeout(400);
   assert.notEqual(await state(), 'play');

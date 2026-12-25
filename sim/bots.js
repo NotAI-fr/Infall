@@ -1,6 +1,6 @@
 // Simulated players. They see the ball and the land, decide like a person,
 // and their thumb acts late by a random amount.
-import { newRun, STEP, BALL } from '../game/run.js';
+import { Run, STEP } from '../game/run.js';
 
 export function rng(seed) {
   let s = seed >>> 0;
@@ -13,34 +13,14 @@ export function rng(seed) {
 }
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-// Angle between path and slope where the ball would land.
-function landing(run, held) {
-  let { x, y, vx, vy } = run;
-  const g = run.feel.gravity * (held ? run.feel.holdWeight : 1);
-  const dt = 1 / 40;
-  for (let i = 0; i < 120; i++) {
-    vy -= g * dt;
-    x += vx * dt;
-    y += vy * dt;
-    if (y < run.land.ground(x) + BALL) return Math.abs(Math.atan2(vy, vx) - Math.atan(run.land.slopeAt(x)));
-  }
-  return 3;
+function wantsHold(run, margin) {
+  if (run.held) return run.hooked && (run.angle < 0 || run.angle < Math.atan(run.land.slopeAt(run.x)) + 0.1);
+  return run.vy < 0 && run.trace(run.reach) < margin;
 }
 
-const wants = {
-  rope(run, margin) {
-    if (run.held) return run.hooked && (run.angle < 0 || run.angle < Math.atan(run.land.slopeAt(run.x)) + 0.1);
-    return run.vy < 0 && run.gap(run.reach) < margin;
-  },
-  slopes(run) {
-    if (run.grounded) return run.land.slopeAt(run.x + run.vx * 0.06) < -0.04;
-    return landing(run, true) < landing(run, false);
-  },
-};
-
 // timing: typical lateness of the thumb in seconds.
-export function play(mode, feel, seed, { timing, maxTime = 300, watch }) {
-  const run = newRun(mode, feel, seed);
+export function play(feel, seed, { timing, maxTime = 300, watch }) {
+  const run = new Run(feel, seed);
   const r = rng(seed * 7919 + 13);
   let due = -1; // when the decided change happens
   let look = 0;
@@ -49,7 +29,7 @@ export function play(mode, feel, seed, { timing, maxTime = 300, watch }) {
     if (due < 0 && run.time >= look) {
       look = run.time + 1 / 60;
       // People leave more room when they know their timing is loose.
-      if (wants[mode](run, 90 + run.speed * timing) !== run.held) due = run.time + Math.abs(gauss(r)) * timing;
+      if (wantsHold(run, 90 + run.speed * timing) !== run.held) due = run.time + Math.abs(gauss(r)) * timing;
     }
     if (due >= 0 && run.time >= due) {
       if (run.held) run.release(); else run.press();
@@ -61,14 +41,14 @@ export function play(mode, feel, seed, { timing, maxTime = 300, watch }) {
   return run;
 }
 
-const copy = (run) => Object.assign(Object.create(Object.getPrototypeOf(run)), run);
+const copy = (run) => Object.assign(Object.create(Run.prototype), run, run.swing && { swing: { ...run.swing } });
 
 // Replays a lost run and asks: how long before the crash could one or two
 // changes of the thumb still have carried the ball past it? Null if never.
-export function lastEscape(mode, feel, seed, player) {
+export function lastEscape(feel, seed, player) {
   const past = [];
   let n = 0;
-  play(mode, feel, seed, { ...player, watch: (r) => {
+  play(feel, seed, { ...player, watch: (r) => {
     if (n++ % 24 === 0) { past.push(copy(r)); if (past.length > 31) past.shift(); }
   } });
   const end = past.at(-1).time;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 - 2026-12-25
+
+David chose Rope and dropped Slopes. This round is flow, speed and weight.
+
+- Hills about twice as long, nearly alike in sets of five; each kind of land lasts about 20 seconds and turns slowly into the next
+- The rope loads up before it pulls; a late hook yanks it tight
+- A good cut gives a surge that then fades, and a dive keeps all the speed it gains
+- The camera lags behind surges, swoops in when low and widens when high; it no longer pulls back just because you are fast
+- Bigger ball, marks in the land that stretch with speed
+
 ## 0.3.0 - 2026-12-25
 
 Fixed points interrupted speed instead of rewarding it, so they are gone. Two bare versions to compare:
