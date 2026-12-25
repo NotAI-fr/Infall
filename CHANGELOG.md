@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 - 2026-12-25
+
+- Fire is easier to light: okay releases give more, letting go slightly before the bottom counts, heat fades much slower and mistakes cost less
+- A ring around the ball shows the way to the next level and reacts to every release
+- Fire levels differ far more in speed, flame, wind streaks, screen edges and sound
+- A level up has its own moment: short slow motion, a wave, its name, a surge and a rising chord
+
 ## 0.7.0 - 2026-12-25
 
 - New fire: heat shows on the ball and comes only from low, well-timed cuts. Hanging never adds any. Three levels, burns down, refuelled by cuts and by breaking through

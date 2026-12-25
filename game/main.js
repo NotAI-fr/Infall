@@ -78,11 +78,13 @@ function tick(now) {
 function heard(event, strength) {
   if (event === 'good' || event === 'bank') {
     view.glint(run, event === 'bank' ? 1.6 : 0.6 + 0.8 * strength);
-    sound[event](run.streak);
+    sound[event](run.fire.heat);
   } else if (event === 'ignite' || event === 'stronger') {
     view.glint(run, 2.2);
-    view.jolt(10);
+    view.levelUp(run);
+    view.jolt(8 + 5 * run.fire.level);
     sound.ignite(run.fire.level);
+    tempo = Math.min(tempo, 0.35);
   } else if (event === 'weak' || event === 'bump') {
     view.speak();
     if (event === 'bump') view.jolt(9);

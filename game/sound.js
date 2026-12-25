@@ -1,5 +1,5 @@
 // Simple sounds made in code (no audio files) and vibration.
-let ctx, out, wind, windTone, fire;
+let ctx, out, wind, windTone, fire, growl;
 
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
@@ -22,7 +22,7 @@ function build() {
   source.start();
 
   // A low growl that fades in with the heat.
-  const growl = ctx.createOscillator();
+  growl = ctx.createOscillator();
   const dull = ctx.createBiquadFilter();
   growl.type = 'sawtooth';
   growl.frequency.value = 52;
@@ -59,9 +59,8 @@ function tone(type, from, to, length, volume, wait = 0) {
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not available */ } };
 
 const NOTES = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-export function good(streak = 1) {
-  streak = Math.max(1, streak);
-  const f = 220 * 2 ** (NOTES[Math.min(streak - 1, NOTES.length - 1)] / 12);
+export function good(heat = 0) { // the note climbs with the heat
+  const f = 220 * 2 ** (NOTES[Math.min(Math.floor(heat * 2.2), NOTES.length - 1)] / 12);
   tone('triangle', f, f, 0.35, 0.45);
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
   buzz(15);
@@ -80,8 +79,8 @@ export function launch(level) {
   tone('triangle', 200, 620, 0.35, 0.25 + 0.3 * level);
   buzz(18);
 }
-export function bank(streak) { // a big jump caught
-  good(streak);
+export function bank(heat) { // a big jump caught
+  good(heat);
   tone('sine', 140, 40, 0.4, 1);
   buzz(40);
 }
@@ -92,10 +91,14 @@ export function bump() { // the ceiling holds
   tone('sine', 100, 50, 0.25, 1);
   buzz(35);
 }
-export function ignite(level = 1) {
-  tone('sawtooth', 70, 300 + 140 * level, 0.5, 0.45);
-  tone('sine', 120, 35, 0.6, 1);
-  buzz([30, 30, 70]);
+export function ignite(level = 1) { // a rising chord, one note longer per level
+  tone('sawtooth', 70, 300 + 200 * level, 0.6, 0.4 + 0.1 * level);
+  tone('sine', 130, 32, 0.8, 1);
+  [0, 7, 12, 16, 19].slice(0, level + 2).forEach((n, i) => {
+    const f = 220 * 2 ** ((n + 2 * level) / 12);
+    tone('triangle', f, f, 0.7, 0.4, 0.07 * i);
+  });
+  buzz(level === 1 ? [30, 30, 70] : level === 2 ? [30, 25, 40, 25, 90] : [30, 20, 40, 20, 50, 20, 130]);
 }
 export function floor(number) { // breaking through
   tone('sawtooth', 220, 30, 0.6, 0.9);
@@ -121,7 +124,8 @@ export function crash() {
 }
 export function setWind(level, fireLevel = 0) { // 0 is still, 1 is top speed
   if (!ctx) return;
-  fire.gain.setTargetAtTime(fireLevel ? 0.1 + 0.07 * fireLevel + 0.08 * level : 0, ctx.currentTime, 0.15);
+  fire.gain.setTargetAtTime(fireLevel ? 0.06 + 0.1 * fireLevel + 0.08 * level : 0, ctx.currentTime, 0.15);
+  growl.frequency.setTargetAtTime([52, 52, 69, 98][fireLevel], ctx.currentTime, 0.2);
   wind.gain.setTargetAtTime(level * level * 0.6, ctx.currentTime, 0.08);
   windTone.frequency.setTargetAtTime(150 + 1500 * level * level, ctx.currentTime, 0.08);
 }

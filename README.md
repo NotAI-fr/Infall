@@ -7,7 +7,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Low cut: let go just past the bottom, close to the land. You surge forward and the ball heats up. The lower and closer to the bottom, the more.
 - Launch: let go a little later and you fly up. Height comes from speed, so slow launches are only a hop. An arrow shows where it would send you and how strong it is.
 - Hanging: dragging the ball further up the arc loses speed and heat.
-- Fire: the ball goes from dark to glowing to burning after two or three great cuts. On fire it is faster, points multiply and it survives a touch of the land. It burns down, cuts refuel it, and more great cuts take it to level 2 and 3 (blue).
+- Fire: the ring around the ball shows its heat and reacts to every release: white for a gain, red for a loss. A full ring lights the fire, then takes it to level 2 and 3, shown as dots. Each level is faster, pays more, and has its own flame, streaks, screen edges and sound. Heat fades slowly, and a burning ball survives a touch of the land.
 - Floors: only a burning ball breaks the ceiling. Launch into it to reach the next floor, which also refuels the fire. Floors never run out. Each is worked out from its number: faster, taller hills, a tighter cut, a higher ceiling and more points per move, with its own gravity, land and colours.
 - Hook late and the rope yanks tight to skim the land. Too late and you hit it, and the run is over. One tap restarts.
 - The dotted line shows the swing a hold would give right now. The rope is coloured while letting go would still cut the arc.

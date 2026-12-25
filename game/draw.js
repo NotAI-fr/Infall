@@ -40,6 +40,11 @@ let detail = Math.min(2, window.devicePixelRatio || 1);
 let zoom = 2000; // world units across the screen
 let cruise = 0; // the speed the camera has got used to
 let ahead = 0; // how far the ball has run ahead of the camera
+let banner = 0; // seconds left of the name of a new fire level
+let bannerLevel = 1;
+let gauge = 0; // heat as the gauge shows it, following the real one
+let gaugeJump = 0; // 1 right after a move changed it, then fades
+let gaugeGoal = 0;
 let glowing = 0; // heat of the ball as drawn
 let hot = 0; // how much the picture burns, 0 to 1
 let pop = 0; // time left to show the last points won
@@ -88,7 +93,7 @@ export function newFloor(run) {
   }
 }
 
-const TRAIL = 26;
+const TRAIL = 40;
 const trailX = new Float32Array(TRAIL);
 const trailY = new Float32Array(TRAIL);
 let trailAt = 0;
@@ -144,8 +149,14 @@ export function resetView(run) {
   lift = rise(run.y - run.land.levelAt(run.x));
   zoom = 2500;
   cruise = run.vx;
-  ahead = punch = glowing = hot = pop = title = white = 0;
+  ahead = punch = glowing = gauge = gaugeJump = gaugeGoal = banner = hot = pop = title = white = 0;
   clear();
+}
+// The moment the fire goes up a level: a flash, a wave and its name.
+export function levelUp(run) {
+  banner = 1.1;
+  bannerLevel = run.fire.level;
+  white = 0.35;
 }
 export const speak = () => { pop = 0.9; }; // shows the word of the last move
 export const jolt = (size) => { shake = size; };
@@ -189,9 +200,8 @@ export function draw(run, x, y, dt, state, best) {
   const low = 1900 + 850 * Math.min(1, Math.max(0, cruise - 2800) / 3000); // room to react at full heat
   zoom += (low + 2100 * Math.min(1, Math.max(0, run.height - 300) / 3000) - zoom) * ease(2.4);
   hot += ((run.heat ? 0.55 + 0.15 * run.fire.level : 0) - hot) * ease(run.heat ? 6 : 2.5);
-  // How far along the ball looks: 0 cold, 1 white hot, then 2 to 4 on fire.
-  const stage = run.heat ? 1 + run.fire.level : run.fire.warmth;
-  glowing += (stage - glowing) * ease(9);
+  // How hot the ball looks: 0 cold, on fire from 1 to 4.
+  glowing += (run.fire.heat - glowing) * ease(9);
   pop = Math.max(0, pop - dt);
   punch *= Math.exp(-dt * 3.5);
   const level = course.levelAt(x);
@@ -209,7 +219,8 @@ export function draw(run, x, y, dt, state, best) {
   const k = Math.min(w / zoom, h / 2500) / (1 + 0.1 * punch);
   const left = x - (w / k) * (0.22 + ahead);
   const right = left + w / k;
-  const base = h * 0.74 + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
+  const base = h * 0.74 + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0)
+    + (state === 'play' ? Math.sin(clock * 75) * 0.7 * Math.max(0, run.fire.level - 1) : 0); // a strong fire rumbles
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
 
@@ -262,6 +273,7 @@ export function draw(run, x, y, dt, state, best) {
 
   // The ball stretches along its path as it speeds up.
   const stretch = 1 + 0.3 * speed * speed;
+  drawEdges(run);
   drawHeat(run, bx, by, k);
   g.fillStyle = ballColor(glowing);
   g.beginPath();
@@ -270,10 +282,22 @@ export function draw(run, x, y, dt, state, best) {
   g.strokeStyle = WHITE; // a rim, so a cold ball reads against dark land
   g.lineWidth = 1.5;
   g.stroke();
+  drawGauge(run, bx, by, dt, k);
   if (state === 'play') drawWord(run, bx, by);
 
   drawForeground(left, k);
   title = Math.max(0, title - dt);
+  if (banner > 0.5) { // the wave of a new level
+    const t = (1.1 - banner) / 0.6;
+    g.strokeStyle = GAUGE[bannerLevel];
+    g.globalAlpha = 1 - t;
+    g.lineWidth = 14 * (1 - t) + 1;
+    g.beginPath();
+    g.arc(bx, by, 30 + 420 * (1 - (1 - t) ** 2), 0, 6.2832);
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+  banner = Math.max(0, banner - dt);
   if (white > 0.02) {
     g.globalAlpha = white * 0.8;
     g.fillStyle = WHITE;
@@ -303,8 +327,8 @@ function drawHeat(run, bx, by, k) {
   let r = 0;
   let a = 1;
   if (fire.level) {
-    r = 2.4 + 0.7 * fire.level + 1.8 * fire.fuel;
-    if (fire.fuel < 0.3 && fire.level === 1) a = 0.55 + 0.45 * Math.sin(clock * 38);
+    r = 1.6 + 1.3 * fire.heat;
+    if (fire.level === 1 && fire.part < 0.2) a = 0.55 + 0.45 * Math.sin(clock * 38); // about to go out
   } else if (fire.warmth > 0.2) {
     r = 0.9 + 2 * fire.warmth;
     a = fire.warmth * 0.8;
@@ -316,6 +340,67 @@ function drawHeat(run, bx, by, k) {
   g.globalAlpha = 1;
 }
 
+// The heat gauge, around the ball where you are looking anyway: how far to
+// the next level. A gain shows white before it fills, a loss shows red.
+const GAUGE = ['#ff8a2b', '#ffc23a', '#fff0a8', '#6fc0ff'];
+function drawGauge(run, bx, by, dt, k) {
+  const { heat, level } = run.fire;
+  const change = heat - gaugeGoal;
+  if (Math.abs(change) > 0.03) gaugeJump = Math.sign(change);
+  gaugeGoal = heat;
+  gaugeJump *= Math.exp(-dt * 3);
+  if (Math.abs(gaugeJump) < 0.5) gauge += (heat - gauge) * (1 - Math.exp(-dt * 12));
+  const full = (v) => Math.max(0, Math.min(1, v - level)) * 6.2832;
+  const shown = full(gauge);
+  const real = full(heat);
+  const r = BALL * k + 13 + 8 * Math.max(0, gaugeJump);
+  const arc = (from, to, color_, width) => {
+    if (to - from < 0.01) return;
+    g.strokeStyle = color_;
+    g.lineWidth = width;
+    g.beginPath();
+    g.arc(bx, by, r, from - 1.5708, to - 1.5708);
+    g.stroke();
+  };
+  arc(0, 6.2832, 'rgba(10,8,16,.55)', 7);
+  arc(0, Math.min(shown, real), GAUGE[level], 5);
+  if (real > shown) arc(shown, real, WHITE, 6);
+  else arc(real, shown, '#ff3b3b', 6);
+  // The levels already won, as dots under the ring.
+  g.fillStyle = GAUGE[level];
+  for (let i = 0; i < level; i++) dot(bx + (i - (level - 1) / 2) * 10, by + r + 11, 3.5);
+}
+
+// The sides of the screen burn too, so the level is seen without looking.
+const edge = document.createElement('canvas');
+edge.width = 64;
+edge.height = 1;
+let edgeLevel = -1;
+function drawEdges(run) {
+  const { heat, level } = run.fire;
+  if (heat < 0.35) return;
+  if (edgeLevel !== level) {
+    edgeLevel = level;
+    const p = edge.getContext('2d');
+    const fade = p.createLinearGradient(0, 0, 64, 0);
+    const c = rgb(level === 3 ? '#2f8bff' : level === 2 ? '#ffb020' : '#ff4a14').join(',');
+    fade.addColorStop(0, `rgba(${c},.9)`);
+    fade.addColorStop(1, `rgba(${c},0)`);
+    p.clearRect(0, 0, 64, 1);
+    p.fillStyle = fade;
+    p.fillRect(0, 0, 64, 1);
+  }
+  const wide = w * (0.04 + 0.03 * heat) * (1 + 0.08 * Math.sin(clock * 11));
+  g.globalAlpha = level ? 0.25 + 0.1 * level : 0.4 * (heat - 0.35);
+  g.drawImage(edge, 0, 0, wide, h);
+  g.save();
+  g.translate(w, 0);
+  g.scale(-1, 1);
+  g.drawImage(edge, 0, 0, wide, h);
+  g.restore();
+  g.globalAlpha = 1;
+}
+
 // One word on every move, right at the ball, so nothing has to be guessed.
 function drawWord(run, bx, by) {
   if (pop <= 0 || !run.word) return;
@@ -324,7 +409,7 @@ function drawWord(run, bx, by) {
   g.textAlign = 'center';
   g.fillStyle = strong ? color[7] : WHITE;
   g.font = `700 ${strong ? 20 : 15}px system-ui, sans-serif`;
-  outlined(strong ? `${run.word} +${run.gained}` : run.word, Math.max(70, bx), by - 30 - (0.9 - pop) * 22);
+  outlined(strong ? `${run.word} +${run.gained}` : run.word, Math.max(70, bx), by - 46 - (0.9 - pop) * 22);
   g.globalAlpha = 1;
 }
 
@@ -334,13 +419,13 @@ function drawArrow(x, y, angle, long) {
   const at = (along, side) => [x + c * along - s * side, y + s * along + c * side];
   g.fillStyle = WHITE;
   g.beginPath();
-  g.moveTo(...at(20, -2.5));
-  g.lineTo(...at(20 + long, -2.5));
-  g.lineTo(...at(20 + long, -10));
-  g.lineTo(...at(38 + long, 0));
-  g.lineTo(...at(20 + long, 10));
-  g.lineTo(...at(20 + long, 2.5));
-  g.lineTo(...at(20, 2.5));
+  g.moveTo(...at(34, -2.5));
+  g.lineTo(...at(34 + long, -2.5));
+  g.lineTo(...at(34 + long, -10));
+  g.lineTo(...at(52 + long, 0));
+  g.lineTo(...at(34 + long, 10));
+  g.lineTo(...at(34 + long, 2.5));
+  g.lineTo(...at(34, 2.5));
   g.fill();
 }
 
@@ -489,15 +574,16 @@ function drawWind(run, k, left) {
   if (!strength) return;
   const dx = run.vx / run.speed;
   const dy = -run.vy / run.speed;
-  g.strokeStyle = WHITE;
-  g.lineWidth = 1.2;
-  g.globalAlpha = 0.32 * strength;
+  const { level } = run.fire; // more, longer and thicker streaks per level
+  g.strokeStyle = level ? FLAMES[level - 1][1] : WHITE;
+  g.lineWidth = 1.2 + 0.5 * level;
+  g.globalAlpha = (0.32 + 0.1 * level) * strength;
   g.beginPath();
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 8 + 6 * level; i++) {
     const span = w + 260;
     const px = ((((hash(i + 9) * span - left * k * (1.25 + 0.3 * hash(i))) % span) + span) % span) - 60;
     const py = h * (0.1 + 0.6 * hash(i + 77));
-    const len = (40 + 90 * hash(i + 5)) * strength;
+    const len = (40 + 90 * hash(i + 5)) * strength * (1 + 0.4 * level);
     g.moveTo(px, py);
     g.lineTo(px + dx * len, py + dy * len);
   }
@@ -514,9 +600,14 @@ function drawTrail(run, x, y, dt, state, k, sx, sy) {
     trailAt = (trailAt + 1) % TRAIL;
   }
   // Longer and wider with heat; its colours are those of the flame.
-  const { level, fuel, warmth } = run.fire;
-  const from = Math.floor(level ? 4 * (1 - fuel) : 14 - 8 * warmth);
-  const wide = BALL * (level ? 0.75 + 0.15 * level : 0.45 + 0.25 * warmth) * k;
+  const { level, warmth, heat } = run.fire;
+  const from = Math.floor(28 - 7 * heat);
+  const wide = BALL * (0.45 + 0.25 * heat) * k;
+  if (level === 3) { // a pale halo around the strongest flame
+    g.globalAlpha = 0.3;
+    g.fillStyle = FLAMES[2][1];
+    ribbon(from, wide * 2.3, x, y, sx, sy);
+  }
   if (level) {
     g.globalAlpha = 0.85;
     g.fillStyle = FLAMES[level - 1][0];
@@ -564,7 +655,7 @@ function drawBits(run, dt, state, k, sx, sy) {
   }
   flameWait -= dt;
   if (state === 'play' && (run.heat || run.fire.warmth > 0.55) && flameWait <= 0) {
-    flameWait = run.heat ? 0.028 - 0.005 * run.fire.level : 0.3 - 0.24 * run.fire.warmth;
+    flameWait = run.heat ? 0.036 - 0.009 * run.fire.level : 0.3 - 0.24 * run.fire.warmth;
     throwBit(run.x + (Math.random() - 0.5) * 70, run.y + (Math.random() - 0.5) * 70, run.vx * 0.55, run.vy * 0.55 + 300 * Math.random(), true);
   }
   const flame = FLAMES[Math.max(0, run.fire.level - 1)];
@@ -624,6 +715,16 @@ function drawText(run, state, best) {
     const { weight, points } = run.floor;
     const pull = weight > 1.08 ? 'heavier, ' : weight < 0.95 ? 'lighter, ' : '';
     outlined(`Faster, ${pull}points x${points}`, w / 2, h * 0.3 + 30);
+    g.globalAlpha = 1;
+  }
+  if (banner > 0 && title <= 0) {
+    const size = 46 + 8 * bannerLevel + 30 * Math.max(0, banner - 0.9) * 5;
+    g.globalAlpha = Math.min(1, banner * 3);
+    g.fillStyle = GAUGE[bannerLevel];
+    g.font = `800 ${size}px system-ui, sans-serif`;
+    outlined(bannerLevel === 1 ? 'Fire' : `Fire ${bannerLevel}`, w / 2, h * 0.3);
+    g.font = '600 17px system-ui, sans-serif';
+    outlined(`Points x${bannerLevel + 1}${bannerLevel === 1 ? ', breaks the ceiling' : ', faster'}`, w / 2, h * 0.3 + 30);
     g.globalAlpha = 1;
   }
   g.font = '500 17px system-ui, sans-serif';
