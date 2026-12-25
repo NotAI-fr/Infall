@@ -13,9 +13,9 @@ export function rng(seed) {
 }
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-// climb: how often this player goes for height instead of a low cut, 0 to 1.
+// climb: how often this player, once on fire, launches instead of cutting low, 0 to 1.
 function wantsHold(run, margin, up) {
-  if (run.held) return run.hooked && (run.angle < 0 || run.angle < (up ? (run.heat ? 1.08 : 0.85) : Math.atan(run.land.slopeAt(run.x)) + 0.1));
+  if (run.held) return run.hooked && (run.angle < 0 || run.angle < Math.atan(run.land.slopeAt(run.x)) + (up ? (run.window + 8) / 57.3 : 0.1));
   return run.vy < 0 && run.trace(run.reach) < margin;
 }
 
@@ -36,7 +36,7 @@ export function play(feel, seed, { timing, climb = 0, maxTime = 300, watch }) {
     if (due >= 0 && run.time >= due) {
       if (run.held) run.release(); else {
         run.press();
-        up = r() < climb;
+        up = r() < climb && run.heat;
       }
       due = -1;
     }
@@ -46,7 +46,8 @@ export function play(feel, seed, { timing, climb = 0, maxTime = 300, watch }) {
   return run;
 }
 
-const copy = (run) => Object.assign(Object.create(Run.prototype), run, run.swing && { swing: { ...run.swing } });
+const copy = (run) => Object.assign(Object.create(Run.prototype), run, run.swing && { swing: { ...run.swing } },
+  { fire: Object.assign(Object.create(Object.getPrototypeOf(run.fire)), run.fire) });
 
 // Replays a lost run and asks: how long before the crash could one or two
 // changes of the thumb still have carried the ball past it? Null if never.

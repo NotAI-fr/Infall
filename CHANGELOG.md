@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 - 2026-12-25
+
+- New fire: heat shows on the ball and comes only from low, well-timed cuts. Hanging never adds any. Three levels, burns down, refuelled by cuts and by breaking through
+- Only a burning ball breaks the ceiling
+- Launches: height comes from speed, with a release just after the cut. Dragging the ball up the arc now costs speed and heat. Arcs grow as you get faster
+- An arrow shows where a launch would send you; a word at the ball says what each move was
+- Every run opens in a steep, fast dive down a mountainside
+- Breaking through shatters the old floor like glass: the picture cracks, hangs in slow motion and flies apart with the new floor behind it
+- The ceiling starts to crack where you are about to hit it
+- Shockwave, falling glass sound
+
 ## 0.6.0 - 2026-12-25
 
 - Endless floors: break through the ceiling with speed and height. Each floor is generated from settings (speed, gravity, hills, difficulty, points, colour), not made by hand

@@ -58,7 +58,7 @@ try {
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
       const want = r.held
-        ? r.hooked && (r.angle < 0 || r.angle < (r.heat ? 1.08 : Math.atan(r.land.slopeAt(r.x)) + 0.1))
+        ? r.hooked && (r.angle < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + (r.heat ? (r.window + 8) / 57.3 : 0.1))
         : r.vy < 0 && r.trace(r.reach) < 280;
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
@@ -76,6 +76,24 @@ try {
   console.log(`Script time per frame at 6x slowdown, ms:`, result);
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
+
+  // The break is the heaviest second of drawing, so it is measured by itself.
+  if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.evaluate(() => {
+    const r = window.swing.run;
+    r.release();
+    Object.assign(r.fire, { level: 2, fuel: 1 });
+    window.from = r.floor.number;
+    Object.assign(r, { launched: true, vx: 2600, vy: 7000 });
+  });
+  await page.waitForFunction(() => window.swing.run.floor.number > window.from);
+  await page.evaluate(() => { window.work.length = 0; });
+  await page.waitForTimeout(700);
+  const broke = await page.evaluate(() => window.work.slice().sort((a, b) => a - b));
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  console.log(`Breaking through: ${broke.length} frames in 0.7 s, middle ${broke[broke.length >> 1].toFixed(1)} ms, worst ${broke.at(-1).toFixed(1)} ms`);
+  assert.ok(broke[broke.length >> 1] < 8);
 
   // Hidden panel: opens from the score, changes the feel, is remembered.
   if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
