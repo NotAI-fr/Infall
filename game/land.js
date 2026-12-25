@@ -4,11 +4,13 @@ import { rng } from './floors.js';
 
 export const GRID = 60; // distance between two samples of the ground
 const SET = 4; // hills in a row that are nearly alike, so a rhythm can settle
+const START = { tall: 1350, foot: 1500, valley: 2600 }; // the opening mountainside: height at x = 0, where it ends, and the first valley
 const VARY = 0.15; // how much one set may differ from the next
 
 export class Land {
-  // The surface passes through (x, y).
-  constructor(floor, x = 0, y = 0) {
+  // The surface passes through (x, y). The first land of a run opens on a
+  // steep mountainside that runs out into a valley.
+  constructor(floor, x = 0, y = 0, mountain = false) {
     this.floor = floor;
     this.random = rng(floor.seed);
     this.from = Math.floor(x / GRID) * GRID - 60 * GRID;
@@ -17,6 +19,8 @@ export class Land {
     this.count = 0; // hills so far
     this.part = 0; // progress through the current hill, 0 to 1
     this.newHill();
+    if (mountain) this.part = 1 - (((START.valley - this.from) / this.wave) % 1);
+    this.foot = mountain ? START.foot : -Infinity;
     const shift = y - this.ground(x);
     for (let i = 0; i < this.level.length; i++) this.level[i] += shift;
   }
@@ -38,7 +42,9 @@ export class Land {
         this.part = over / this.wave;
       }
       this.level.push(this.level.at(-1) + this.floor.slope * GRID);
-      this.hills.push(this.tall * (0.5 - 0.5 * Math.cos(2 * Math.PI * this.part)));
+      const at = this.from + (this.hills.length) * GRID;
+      const side = at < this.foot ? START.tall * (1 - at / this.foot) ** 2 : 0;
+      this.hills.push(side + this.tall * (0.5 - 0.5 * Math.cos(2 * Math.PI * this.part)));
     }
   }
 

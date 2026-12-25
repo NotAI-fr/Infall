@@ -9,7 +9,7 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = loadFeel();
-let best = Number(load('swing.best.6')) || 0;
+let best = Number(load('swing.best.7')) || 0;
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -18,6 +18,7 @@ let last = 0;
 let spare = 0; // time not yet simulated
 let oldX = 0; // the ball one physics step ago
 let oldY = 0;
+let tempo = 1; // dips for a moment when breaking through
 let settle = 0; // seconds to keep drawing after a crash
 let frame = 0;
 let slowFrames = 0;
@@ -28,6 +29,7 @@ const fresh = () => {
   run.tell = heard;
   view.resetView(run);
   spare = 0;
+  tempo = 1;
   oldX = run.x;
   oldY = run.y;
 };
@@ -45,7 +47,8 @@ function tick(now) {
   last = now;
 
   if (state === 'play') {
-    spare += dt * feel.gameSpeed;
+    tempo += (1 - tempo) * (1 - Math.exp(-dt * 4));
+    spare += dt * feel.gameSpeed * tempo;
     while (spare >= STEP && !run.dead) {
       oldX = run.x;
       oldY = run.y;
@@ -53,11 +56,13 @@ function tick(now) {
       spare -= STEP;
     }
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 6000), run.heat);
+    else sound.setWind(Math.min(1, run.speed / 6000), run.fire.level);
 
-    frames++;
-    if (gap > 22) slowFrames++;
-    if (frames === 120) {
+    if (tempo > 0.95) { // one heavy moment should not lower the detail for good
+      frames++;
+      if (gap > 22) slowFrames++;
+    }
+    if (frames >= 120) {
       if (slowFrames > 30) view.lowerDetail();
       frames = slowFrames = 0;
     }
@@ -72,17 +77,27 @@ function tick(now) {
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength) {
   if (event === 'good' || event === 'bank') {
-    view.glint(run, event === 'bank' ? 1.6 : 1);
+    view.glint(run, event === 'bank' ? 1.6 : 0.6 + 0.8 * strength);
     sound[event](run.streak);
-  } else if (event === 'ignite') {
-    view.glint(run, 2);
-    view.jolt(8);
-    sound.ignite();
+  } else if (event === 'ignite' || event === 'stronger') {
+    view.glint(run, 2.2);
+    view.jolt(10);
+    sound.ignite(run.fire.level);
+  } else if (event === 'weak' || event === 'bump') {
+    view.speak();
+    if (event === 'bump') view.jolt(9);
+    sound[event]();
+  } else if (event === 'weaker' || event === 'out') {
+    sound.cool();
+  } else if (event === 'open') {
+    view.glint(run, 0.8);
+    sound.good();
   } else if (event === 'floor') {
     view.newFloor(run);
     view.glint(run, 2.5);
     view.jolt(22);
     sound.floor(run.floor.number);
+    tempo = 0.12;
     oldY = run.y;
   } else if (event === 'burst') {
     view.glint(run, 1.5);
@@ -99,7 +114,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store('swing.best.6', best);
+    store('swing.best.7', best);
   }
 }
 

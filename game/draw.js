@@ -1,6 +1,7 @@
 // Draws the game: flat layers of land, coloured by the settings of each floor.
 import { BALL } from './run.js';
 import { GRID } from './land.js';
+import { shatter, drawShatter, clear } from './shatter.js';
 
 const SHAPES = [ // outlines of the distant hills
   (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
@@ -39,6 +40,7 @@ let detail = Math.min(2, window.devicePixelRatio || 1);
 let zoom = 2000; // world units across the screen
 let cruise = 0; // the speed the camera has got used to
 let ahead = 0; // how far the ball has run ahead of the camera
+let glowing = 0; // heat of the ball as drawn
 let hot = 0; // how much the picture burns, 0 to 1
 let pop = 0; // time left to show the last points won
 let punch = 0; // sudden widening of the view by a surge
@@ -55,6 +57,9 @@ let roofColor = '';
 let roofGlow = '';
 let title = 0; // time left to show the name of a new floor
 let white = 0; // flash when breaking through
+let impact = 9; // seconds until the ball hits the ceiling, if it will
+let ballX = 0; // where the ball was last drawn
+let ballY = 0;
 
 function setLook(run, x) {
   const warm = Math.round(hot * 10) / 10;
@@ -73,9 +78,11 @@ function setLook(run, x) {
 
 // Up through the crust: the camera stays put and then rises after the ball.
 export function newFloor(run) {
+  shatter(canvas, w, h, ballX, ballY, roofGlow);
   lift += run.moved;
   title = 2.4;
-  white = 1;
+  impact = 9;
+  white = 0.6;
   for (let i = 0; i < 34; i++) {
     throwBit(run.x + (Math.random() - 0.4) * 900, run.y + 200 * Math.random(), run.vx * (0.3 + 0.9 * Math.random()), 600 + 2600 * Math.random(), false);
   }
@@ -88,17 +95,18 @@ let trailAt = 0;
 let trailWait = 0;
 
 // A soft light, drawn once and reused.
-const glow = document.createElement('canvas');
-glow.width = glow.height = 64;
-{
-  const c = glow.getContext('2d');
-  const soft = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  soft.addColorStop(0, 'rgba(255,240,170,.95)');
-  soft.addColorStop(0.35, 'rgba(255,140,40,.6)');
-  soft.addColorStop(1, 'rgba(255,70,10,0)');
-  c.fillStyle = soft;
-  c.fillRect(0, 0, 64, 64);
-}
+const glows = [['255,240,170', '255,140,40', '255,70,10'], ['255,255,255', '120,200,255', '40,110,255']].map((c) => {
+  const image = document.createElement('canvas');
+  image.width = image.height = 64;
+  const p = image.getContext('2d');
+  const soft = p.createRadialGradient(32, 32, 0, 32, 32, 32);
+  soft.addColorStop(0, `rgba(${c[0]},.95)`);
+  soft.addColorStop(0.35, `rgba(${c[1]},.6)`);
+  soft.addColorStop(1, `rgba(${c[2]},0)`);
+  p.fillStyle = soft;
+  p.fillRect(0, 0, 64, 64);
+  return image;
+});
 
 const BITS = 70; // dust, sparks and flames, reused so nothing is created during play
 const bits = Array.from({ length: BITS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, spark: false }));
@@ -125,20 +133,26 @@ export function lowerDetail() {
   return true;
 }
 
+// How far the camera goes up with the ball, by its height above the valleys.
+const rise = (above) => (above - 500) * 0.25 + Math.max(0, above - 1700) * 0.45;
+
 export function resetView(run) {
   trailX.fill(run.x);
   trailY.fill(run.y);
   for (const b of bits) b.life = 0;
-  shake = lift = dip = 0;
-  zoom = 2200;
+  shake = dip = 0;
+  lift = rise(run.y - run.land.levelAt(run.x));
+  zoom = 2500;
   cruise = run.vx;
-  ahead = punch = hot = pop = title = white = 0;
+  ahead = punch = glowing = hot = pop = title = white = 0;
+  clear();
 }
+export const speak = () => { pop = 0.9; }; // shows the word of the last move
 export const jolt = (size) => { shake = size; };
 export function glint(run, size = 1) {
   punch = size;
   pop = 0.9;
-  const n = Math.round((4 + run.chain) * size);
+  const n = Math.round(9 * size);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283;
     throwBit(run.x, run.y, run.vx * 0.5 + Math.cos(a) * 700 * size, run.vy * 0.5 + Math.sin(a) * 700 * size, true);
@@ -174,11 +188,15 @@ export function draw(run, x, y, dt, state, best) {
   // Close to the land when low, wide when high: every dive swoops in.
   const low = 1900 + 850 * Math.min(1, Math.max(0, cruise - 2800) / 3000); // room to react at full heat
   zoom += (low + 2100 * Math.min(1, Math.max(0, run.height - 300) / 3000) - zoom) * ease(2.4);
-  hot += ((run.heat ? 1 : 0) - hot) * ease(run.heat ? 5 : 2.5);
+  hot += ((run.heat ? 0.55 + 0.15 * run.fire.level : 0) - hot) * ease(run.heat ? 6 : 2.5);
+  // How far along the ball looks: 0 cold, 1 white hot, then 2 to 4 on fire.
+  const stage = run.heat ? 1 + run.fire.level : run.fire.warmth;
+  glowing += (stage - glowing) * ease(9);
   pop = Math.max(0, pop - dt);
   punch *= Math.exp(-dt * 3.5);
   const level = course.levelAt(x);
-  lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.45 - lift) * ease(5);
+  // Held still for the instant of a break.
+  if (title < 2.3) lift += (rise(y - level) - lift) * ease(5);
   const pull = run.hooked ? Math.min(4, (run.speed * run.speed) / (run.rope * run.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
   dip += (pull * 45 - dip) * ease(10);
   shake *= Math.exp(-dt * 12);
@@ -234,6 +252,9 @@ export function draw(run, x, y, dt, state, best) {
 
   const bx = sx(x);
   const by = sy(y);
+  ballX = bx;
+  ballY = by;
+  drawShatter(g, dt);
   drawTrail(run, x, y, dt, state, k, sx, sy);
   drawBits(run, dt, state, k, sx, sy);
 
@@ -241,14 +262,15 @@ export function draw(run, x, y, dt, state, best) {
 
   // The ball stretches along its path as it speeds up.
   const stretch = 1 + 0.3 * speed * speed;
-  if (hot > 0.05) {
-    const r = BALL * k * (4.5 + 0.5 * Math.sin(clock * 31)) * hot;
-    g.drawImage(glow, bx - r, by - r, r * 2, r * 2);
-  }
-  g.fillStyle = WHITE;
+  drawHeat(run, bx, by, k);
+  g.fillStyle = ballColor(glowing);
   g.beginPath();
   g.ellipse(bx, by, BALL * k * stretch, (BALL * k) / Math.sqrt(stretch), -Math.atan2(run.vy, run.vx), 0, 6.2832);
   g.fill();
+  g.strokeStyle = WHITE; // a rim, so a cold ball reads against dark land
+  g.lineWidth = 1.5;
+  g.stroke();
+  if (state === 'play') drawWord(run, bx, by);
 
   drawForeground(left, k);
   title = Math.max(0, title - dt);
@@ -259,15 +281,78 @@ export function draw(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
     white *= Math.exp(-dt * 9);
   }
-  drawText(run, state, best);
+  // Left out just before a hit, so that no old score ends up on the shards.
+  if (impact > 0.1) drawText(run, state, best);
+}
+
+// Dark iron, then red, orange and yellow, to white hot; in fire white to blue.
+const HEATS = [[0, '#2b2b36'], [0.25, '#7a1f1a'], [0.5, '#e2401a'], [0.75, '#ff9a2b'], [1, '#ffe27a'], [2, '#fff6d8'], [3, '#ffffff'], [4, '#e6f6ff']]
+  .map(([at, hex]) => [at, rgb(hex)]);
+function ballColor(stage) {
+  let i = 1;
+  while (i < HEATS.length - 1 && HEATS[i][0] < stage) i++;
+  const [a, from] = HEATS[i - 1];
+  const [b, to] = HEATS[i];
+  const t = Math.max(0, Math.min(1, (stage - a) / (b - a)));
+  return `rgb(${from.map((v, j) => Math.round(v + (to[j] - v) * t))})`;
+}
+
+// Glow around the ball. On fire its size is the fuel left, and it flickers when low.
+function drawHeat(run, bx, by, k) {
+  const { fire } = run;
+  let r = 0;
+  let a = 1;
+  if (fire.level) {
+    r = 2.4 + 0.7 * fire.level + 1.8 * fire.fuel;
+    if (fire.fuel < 0.3 && fire.level === 1) a = 0.55 + 0.45 * Math.sin(clock * 38);
+  } else if (fire.warmth > 0.2) {
+    r = 0.9 + 2 * fire.warmth;
+    a = fire.warmth * 0.8;
+  }
+  if (!r) return;
+  r *= BALL * k * (1 + 0.06 * Math.sin(clock * 31));
+  g.globalAlpha = a;
+  g.drawImage(glows[fire.level === 3 ? 1 : 0], bx - r, by - r, r * 2, r * 2);
+  g.globalAlpha = 1;
+}
+
+// One word on every move, right at the ball, so nothing has to be guessed.
+function drawWord(run, bx, by) {
+  if (pop <= 0 || !run.word) return;
+  const strong = run.gained > 0;
+  g.globalAlpha = Math.min(1, pop * 3);
+  g.textAlign = 'center';
+  g.fillStyle = strong ? color[7] : WHITE;
+  g.font = `700 ${strong ? 20 : 15}px system-ui, sans-serif`;
+  outlined(strong ? `${run.word} +${run.gained}` : run.word, Math.max(70, bx), by - 30 - (0.9 - pop) * 22);
+  g.globalAlpha = 1;
+}
+
+function drawArrow(x, y, angle, long) {
+  const c = Math.cos(angle);
+  const s = -Math.sin(angle);
+  const at = (along, side) => [x + c * along - s * side, y + s * along + c * side];
+  g.fillStyle = WHITE;
+  g.beginPath();
+  g.moveTo(...at(20, -2.5));
+  g.lineTo(...at(20 + long, -2.5));
+  g.lineTo(...at(20 + long, -10));
+  g.lineTo(...at(38 + long, 0));
+  g.lineTo(...at(20 + long, 10));
+  g.lineTo(...at(20 + long, 2.5));
+  g.lineTo(...at(20, 2.5));
+  g.fill();
 }
 
 function drawRope(run, bx, by, state, k, sx, sy, pull) {
   const f = run.feel;
   if (run.hooked) {
-    // The rope lights up while letting go would cut the upward arc.
-    const land = Math.atan(run.land.slopeAt(run.x + run.vx * 0.15));
-    const cut = run.lowest >= 0 && ((run.angle - land) * 180) / Math.PI < run.window;
+    // The rope lights up while letting go would cut the arc. After that an
+    // arrow shows the launch, longer with more power. Too late, it goes dim.
+    const { grip } = run;
+    const cut = grip === 'cut';
+    if (grip === 'launch') drawArrow(bx, by, run.launchPath, 34 + 110 * run.power);
+    g.globalAlpha = grip === 'late' ? 0.3 : 1;
     g.strokeStyle = cut ? color[7] : WHITE;
     g.lineWidth = 2 + pull * 0.7 + (cut ? 2 : 0);
     // It bows while it loads, then snaps straight.
@@ -280,6 +365,7 @@ function drawRope(run, bx, by, state, k, sx, sy, pull) {
     g.stroke();
     g.fillStyle = color[7];
     dot(sx(run.cx), sy(run.cy), 5);
+    g.globalAlpha = 1;
   } else if (state === 'play' && run.vy < 0) {
     // The swing a hold would give right now. Bright when it passes low.
     g.beginPath();
@@ -299,7 +385,7 @@ function drawRope(run, bx, by, state, k, sx, sy, pull) {
 function drawRoof(run, left, right, k, sx, sy) {
   const y0 = sy(run.roof(left));
   const y1 = sy(run.roof(right));
-  if (Math.max(y0, y1) < -40) return;
+  if (Math.max(y0, y1) < -40) { impact = 9; return; }
   g.fillStyle = roofColor;
   g.beginPath();
   g.moveTo(-9, -9);
@@ -313,8 +399,39 @@ function drawRoof(run, left, right, k, sx, sy) {
   g.lineTo(w + 9, -9);
   g.closePath();
   g.fill();
+  // Fire opens the ceiling: its edge lights up only while you can break it.
   g.strokeStyle = roofGlow;
-  g.lineWidth = 2;
+  g.globalAlpha = run.heat ? 1 : 0.25;
+  g.lineWidth = run.heat ? 3.5 + Math.sin(clock * 9) : 1.5;
+  g.stroke();
+  g.globalAlpha = 1;
+  drawCracks(run, k, sx, sy);
+}
+
+// Once the ball is sure to hit, the ceiling starts to crack where it will.
+function drawCracks(run, k, sx, sy) {
+  impact = 9;
+  const far = run.roof(run.x) - run.y;
+  if (!run.heat || run.hooked || run.vy <= 0 || run.vy ** 2 < 2.1 * run.gravity * far || far > 2400) return;
+  // Time until the hit, on the way up under gravity.
+  const t = (run.vy - Math.sqrt(run.vy ** 2 - 2 * run.gravity * far)) / run.gravity;
+  impact = t;
+  const x = run.x + run.vx * t;
+  const reach = (1 - far / 2400) * 1500;
+  g.lineWidth = 2 + 3 * (1 - far / 2400);
+  g.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = 0.25 + (i / 6) * 2.64;
+    let px = x;
+    let py = run.roof(x) - 60;
+    g.moveTo(sx(px), sy(py));
+    for (let n = 1; n <= 3; n++) {
+      const bend = a + (hash(i * 7 + n + run.floor.number) - 0.5) * 1.1;
+      px += (Math.cos(bend) * reach) / 3;
+      py += (Math.sin(bend) * reach) / 3;
+      g.lineTo(sx(px), sy(py));
+    }
+  }
   g.stroke();
 }
 
@@ -396,20 +513,24 @@ function drawTrail(run, x, y, dt, state, k, sx, sy) {
     trailY[trailAt] = y;
     trailAt = (trailAt + 1) % TRAIL;
   }
-  // Longer, wider and brighter with every clean catch in a row.
-  const heat = run.chain / run.feel.chainMax;
-  const from = Math.floor((1 - heat) * 12);
-  const wide = BALL * (0.55 + 0.45 * heat) * k;
-  if (hot > 0.05) {
-    g.globalAlpha = 0.85 * hot;
-    g.fillStyle = '#ff5a1c';
-    ribbon(from, wide * 1.7, x, y, sx, sy);
+  // Longer and wider with heat; its colours are those of the flame.
+  const { level, fuel, warmth } = run.fire;
+  const from = Math.floor(level ? 4 * (1 - fuel) : 14 - 8 * warmth);
+  const wide = BALL * (level ? 0.75 + 0.15 * level : 0.45 + 0.25 * warmth) * k;
+  if (level) {
+    g.globalAlpha = 0.85;
+    g.fillStyle = FLAMES[level - 1][0];
+    ribbon(from, wide * 1.6, x, y, sx, sy);
+    g.fillStyle = FLAMES[level - 1][1];
+  } else {
+    g.globalAlpha = 0.35 + 0.4 * warmth;
+    g.fillStyle = warmth > 0.3 ? ballColor(warmth) : WHITE;
   }
-  g.fillStyle = run.chain > 1 ? color[7] : WHITE;
-  g.globalAlpha = 0.35 + 0.5 * heat;
   ribbon(from, wide, x, y, sx, sy);
   g.globalAlpha = 1;
 }
+// Outer and inner flame, by level: orange, gold, then blue.
+const FLAMES = [['#ff4a14', '#ffb02e'], ['#ff7a14', '#ffe88a'], ['#2f7bff', '#d8f3ff']];
 
 function ribbon(from, wide, x, y, sx, sy) {
   g.beginPath();
@@ -442,10 +563,11 @@ function drawBits(run, dt, state, k, sx, sy) {
     throwBit(run.x, run.y - height + 8, run.vx * (0.2 + 0.3 * Math.random()), 200 + 500 * Math.random(), false);
   }
   flameWait -= dt;
-  if (state === 'play' && run.heat && flameWait <= 0) {
-    flameWait = 0.022;
+  if (state === 'play' && (run.heat || run.fire.warmth > 0.55) && flameWait <= 0) {
+    flameWait = run.heat ? 0.028 - 0.005 * run.fire.level : 0.3 - 0.24 * run.fire.warmth;
     throwBit(run.x + (Math.random() - 0.5) * 70, run.y + (Math.random() - 0.5) * 70, run.vx * 0.55, run.vy * 0.55 + 300 * Math.random(), true);
   }
+  const flame = FLAMES[Math.max(0, run.fire.level - 1)];
   for (const b of bits) {
     if (b.life <= 0) continue;
     b.life -= dt;
@@ -453,7 +575,7 @@ function drawBits(run, dt, state, k, sx, sy) {
     b.y += b.vy * dt;
     if (!b.spark) b.vy -= 1500 * dt;
     g.globalAlpha = Math.max(0, Math.min(1, b.life * 3));
-    g.fillStyle = b.spark ? (hot > 0.5 && b.life < 0.2 ? '#ff5a1c' : color[7]) : color[4];
+    g.fillStyle = b.spark ? flame[b.life < 0.2 ? 0 : 1] : color[4];
     const s = (b.spark ? 20 + 60 * hot * b.life : 22) * k;
     g.fillRect(sx(b.x) - s / 2, sy(b.y) - s / 2, s, s);
   }
@@ -484,34 +606,11 @@ function outlined(text, x, y) {
   g.fillText(text, x, y);
 }
 
-// Fills up to the heat; then shows how long the streak is.
-function drawStreak(run) {
-  const need = run.feel.heatAt;
-  g.fillStyle = color[7];
-  if (run.heat) {
-    g.font = '700 17px system-ui, sans-serif';
-    g.fillText(`Heat ${run.streak}`, w / 2, 84);
-  } else {
-    for (let i = 0; i < need; i++) {
-      g.globalAlpha = i < run.streak ? 1 : 0.3;
-      dot(w / 2 + (i - (need - 1) / 2) * 16, 78, 4.5);
-    }
-    g.globalAlpha = 1;
-  }
-  if (pop > 0 && run.gained) {
-    g.globalAlpha = Math.min(1, pop * 3);
-    g.font = `700 ${run.gained > 3 ? 30 : 19}px system-ui, sans-serif`;
-    outlined(`+${run.gained}`, w / 2, 122 - (0.9 - pop) * 14);
-    g.globalAlpha = 1;
-  }
-}
-
 function drawText(run, state, best) {
   g.textAlign = 'center';
   g.fillStyle = WHITE;
   g.font = '700 40px system-ui, sans-serif';
   g.fillText(run.score, w / 2, 58);
-  if (state === 'play' || state === 'paused') drawStreak(run);
   g.fillStyle = WHITE;
   g.textAlign = 'left';
   g.font = '600 15px system-ui, sans-serif';
@@ -532,11 +631,10 @@ function drawText(run, state, best) {
   g.fillStyle = WHITE;
   const row = h * 0.88;
   if (state === 'ready') {
-    const [first, second] = ['Hold to swing', 'Let go just past the bottom to stay low and fast'];
-    g.fillText(first, w / 2, row - 12);
+    g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
-    g.fillText(second, w / 2, row + 12);
-    g.fillText('Let go later to launch at the ceiling', w / 2, row + 34);
+    g.fillText('Let go just past the bottom: low and fast', w / 2, row + 12);
+    g.fillText('On fire, a little later: up, through the ceiling', w / 2, row + 34);
   }
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') g.fillText('Tap to go again', w / 2, row);

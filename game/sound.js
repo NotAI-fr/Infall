@@ -41,9 +41,9 @@ export function wake() {
   } catch { ctx = undefined; }
 }
 
-function tone(type, from, to, length, volume) {
+function tone(type, from, to, length, volume, wait = 0) {
   if (!ctx || ctx.state !== 'running') return;
-  const t = ctx.currentTime;
+  const t = ctx.currentTime + wait;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = type;
@@ -59,7 +59,8 @@ function tone(type, from, to, length, volume) {
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not available */ } };
 
 const NOTES = [0, 2, 4, 7, 9, 12, 14, 16, 19];
-export function good(streak) {
+export function good(streak = 1) {
+  streak = Math.max(1, streak);
   const f = 220 * 2 ** (NOTES[Math.min(streak - 1, NOTES.length - 1)] / 12);
   tone('triangle', f, f, 0.35, 0.45);
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
@@ -74,6 +75,7 @@ export function hook() {
   tone('triangle', 180, 240, 0.07, 0.3);
   buzz(12);
 }
+export function ready() { buzz(8); } // from here a release launches
 export function launch(level) {
   tone('triangle', 200, 620, 0.35, 0.25 + 0.3 * level);
   buzz(18);
@@ -83,8 +85,15 @@ export function bank(streak) { // a big jump caught
   tone('sine', 140, 40, 0.4, 1);
   buzz(40);
 }
-export function ignite() {
-  tone('sawtooth', 70, 420, 0.5, 0.45);
+export function weak() {
+  tone('triangle', 150, 105, 0.14, 0.3);
+}
+export function bump() { // the ceiling holds
+  tone('sine', 100, 50, 0.25, 1);
+  buzz(35);
+}
+export function ignite(level = 1) {
+  tone('sawtooth', 70, 300 + 140 * level, 0.5, 0.45);
   tone('sine', 120, 35, 0.6, 1);
   buzz([30, 30, 70]);
 }
@@ -93,6 +102,10 @@ export function floor(number) { // breaking through
   tone('sine', 90, 30, 0.9, 1);
   const f = 262 * 2 ** (NOTES[number % NOTES.length] / 12);
   tone('triangle', f, f * 2, 0.7, 0.5);
+  for (let i = 0; i < 6; i++) { // falling glass
+    const p = 1400 + 2600 * Math.random();
+    tone('triangle', p, p * 0.8, 0.25 + 0.5 * Math.random(), 0.12, 0.05 + 0.09 * i);
+  }
   buzz([60, 25, 120]);
 }
 export function cool() {
@@ -106,9 +119,9 @@ export function crash() {
   tone('sine', 150, 35, 0.45, 1);
   buzz(90);
 }
-export function setWind(level, hot = false) { // 0 is still, 1 is top speed
+export function setWind(level, fireLevel = 0) { // 0 is still, 1 is top speed
   if (!ctx) return;
-  fire.gain.setTargetAtTime(hot ? 0.16 + 0.12 * level : 0, ctx.currentTime, 0.15);
+  fire.gain.setTargetAtTime(fireLevel ? 0.1 + 0.07 * fireLevel + 0.08 * level : 0, ctx.currentTime, 0.15);
   wind.gain.setTargetAtTime(level * level * 0.6, ctx.currentTime, 0.08);
   windTone.frequency.setTargetAtTime(150 + 1500 * level * level, ctx.currentTime, 0.08);
 }
