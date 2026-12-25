@@ -7,7 +7,7 @@ import * as sound from './sound.js';
 const canvas = document.getElementById('game');
 const feel = loadFeel();
 let best = 0;
-try { best = Number(localStorage.getItem('swing.best')) || 0; } catch { /* storage is off */ }
+try { best = Number(localStorage.getItem('swing.best.2')) || 0; } catch { /* storage is off */ }
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -47,13 +47,16 @@ function tick(now) {
     while (spare >= STEP && !run.dead) {
       oldX = run.x;
       oldY = run.y;
-      const catches = run.catches;
+      const { catches, slips } = run;
+      const falling = run.vy < 0;
       run.step();
       spare -= STEP;
       if (run.catches > catches) caught();
+      if (run.slips > slips) sound.slip();
+      if (falling && run.vy >= 0 && run.hook >= 0) sound.bottom(Math.min(1, run.speed / 2600));
     }
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / feel.topSpeed));
+    else sound.setWind(Math.min(1, run.speed / 2600));
 
     frames++;
     if (gap > 22) slowFrames++;
@@ -71,10 +74,10 @@ function tick(now) {
 
 function caught() {
   if (run.quality === 1) {
-    view.glint();
+    view.glint(run);
     sound.clean(Math.max(1, run.streak));
   } else {
-    view.jolt(16 * (1 - run.quality) + 3);
+    view.jolt(24 * (1 - run.quality) + 3);
     sound.bad();
   }
 }
@@ -87,7 +90,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    try { localStorage.setItem('swing.best', best); } catch { /* storage is off */ }
+    try { localStorage.setItem('swing.best.2', best); } catch { /* storage is off */ }
   }
 }
 
@@ -147,10 +150,8 @@ canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: fals
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-const redraw = () => { view.readColors(); view.resize(); settle = 0.1; wakeLoop(); };
+const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
-new MutationObserver(redraw).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 
 newRun();
 redraw();

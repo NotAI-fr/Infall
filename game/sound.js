@@ -50,12 +50,21 @@ const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not available
 const NOTES = [0, 2, 4, 7, 9, 12, 14, 16, 19];
 export function clean(streak) {
   const f = 220 * 2 ** (NOTES[Math.min(streak - 1, NOTES.length - 1)] / 12);
-  tone('triangle', f, f, 0.35, 0.5);
+  tone('triangle', f, f, 0.35, 0.45);
+  tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
   buzz(15);
 }
 export function bad() {
   tone('sawtooth', 130, 55, 0.2, 0.5);
   buzz(45);
+}
+export function bottom(level) { // the heaviest moment of a swing
+  if (level < 0.4) return;
+  tone('sine', 80, 38, 0.3, level);
+  buzz(level > 0.7 ? 22 : 12);
+}
+export function slip() {
+  tone('triangle', 300, 120, 0.12, 0.25);
 }
 export function crash() {
   tone('sine', 150, 35, 0.45, 1);
@@ -63,6 +72,6 @@ export function crash() {
 }
 export function setWind(level) { // 0 is still, 1 is top speed
   if (!ctx) return;
-  wind.gain.setTargetAtTime(level * level * 0.35, ctx.currentTime, 0.08);
-  windTone.frequency.setTargetAtTime(150 + 900 * level, ctx.currentTime, 0.08);
+  wind.gain.setTargetAtTime(level * level * 0.6, ctx.currentTime, 0.08);
+  windTone.frequency.setTargetAtTime(150 + 1500 * level * level, ctx.currentTime, 0.08);
 }

@@ -17,7 +17,7 @@ for (const [name, timing] of Object.entries(PLAYERS)) {
   for (let seed = 1; seed <= runs; seed++) {
     let seen = 0;
     const run = play(FEEL, seed, { timing, maxTime: LIMIT, watch: (r) => {
-      if (r.y > FEEL.highLine) sky++;
+      if (r.high) sky++;
       if (r.catches > seen) { seen = r.catches; if (r.quality === 1) clean++; }
     } });
     times.push(run.time);

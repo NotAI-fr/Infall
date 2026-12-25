@@ -3,16 +3,16 @@
 import { Course } from './course.js';
 
 export const STEP = 1 / 240;
-export const BALL = 24;
-const AHEAD = 40; // a point this close overhead already counts as passed
-const HOOK_SLOPE = 0.2; // the point must be at least this far above the ball
+export const BALL = 36;
+const AHEAD = 120; // a point this close overhead already counts as passed
+const HOOK_SLOPE = 0.03; // the point must be at least this far above the ball
 
 export class Run {
   constructor(feel, seed) {
     this.feel = feel;
-    this.course = new Course(seed, feel.ropeMin);
+    this.course = new Course(seed);
     this.x = 0;
-    this.y = 500; // placed so that the tap that starts a run is a clean catch
+    this.y = this.course.ys[0] - 520; // placed so that the tap that starts a run is a clean catch
     this.vx = feel.startSpeed * 0.94;
     this.vy = feel.startSpeed * -0.34;
     this.held = false;
@@ -32,9 +32,14 @@ export class Run {
     this.catches = 0;
     this.streak = 0; // clean catches in a row
     this.quality = 1; // share of speed kept by the last catch
+    this.slips = 0; // times the rope let go by itself
   }
 
   get score() { return Math.floor(this.far / 50 + this.skyPoints); }
+  get chain() { return Math.min(this.streak, this.feel.chainMax); }
+  get topSpeed() { return this.feel.topSpeed + this.feel.chainSpeed * this.chain; }
+  get height() { return this.y - this.course.ground(this.x); }
+  get high() { return this.y > this.course.levelAt(this.x) + this.feel.highLine; }
   get speed() { return Math.hypot(this.vx, this.vy); }
 
   press() { this.held = this.waiting = true; }
@@ -83,13 +88,18 @@ export class Run {
     this.catchFor = this.catchLeft = f.catchTime * (0.6 + angle / 60);
     this.catches++;
     this.streak = keep === 1 ? this.streak + 1 : 0;
+    if (keep === 1 && !slowBall && this.streak > 1) {
+      const kick = 1 + f.chainKick / this.speed;
+      this.vx *= kick;
+      this.vy *= kick;
+    }
   }
 
   // Advances one fixed step. Real time in, slow motion applied inside.
   step(real = STEP) {
     if (this.dead) return;
     const f = this.feel;
-    const high = this.y > f.highLine;
+    const { high } = this;
     this.slow += ((high ? f.skySlow : 1) - this.slow) * Math.min(1, real * 7);
     const dt = real * this.slow;
     this.time += real;
@@ -101,10 +111,11 @@ export class Run {
     this.findNext();
     if (this.waiting && this.canHook()) this.attach();
 
-    this.vy -= f.gravity * (this.waiting ? f.dive : 1) * dt;
+    this.vy -= f.gravity * (this.held && this.vy < 0 && (this.waiting || this.hook >= 0) ? f.holdWeight : 1) * dt;
     const s = this.speed;
-    if (s > f.topSpeed) {
-      const k = 1 - (1 - f.topSpeed / s) * Math.min(1, 1.5 * dt);
+    const top = this.topSpeed;
+    if (s > top) {
+      const k = 1 - (1 - top / s) * Math.min(1, 1.5 * dt);
       this.vx *= k;
       this.vy *= k;
     }
@@ -115,8 +126,8 @@ export class Run {
     } else this.swing(dt);
 
     if (this.x > this.far) this.far = this.x;
-    if (this.y <= BALL) {
-      this.y = BALL;
+    if (this.height <= BALL) {
+      this.y = this.course.ground(this.x) + BALL;
       this.dead = true;
     }
   }
@@ -156,14 +167,21 @@ export class Run {
     ux /= r;
     uy /= r;
 
-    const before = this.rope;
-    let gain = 1;
-    if (this.rope > f.ropeMin) {
-      this.rope = Math.max(f.ropeMin, this.rope - f.ropePull * dt);
-      gain = before / this.rope; // a shorter rope swings faster, as on a skater's spin
+    const s = this.speed;
+    // Past the far side the rope lets go, so holding on can never end in circles.
+    if (this.catchLeft <= 0 && Math.sign(ux) * this.vx > 0
+      && Math.atan2(Math.abs(ux), -uy) * 180 / Math.PI > f.letGoAngle) {
+      this.hook = -1;
+      this.slips++;
+      return;
     }
-    const scrape = this.rope - (ay - BALL - 30);
-    if (scrape > 0) this.rope -= Math.min(scrape, f.ropeRescue * dt);
+
+    if (this.rope > f.ropeRest && s < 700) this.rope -= f.ropePull * (1 - s / 700) * dt;
+    const extra = this.rope - this.course.ropes[this.hook];
+    if (extra > 0) { // tighten in time to clear the ground at the bottom of the swing
+      const left = Math.max(0.05, Math.acos(Math.max(-1, Math.min(1, -uy))) - f.clearBy);
+      this.rope -= Math.min(extra, Math.max(f.ropeRescue, (extra * s) / (this.rope * left)) * dt);
+    }
 
     if (r < this.rope) { // slack: take it in
       this.rope = r;
@@ -173,13 +191,11 @@ export class Run {
     this.y = ay + uy * this.rope;
     const out = this.vx * ux + this.vy * uy;
     if (out <= 0) return;
-    const s = this.speed;
     const tx = -uy;
     const ty = ux;
     const along = this.vx * tx + this.vy * ty;
     // Smooth swinging keeps full speed; a slack rope snapping tight does not.
-    let speed = out < 0.15 * s ? Math.sign(along) * s : along;
-    if (s < f.topSpeed) speed *= gain;
+    const speed = out < 0.15 * s ? Math.sign(along) * s : along;
     this.vx = tx * speed;
     this.vy = ty * speed;
   }
