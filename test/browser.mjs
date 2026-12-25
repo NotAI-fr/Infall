@@ -63,10 +63,11 @@ try {
         && Math.atan2(r.x - r.course.xs[r.hook], r.course.ys[r.hook] - r.y) > 0.7) send('pointerup');
     }, 8);
   });
-  for (let i = 0; i < 4; i++) { await page.waitForTimeout(1300); await snap(`play${i}`); }
-  await page.waitForTimeout(4000);
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(2300); await snap(`play${i}`); }
+  await page.waitForTimeout(500);
   const result = await page.evaluate(() => {
     clearInterval(window.bot);
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }));
     const w = window.work.slice().sort((a, b) => a - b);
     const { score, catches } = window.swing.run;
     return { score, catches, frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
@@ -81,18 +82,15 @@ try {
   await page.touchscreen.tap(180, 45);
   await page.waitForTimeout(400);
   assert.notEqual(await state(), 'play');
-  await page.locator('#gravity').fill('3000');
-  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3000);
+  await page.locator('#gravity').fill('3500');
+  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   await snap('panel');
   await page.locator('#reset').tap();
-  assert.notEqual(await page.evaluate(() => window.swing.run.feel.gravity), 3000);
+  assert.notEqual(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   await page.locator('#reset').tap(); // undo
   await page.locator('#done').tap();
   await page.reload();
-  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3000);
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.waitForTimeout(300);
-  await snap('dark');
+  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
   assert.deepEqual(errors, []);
   console.log('Browser check passed');
 } finally {

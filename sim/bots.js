@@ -14,10 +14,10 @@ export function rng(seed) {
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
 // Would the ball be too low to be saved soon?
-const sinking = (run) => run.vy < 0 && run.y + run.vy * 0.12 < 430;
+const sinking = (run) => run.vy < 0 && run.height + run.vy * 0.15 < 420;
 
 // timing: typical thumb error in seconds. aim: how far past the point to let go, degrees.
-export function play(feel, seed, { timing, aim = 42, maxTime = 600, watch }) {
+export function play(feel, seed, { timing, aim = 45, maxTime = 600, watch }) {
   const run = new Run(feel, seed);
   run.press(); // the tap that starts a run also hooks the first point
   const r = rng(seed * 7919 + 13);
@@ -56,11 +56,11 @@ export function deadHangHop(feel, seed, i) {
   run.course.need(i + 4);
   run.next = i;
   run.x = run.course.xs[i];
-  run.y = run.course.ys[i] - feel.ropeMin;
+  run.y = run.course.ys[i] - Math.min(feel.ropeRest, run.course.ropes[i]);
   run.vx = run.vy = 0;
   run.press();
   let t = 0;
-  while (!run.dead && t < 4) {
+  while (!run.dead && t < 6) {
     run.step(STEP);
     t += STEP;
     if (run.x > run.course.xs[i + 1]) return true;
@@ -71,7 +71,7 @@ export function deadHangHop(feel, seed, i) {
 const copy = (run) => Object.assign(Object.create(Run.prototype), run);
 
 // Replays a lost run and asks: how long before the crash could one release
-// and one new hold still have saved it? Returns seconds, or null if never.
+// and one new hold still have carried the ball past it? Returns seconds, or null if never.
 export function lastEscape(feel, seed, player) {
   const past = [];
   let n = 0;
@@ -86,7 +86,7 @@ export function lastEscape(feel, seed, player) {
         const run = copy(start);
         const t0 = run.time;
         let stage = start.held ? 0 : 1;
-        while (!run.dead && run.time < t0 + 4) {
+        while (!run.dead && run.time < end + 1) {
           if (stage === 0 && run.time >= t0 + letGo) { run.release(); stage = 1; }
           if (stage === 1 && run.time >= t0 + (start.held ? letGo : 0) + wait) { run.press(); stage = 2; }
           run.step(STEP);
