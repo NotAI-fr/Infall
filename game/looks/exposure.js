@@ -49,11 +49,18 @@ export const exposure = {
   back(g, v) {
     colors(v);
     const { w, h } = v;
-    g.fillStyle = mix(c.dark, '#170503', v.burn);
+    const horizon = h * 0.62 + v.lift * 0.3, dark = mix(c.dark, '#170503', v.burn);
+    g.fillStyle = dark;
     g.fillRect(0, 0, w, h);
+    // The haze is flat strips, each a shade apart. A soft light this large
+    // costs more to paint than everything else in the picture.
+    const haze = warm(c.haze, v, 0), strip = Math.ceil(h * 0.009), most = 0.5 - 0.27 * v.burn;
+    for (let i = -28; i < 28; i++) {
+      g.fillStyle = mix(dark, haze, most * (1 - Math.abs(i + 0.5) / 28) ** 1.6);
+      g.fillRect(0, Math.round(horizon) + i * strip, w, strip);
+    }
     g.globalCompositeOperation = 'lighter';
-    const horizon = h * 0.62 + v.lift * 0.3, A = c.a, B = warm(c.b, v, 0), C = warm(c.c, v, 1);
-    smear(g, warm(c.haze, v, 0), w * 0.6, horizon, w * 0.95, h * 0.26, 0.75 - 0.45 * v.burn);
+    const A = c.a, B = warm(c.b, v, 0), C = warm(c.c, v, 1);
     // Lights far away, pulled wide by speed. Shaken or doubled on some floors.
     const pull = 1.3 + 3 * v.rush;
     for (let i = 0; i < 16; i++) {

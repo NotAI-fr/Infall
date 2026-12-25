@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1 - 2026-12-25
+
+- Exposure paints its haze as flat strips instead of one huge soft light, so it runs much smoother
+
 ## 0.12.0 - 2026-12-25
 
 - One game again, built on 0.4.0, which David picked: its close, swooping view, its steady hard rope and a hold that acts at once. Skim and Swoop are gone, and Swoop's numbers are saved in `versions/`
