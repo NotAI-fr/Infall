@@ -18,7 +18,7 @@ const EYES = 0.25; // seconds between seeing something and acting on it
 
 // thumb: usual timing error in seconds. lead: how long before the ground this
 // player likes to hold. climb: how often it goes for height when on fire.
-export function playAsPerson(feel, seed, { thumb = 0.09, lead = 0.42, climb = 0.3, maxTime = 90, w = 360, h = 760, watch }) {
+export function playAsPerson(feel, seed, { thumb = 0.09, lead = 0.28, climb = 0.3, maxTime = 90, w = 360, h = 760, watch }) {
   const run = new Run(feel, seed);
   const r = rng(seed * 7919 + 13);
   const gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
@@ -36,7 +36,7 @@ export function playAsPerson(feel, seed, { thumb = 0.09, lead = 0.42, climb = 0.
         const aim = up ? run.window + feel.launchWindow * 0.4 : run.window * 0.35;
         const turning = run.speed / (run.rope || run.reach);
         const angle = run.angle - Math.atan(run.land.slopeAt(run.x));
-        if (run.slack < 0 && angle >= aim / 57.3 + error * turning) { run.release(); error = gauss() * thumb; seen = 0; }
+        if (angle >= aim / 57.3 + error * turning) { run.release(); error = gauss() * thumb; seen = 0; }
       } else if (!run.emerging) {
         const spot = run.landing();
         const visible = camera.sx(spot.x) < w * 0.97 && camera.sy(run.land.ground(spot.x)) < h;

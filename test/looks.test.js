@@ -9,12 +9,13 @@ const closet = (saved = null) => {
   return box;
 };
 
-test('Echo is on at first and the others are locked', () => {
+test('Dusk is on at first, Echo is free and the others are locked', () => {
   const w = closet().make();
-  assert.equal(w.look.id, 'echo');
+  assert.equal(w.look.id, 'dusk');
   assert.equal(w.wear('invert'), false);
   assert.equal(w.wear('exposure'), false);
-  assert.equal(w.look.id, 'echo');
+  assert.equal(w.look.id, 'dusk');
+  assert.equal(w.wear('echo'), true);
 });
 
 test('floor 3 earns Invert, full fire earns Exposure, each once', () => {
@@ -25,7 +26,7 @@ test('floor 3 earns Invert, full fire earns Exposure, each once', () => {
   assert.ok(w.has('invert') && !w.has('exposure'));
   assert.equal(w.check(run(1, 3)), true);
   assert.ok(w.has('exposure'));
-  assert.equal(w.look.id, 'echo', 'earning a look does not switch to it');
+  assert.equal(w.look.id, 'dusk', 'earning a look does not switch to it');
 });
 
 test('what was earned and chosen is still there next time', () => {
@@ -35,9 +36,9 @@ test('what was earned and chosen is still there next time', () => {
   assert.equal(box.make().look.id, 'invert');
 });
 
-test('a damaged save falls back to Echo', () => {
+test('a damaged save falls back to Dusk', () => {
   for (const bad of ['{', 'null', '{"open":5,"on":"gone"}', '{"open":["gone"],"on":"gone"}', '{"on":"exposure"}']) {
-    assert.equal(closet(bad).make().look.id, 'echo');
+    assert.equal(closet(bad).make().look.id, 'dusk');
   }
 });
 

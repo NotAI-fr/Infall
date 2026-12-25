@@ -4,7 +4,7 @@ import { rng } from './floors.js';
 
 export const GRID = 60; // distance between two samples of the ground
 const SET = 4; // hills in a row that are nearly alike, so a rhythm can settle
-const START = { tall: 1350, foot: 1500, valley: 2600 }; // the opening mountainside: height at x = 0, where it ends, and the first valley
+const START = { tall: 1050, foot: 1250, valley: 2200 }; // the opening mountainside: height at x = 0, where it ends, and the first valley
 const VARY = 0.15; // how much one set may differ from the next
 
 export class Land {

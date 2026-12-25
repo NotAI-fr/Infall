@@ -2,9 +2,11 @@
 //
 // A look is an object of drawing steps. draw.js calls them in this order, each
 // with the canvas and the frame `v`, and adds nothing of its own during play:
-//   back, roof, land, trail, edge, rope, ball
+//   back, roof, land, trail, edge, rope or aim, ball
+// aim (the swing a hold would give), grit and dust (colours of sparks and dust)
+// are optional.
 // Nothing is written or pointed out during a run: no numbers, rings around the
-// ball, arrows or dotted paths. Fire shows in the ball, the trail and the world.
+// ball or arrows. A dotted aim line is fine, since 0.4.0 has it and reads well. Fire shows in the ball, the trail and the world.
 // edge draws the surface of the land again on top of everything loud, so
 // no effect ever hides where the ground is. A look only draws: the frame
 // holds everything it may show, and it changes nothing in the run.

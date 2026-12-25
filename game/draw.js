@@ -4,7 +4,7 @@ import { BALL } from './run.js';
 import { GRID } from './land.js';
 import { Camera } from './camera.js';
 import { shatter, drawShatter, clear } from './shatter.js';
-import { clamp } from './looks/kit.js';
+import { clamp, fillDisc } from './looks/kit.js';
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
@@ -37,7 +37,8 @@ const v = {
   landX: new Float32Array(400), landY: new Float32Array(400), points: 0, firstPoint: 0, step: 1, // surface of the land; every step-th point of it from firstPoint on
   roofL: -99, roofR: -99, open: 0, // the ceiling at both sides, and whether fire can break it
   hit: null, // where and how soon the ceiling will be hit
-  hooked: false, held: 0, hookX: 0, hookY: 0, grip: 'early', // the rope, and what letting go would do
+  hooked: false, held: 0, hookX: 0, hookY: 0, grip: 'early', pull: 0, // the rope, what letting go would do, and how hard it pulls
+  path: new Float32Array(240), pathPoints: 0, pathLow: false, // the swing a hold would give now, and whether it passes low
   pulses: [], // good releases, spreading
   past: 0,
   pastX: (i) => sx(i ? trailX[(trailAt - i + 1 + TRAIL * 2) % TRAIL] : ballX),
@@ -49,8 +50,8 @@ let raise = 0; // the ball is drawn larger than it is when far away, but still t
 const sx = (x) => camera.sx(x);
 const sy = (y) => camera.sy(y) + jump;
 
-const BITS = 32; // grit from the land, reused so nothing is created during play
-const bits = Array.from({ length: BITS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
+const BITS = 40; // grit from the land, reused so nothing is created during play
+const bits = Array.from({ length: BITS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, spark: false }));
 let bitAt = 0;
 let dust = 0; // grains due while skimming
 
@@ -75,7 +76,6 @@ export function resetView(run) {
   v.heat = v.burn = v.open = 0;
   shake = still = trailWait = 0;
   camera = new Camera(run, v.w || window.innerWidth, v.h || window.innerHeight);
-  camera.update(run, run.x, 0, v.w || window.innerWidth, v.h || window.innerHeight);
   seenLeft = camera.left;
   v.travel = 0;
   for (const b of bits) b.life = 0;
@@ -86,13 +86,20 @@ export const jolt = (size) => { shake = size; };
 export function glint(run, size = 1) {
   if (v.pulses.length > 3) v.pulses.shift();
   v.pulses.push({ x: run.x, y: run.y, age: 0, size: Math.min(2, size), sx: 0, sy: 0 });
+  camera.punch = Math.min(1, size);
+  const n = 4 + Math.round(3 * run.fire.heat);
+  for (let i = 0; i < n; i++) { // sparks
+    const a = (i / n) * 6.283, b = bits[bitAt];
+    bitAt = (bitAt + 1) % BITS;
+    Object.assign(b, { x: run.x, y: run.y, vx: run.vx * 0.5 + Math.cos(a) * 700, vy: run.vy * 0.5 + Math.sin(a) * 700, life: 0.35, spark: true });
+  }
 }
 // Grit from the land, when a late hold drags the ball over it.
 export function grind(run, size) {
   for (let i = 0; i < 5 + 9 * size; i++) {
     const b = bits[bitAt];
     bitAt = (bitAt + 1) % BITS;
-    Object.assign(b, { x: run.x, y: run.y - BALL, vx: run.vx * (0.2 + 0.6 * Math.random()), vy: 400 + 1700 * Math.random(), life: 0.5 });
+    Object.assign(b, { x: run.x, y: run.y - BALL, vx: run.vx * (0.2 + 0.6 * Math.random()), vy: 400 + 1700 * Math.random(), life: 0.5, spark: false });
   }
 }
 // Up through the crust: the camera stays put and then rises after the ball.
@@ -134,18 +141,18 @@ function frame(run, x, y, dt, state) {
   v.heat += (fire.heat - v.heat) * ease(9);
   v.burn += ((run.heat ? 1 : 0) - v.burn) * ease(run.heat ? 8 : 3);
   v.flicker = fire.level === 1 && fire.part < 0.2 ? 0.5 + 0.5 * Math.sin(v.clock * 30) : 0;
-  v.rush = clamp((run.speed - 1400) / 5000);
+  v.rush = clamp((run.speed - 1400) / 3600);
   v.dirX = run.vx / (run.speed || 1);
   v.dirY = -run.vy / (run.speed || 1);
   v.travel += (left - seenLeft) * k; // so 1 is exactly as fast as the land, at any zoom
   seenLeft = left;
-  v.lift = camera.shift * k;
+  v.lift = (camera.shift + camera.lift) * k;
   if (state === 'play') {
     remember(x, y, dt);
     // Skimming tears dust off the land: the closest and fastest thing to see.
     dust += run.height < 320 && !run.emerging ? dt * 30 * v.rush : 0;
     for (; dust > 1; dust--) {
-      Object.assign(bits[bitAt], { x: x - 60 + 200 * Math.random(), y: land.ground(x), vx: run.vx * (0.1 + 0.3 * Math.random()), vy: 500 + 900 * Math.random(), life: 0.35 });
+      Object.assign(bits[bitAt], { x: x - 60 + 200 * Math.random(), y: land.ground(x), vx: run.vx * (0.1 + 0.3 * Math.random()), vy: 500 + 900 * Math.random(), life: 0.35, spark: false });
       bitAt = (bitAt + 1) % BITS;
     }
   }
@@ -180,12 +187,21 @@ function frame(run, x, y, dt, state) {
 
   v.hooked = run.hooked;
   if (run.hooked) {
-    const loose = run.slack >= 0;
-    v.held = loose ? 0 : run.swing.since;
+    v.held = run.swing.since;
     v.grip = run.grip;
-    // On a slack rope there is no centre yet: it hangs from straight above the path.
-    v.hookX = loose ? v.bx - Math.sin(run.angle) * 1000 : sx(run.x - Math.sin(run.angle) * run.rope);
-    v.hookY = loose ? v.by - Math.cos(run.angle) * 1000 : sy(run.y + Math.cos(run.angle) * run.rope);
+    v.pull = camera.pull;
+    v.hookX = sx(run.cx);
+    v.hookY = sy(run.cy);
+  }
+  v.pathPoints = 0;
+  if (look.aim && state === 'play' && !run.hooked && !run.emerging && run.vy < 0) {
+    const gap = run.trace(run.reach, (px, py) => {
+      if (v.pathPoints >= 120) return;
+      v.path[v.pathPoints * 2] = sx(px);
+      v.path[v.pathPoints * 2 + 1] = sy(py);
+      v.pathPoints++;
+    });
+    v.pathLow = gap < run.feel.close;
   }
   for (const p of v.pulses) { p.age += dt; p.sx = sx(p.x); p.sy = sy(p.y); }
   while (v.pulses.length && v.pulses[0].age > 0.8) v.pulses.shift();
@@ -202,17 +218,19 @@ export function draw(run, x, y, dt, state, best) {
   drawShatter(g, dt);
   look.trail(g, v);
   look.edge(g, v);
-  g.fillStyle = look.ink(v)[0];
+  const spark = look.grit?.(v) ?? look.ink(v)[0], plain = look.dust?.(v) ?? look.ink(v)[0];
   for (const b of bits) {
     if (b.life <= 0) continue;
     b.life -= dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    b.vy -= 6000 * dt;
+    if (!b.spark) b.vy -= 6000 * dt;
+    g.fillStyle = b.spark ? spark : plain;
     const size = 1 + 5 * Math.max(0, b.life);
     g.fillRect(sx(b.x) - size / 2, sy(b.y) - size / 2, size, size);
   }
   if (v.hooked) look.rope(g, v);
+  else look.aim?.(g, v);
   // The ball is drawn out a little along its path by speed.
   const drawn = 0.22 * v.rush;
   g.save();
@@ -222,6 +240,7 @@ export function draw(run, x, y, dt, state, best) {
   g.rotate(-Math.atan2(v.dirY, v.dirX));
   g.translate(-v.bx, -v.by);
   look.ball(g, v);
+  if (run.hurt && Math.sin(v.clock * 22) > 0) fillDisc(g, v.bx, v.by, v.r * 0.8, look.ink(v)[1]); // scraped: it blinks dark until a good cut
   g.restore();
   if (state !== 'play') words(run, state, best);
 }

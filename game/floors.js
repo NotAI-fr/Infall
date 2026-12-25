@@ -2,14 +2,14 @@
 // seed of the run, using the settings below, so they never run out.
 
 export const FLOORS = {
-  speed: 0.07, speedMax: 1.8, // cruising speed added per floor, and its limit
+  speed: 0.05, speedMax: 1.5, // cruising speed added per floor, and its limit
   weight: [0.85, 1.25], // gravity of a floor lies somewhere in this range
-  wave: [10000, 15000], // length of its hills
-  tall: [380, 600], tallGrow: 0.05, // height of its hills, and growth per floor
+  wave: [8500, 11500], // length of its hills
+  tall: [400, 560], tallGrow: 0.05, // height of its hills, and growth per floor
   slope: [-0.09, -0.03], // how much it runs downhill
   window: 1.2, windowMin: 14, // degrees of cut window lost per floor, and the least left
-  ceiling: 3400, ceilingGrow: 0.03, // height to break through, and extra per floor
-  crust: 260, // thickness of the ground between two floors
+  ceiling: 2800, ceilingGrow: 0.04, // height to break through, and extra per floor
+  crust: 220, // thickness of the ground between two floors
 };
 
 export function rng(seed) { // mulberry32

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 - 2026-12-25
+
+- One game again, built on 0.4.0, which David picked: its close, swooping view, its steady hard rope and a hold that acts at once. Skim and Swoop are gone, and Swoop's numbers are saved in `versions/`
+- From Swoop: heavier falls, paths that bend instead of kink, launches whose height comes from speed
+- Hold timing matters again: early swings high, late swings low. The dotted line shows the swing you would get
+- A hold far too late scrapes and is forgiven once. A good cut makes up for it
+- Heat comes almost only from low, well-timed cuts, and strong fire burns down faster
+- Surges depend more on how good the cut was
+- Ceilings and hills are sized for the new speeds
+- New default look, Dusk: the layered art of 0.4.0 with five places, a flame, a lit edge of the land and the next floor hanging above
+
 ## 0.11.0 - 2026-12-25
 
 - The swing is rebuilt to be heavier and faster to look at. 0.9.0 had pulled the view back so far that everything crossed the screen at almost half the speed of 0.4.0, with about 40% of its visible pull
