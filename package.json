@@ -1,0 +1,9 @@
+{
+  "name": "swing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "simulate": "node sim/simulate.js"
+  }
+}

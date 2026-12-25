@@ -1,0 +1,159 @@
+// Ties it together: one thumb in, fixed physics steps, one drawing per frame.
+import { Run, STEP } from './physics.js';
+import { loadFeel, setupPanel } from './panel.js';
+import * as view from './draw.js';
+import * as sound from './sound.js';
+
+const canvas = document.getElementById('game');
+const feel = loadFeel();
+let best = 0;
+try { best = Number(localStorage.getItem('swing.best')) || 0; } catch { /* storage is off */ }
+
+let run;
+let state = 'ready'; // ready, play, paused, dead
+let thumb = null; // the pointer that is holding
+let last = 0;
+let spare = 0; // time not yet simulated
+let oldX = 0; // the ball one physics step ago
+let oldY = 0;
+let settle = 0; // seconds to keep drawing after a crash
+let frame = 0;
+let slowFrames = 0;
+let frames = 0;
+
+const newRun = () => {
+  run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
+  run.findNext();
+  view.resetView(run);
+  spare = 0;
+  oldX = run.x;
+  oldY = run.y;
+};
+
+function wakeLoop() {
+  if (frame) return;
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  frame = 0;
+  const gap = Math.max(0, now - last);
+  const dt = Math.min(0.05, gap / 1000);
+  last = now;
+
+  if (state === 'play') {
+    spare += dt * feel.gameSpeed;
+    while (spare >= STEP && !run.dead) {
+      oldX = run.x;
+      oldY = run.y;
+      const catches = run.catches;
+      run.step();
+      spare -= STEP;
+      if (run.catches > catches) caught();
+    }
+    if (run.dead) crashed();
+    else sound.setWind(Math.min(1, run.speed / feel.topSpeed));
+
+    frames++;
+    if (gap > 22) slowFrames++;
+    if (frames === 120) {
+      if (slowFrames > 30) view.lowerDetail();
+      frames = slowFrames = 0;
+    }
+  } else settle -= dt;
+
+  // Draw between the last two physics steps, so motion is even at any frame rate.
+  const part = run.dead ? 1 : spare / STEP;
+  view.draw(run, oldX + (run.x - oldX) * part, oldY + (run.y - oldY) * part, dt, state, best);
+  if (state === 'play' || settle > 0) frame = requestAnimationFrame(tick);
+}
+
+function caught() {
+  if (run.quality === 1) {
+    view.glint();
+    sound.clean(Math.max(1, run.streak));
+  } else {
+    view.jolt(16 * (1 - run.quality) + 3);
+    sound.bad();
+  }
+}
+
+function crashed() {
+  state = 'dead';
+  settle = 0.5;
+  view.jolt(12);
+  sound.crash();
+  sound.setWind(0);
+  if (run.score > best) {
+    best = run.score;
+    try { localStorage.setItem('swing.best', best); } catch { /* storage is off */ }
+  }
+}
+
+function pause() {
+  if (state !== 'play') return;
+  state = 'paused';
+  thumb = null;
+  run.release();
+  sound.setWind(0);
+  wakeLoop();
+}
+
+function press() {
+  if (state === 'dead') {
+    if (settle > 0.25) return; // a press meant for the lost run
+    newRun();
+  }
+  state = 'play';
+  run.press();
+  wakeLoop();
+}
+
+const openPanel = setupPanel(feel, () => {
+  if (state === 'ready') newRun(); // so a new start speed shows
+  settle = 0.1;
+  wakeLoop();
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  sound.wake();
+  if (thumb !== null) return;
+  if (e.clientY < 90 && Math.abs(e.clientX - window.innerWidth / 2) < 80) { // the score
+    pause();
+    openPanel();
+    return;
+  }
+  thumb = e.pointerId;
+  press();
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  window.addEventListener(type, (e) => {
+    sound.wake();
+    if (e.pointerId !== thumb) return;
+    thumb = null;
+    run.release();
+  });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat || e.target !== document.body) return;
+  e.preventDefault();
+  sound.wake();
+  press();
+});
+window.addEventListener('keyup', (e) => { if (e.code === 'Space') run.release(); });
+canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+const redraw = () => { view.readColors(); view.resize(); settle = 0.1; wakeLoop(); };
+window.addEventListener('resize', redraw);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+new MutationObserver(redraw).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+
+newRun();
+redraw();
+
+// For the automatic browser check.
+window.swing = { get run() { return run; }, get state() { return state; } };
