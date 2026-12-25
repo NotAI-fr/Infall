@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-25
+
+- Land much gentler and longer, and a cut is never aimed into a hill, so no slope jumps out
+- Heat: four good moves in a row set the ball on fire (faster, easier cuts, double points, survives one touch of the land)
+- Going up pays: launches over the high line score by height and keep the streak
+- Far fewer points for just covering distance
+- Higher speeds, longer swings, a wider range of zoom
+- The numbers of 0.4.0 are saved in `versions/0.4.0.js`
+
 ## 0.4.0 - 2026-12-25
 
 David chose Rope and dropped Slopes. This round is flow, speed and weight.

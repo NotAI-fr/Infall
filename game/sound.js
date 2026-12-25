@@ -1,5 +1,5 @@
 // Simple sounds made in code (no audio files) and vibration.
-let ctx, out, wind, windTone;
+let ctx, out, wind, windTone, fire;
 
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
@@ -20,6 +20,17 @@ function build() {
   wind.gain.value = 0;
   source.connect(windTone).connect(wind).connect(out);
   source.start();
+
+  // A low growl that fades in with the heat.
+  const growl = ctx.createOscillator();
+  const dull = ctx.createBiquadFilter();
+  growl.type = 'sawtooth';
+  growl.frequency.value = 52;
+  dull.frequency.value = 260;
+  fire = ctx.createGain();
+  fire.gain.value = 0;
+  growl.connect(dull).connect(fire).connect(out);
+  growl.start();
 }
 
 // Browsers only allow sound after a touch, so this runs on every touch.
@@ -63,18 +74,34 @@ export function hook() {
   tone('triangle', 180, 240, 0.07, 0.3);
   buzz(12);
 }
-export function cut() {
-  tone('triangle', 240, 200, 0.12, 0.3);
+export function launch(level) {
+  tone('triangle', 200, 620, 0.35, 0.25 + 0.3 * level);
+  buzz(18);
 }
-export function slip() {
-  tone('triangle', 300, 120, 0.12, 0.25);
+export function bank(streak) { // a big jump caught
+  good(streak);
+  tone('sine', 140, 40, 0.4, 1);
+  buzz(40);
+}
+export function ignite() {
+  tone('sawtooth', 70, 420, 0.5, 0.45);
+  tone('sine', 120, 35, 0.6, 1);
+  buzz([30, 30, 70]);
+}
+export function cool() {
+  tone('triangle', 330, 90, 0.35, 0.3);
+}
+export function burst() { // the heat spent on a touch of the ground
+  tone('sawtooth', 160, 40, 0.4, 0.7);
+  buzz(110);
 }
 export function crash() {
   tone('sine', 150, 35, 0.45, 1);
   buzz(90);
 }
-export function setWind(level) { // 0 is still, 1 is top speed
+export function setWind(level, hot = false) { // 0 is still, 1 is top speed
   if (!ctx) return;
+  fire.gain.setTargetAtTime(hot ? 0.16 + 0.12 * level : 0, ctx.currentTime, 0.15);
   wind.gain.setTargetAtTime(level * level * 0.6, ctx.currentTime, 0.08);
   windTone.frequency.setTargetAtTime(150 + 1500 * level * level, ctx.currentTime, 0.08);
 }

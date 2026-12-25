@@ -1,7 +1,7 @@
 // Hidden tuning panel. Changes apply at once and are remembered on this device.
 import { FEEL, SLIDERS } from './feel.js';
 
-const KEY = 'swing.feel.4';
+const KEY = 'swing.feel.5';
 const $ = (id) => document.getElementById(id);
 const show = (s, v) => String(Number(v.toFixed((String(s.step).split('.')[1] || '').length)));
 

@@ -5,13 +5,13 @@ export const GRID = 60; // distance between two samples of the ground
 
 // slope: rise per unit forward. wave: length of a hill. tall: its height.
 export const ZONES = [
-  { name: 'dunes', slope: -0.05, wave: 7000, tall: 480 },
-  { name: 'canyon', slope: -0.04, wave: 9000, tall: 760 },
-  { name: 'peaks', slope: -0.04, wave: 6000, tall: 460 },
-  { name: 'descent', slope: -0.13, wave: 8000, tall: 440 },
+  { name: 'dunes', slope: -0.05, wave: 12000, tall: 430 },
+  { name: 'canyon', slope: -0.04, wave: 15000, tall: 620 },
+  { name: 'peaks', slope: -0.04, wave: 10000, tall: 400 },
+  { name: 'descent', slope: -0.1, wave: 13000, tall: 420 },
 ];
-export const BLEND = 14000; // distance over which one zone turns into the next
-const SET = 5; // hills in a row that are nearly alike, so a rhythm can settle
+export const BLEND = 18000; // distance over which one zone turns into the next
+const SET = 4; // hills in a row that are nearly alike, so a rhythm can settle
 
 const HARD_AT = 500000; // distance over which most of the difficulty arrives
 export const difficulty = (x) => 1 - Math.exp((-2 * Math.max(0, x)) / HARD_AT);
@@ -25,7 +25,7 @@ export class Land {
     this.slope = 0;
     const zone = Math.floor(this.random() * 3); // never start in the descent
     this.zones = [{ x: this.from, zone }];
-    this.zoneEnd = 60000;
+    this.zoneEnd = 80000;
     this.slope = ZONES[zone].slope;
     this.count = 0; // hills so far
     this.part = 0; // progress through the current hill, 0 to 1
@@ -45,7 +45,7 @@ export class Land {
       const old = this.zones.at(-1).zone;
       const zone = (old + 1 + Math.floor(this.random() * (ZONES.length - 1))) % ZONES.length;
       this.zones.push({ x, zone });
-      this.zoneEnd = x + 65000 + this.random() * 20000;
+      this.zoneEnd = x + 85000 + this.random() * 25000;
     }
     if (this.count % SET === 0) { // a new set, a little different from the last
       const vary = 0.1 + 0.15 * difficulty(x);

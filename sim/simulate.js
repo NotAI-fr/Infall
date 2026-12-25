@@ -5,16 +5,23 @@ import { play, lastEscape } from './bots.js';
 const runs = Number(process.argv[2] || 300);
 const LIMIT = 180;
 const at = (list, p) => list[Math.min(list.length - 1, Math.floor(list.length * p))];
-const PLAYERS = { sharp: 0.03, steady: 0.07, casual: 0.12, clumsy: 0.2 };
+const PLAYERS = {
+  sharp: { timing: 0.03 },
+  'sharp climber': { timing: 0.03, climb: 0.5 },
+  steady: { timing: 0.07 },
+  'steady climber': { timing: 0.07, climb: 0.5 },
+  casual: { timing: 0.12, climb: 0.2 },
+  clumsy: { timing: 0.2, climb: 0.2 },
+};
 
 console.log(`${runs} runs per player, each stopped after ${LIMIT} s`);
-for (const [name, timing] of Object.entries(PLAYERS)) {
+for (const [name, player] of Object.entries(PLAYERS)) {
   const times = [];
-  let time = 0, distance = 0, sky = 0, good = 0, moves = 0, fastest = 0, low = 0;
+  let time = 0, distance = 0, sky = 0, good = 0, moves = 0, fastest = 0, hot = 0, points = 0;
   for (let seed = 1; seed <= runs; seed++) {
-    const run = play(FEEL, seed, { timing, maxTime: LIMIT, watch: (r) => {
+    const run = play(FEEL, seed, { ...player, maxTime: LIMIT, watch: (r) => {
       if (r.high) sky++;
-      if (r.vx < 1500) low++;
+      if (r.heat) hot++;
       fastest = Math.max(fastest, r.speed);
     } });
     times.push(run.time);
@@ -22,12 +29,13 @@ for (const [name, timing] of Object.entries(PLAYERS)) {
     distance += run.far;
     good += run.good;
     moves += run.moves;
+    points += run.score;
   }
   times.sort((a, b) => a - b);
   const share = (n) => `${((100 * n) / 240 / time).toFixed(0)}%`;
-  console.log(`${name.padEnd(7)} survives ${[0.1, 0.5, 0.9].map((p) => at(times, p).toFixed(0)).join(' / ')} s, `
+  console.log(`${name.padEnd(14)} survives ${[0.1, 0.5, 0.9].map((p) => at(times, p).toFixed(0)).join(' / ')} s, `
     + `forward speed ${(distance / time).toFixed(0)}, fastest ${fastest.toFixed(0)}, good moves ${((100 * good) / moves).toFixed(0)}%, `
-    + `${(moves / time).toFixed(2)} moves per s, slow ${share(low)}, above the line ${share(sky)}`);
+    + `${(moves / time).toFixed(2)} moves per s, ${(points / time * 60).toFixed(0)} points per minute, in heat ${share(hot)}, above the line ${share(sky)}`);
 }
 let trapped = 0;
 let crashes = 0;

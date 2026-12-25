@@ -21,33 +21,59 @@ export class Run {
     this.lowest = -1; // height at the bottom of this swing, once passed
     this.slow = 1;
     this.time = 0;
-    this.skyTime = 0;
-    this.skyPoints = 0;
+    this.bonus = 0; // points from good moves
+    this.launched = false; // flung up by a late release, not yet caught
+    this.peak = 0; // height reached since
     this.far = 0;
     this.dead = false;
-    this.streak = 0; // good cuts in a row
+    this.streak = 0; // good moves in a row
     this.good = 0;
+    this.gained = 0; // points of the last good move
     this.moves = 0; // swings that were judged
     this.tell = null; // called with (event, strength 0 to 1) for sound and pictures
   }
 
-  get score() { return Math.floor(this.far / 100 + this.skyPoints); }
+  get score() { return Math.floor(this.far / 2000) + this.bonus; }
   get speed() { return Math.hypot(this.vx, this.vy); }
   get chain() { return Math.min(this.streak, this.feel.chainMax); }
-  get topSpeed() { return this.feel.topSpeed + this.feel.chainSpeed * this.chain; }
+  get heat() { return this.streak >= this.feel.heatAt; }
+  get topSpeed() {
+    const f = this.feel;
+    return f.topSpeed + f.chainSpeed * this.chain + (this.heat ? f.heatSpeed : 0);
+  }
+  get window() { return this.feel.cutWindow + (this.heat ? this.feel.heatWindow : 0); }
   get height() { return this.y - this.land.ground(this.x); }
   get high() { return this.y > this.land.levelAt(this.x) + this.feel.highLine; }
 
-  // good: true adds to the chain, false ends it, null leaves it.
-  judge(good) {
+  // A good move adds points, a surge and a step to the streak. Anything
+  // half-hearted ends the streak. In heat, points count double.
+  judge(good, points = 1) {
     this.moves++;
-    if (good) {
-      this.good++;
-      this.streak++;
-      const kick = 1 + this.feel.surge / this.speed;
-      this.vx *= kick;
-      this.vy *= kick;
-    } else if (good === false) this.streak = 0;
+    if (!good) {
+      if (this.heat) this.tell?.('cool', 1);
+      this.streak = 0;
+      return;
+    }
+    this.good++;
+    this.gained = points * (this.heat ? 2 : 1);
+    this.bonus += this.gained;
+    const before = this.heat;
+    this.streak++;
+    const kick = 1 + this.feel.surge / this.speed;
+    this.vx *= kick;
+    this.vy *= kick;
+    this.tell?.(this.heat && !before ? 'ignite' : points > 1 ? 'bank' : 'good', Math.min(1, this.speed / 5000));
+  }
+
+  // In heat the ground does not stop you: you blast off it, but the heat is spent.
+  burst() {
+    const s = Math.max(2400, this.speed * 0.9);
+    const to = Math.atan(this.land.slopeAt(this.x + s * 0.2)) + 0.5;
+    this.vx = Math.cos(to) * s;
+    this.vy = Math.sin(to) * s;
+    this.hooked = this.launched = false;
+    this.streak = 0;
+    this.tell?.('burst', 1);
   }
 
   end() {
@@ -62,20 +88,19 @@ export class Run {
     const { high } = this;
     this.slow += ((high ? f.skySlow : 1) - this.slow) * Math.min(1, real * 5);
     this.time += real;
-    if (high) {
-      this.skyTime += real;
-      this.skyPoints += (15 + 45 * this.skyTime) * real; // rises the longer you stay up
-    } else this.skyTime = 0;
 
     const dt = real * this.slow;
     const s = this.speed;
-    const top = this.topSpeed;
-    if (s > top && !(this.held && this.vy < 0)) { // a dive keeps everything it gains
+    // Going for height and falling from it may carry more speed than low flight.
+    const free = this.vy < 0 || this.launched;
+    const top = this.topSpeed * (free ? f.fallSpeed : 1);
+    if (s > top) {
       const k = 1 - (1 - top / s) * Math.min(1, f.fade * dt);
       this.vx *= k;
       this.vy *= k;
     }
     this.move(dt);
+    if (this.launched) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
     if (this.x > this.far) this.far = this.x;
   }
 
@@ -136,24 +161,41 @@ export class Run {
   }
 
   // Letting go just past the bottom cuts the upward arc: low, forward and
-  // faster. Letting go late sends you up instead.
+  // faster. Letting go later flings you up: a launch, which pays once you have
+  // been above the high line and caught the next swing.
   release() {
     const f = this.feel;
     if (this.hooked && this.lowest >= 0) {
-      const land = Math.atan(this.land.slopeAt(this.x + this.vx * 0.15));
-      const past = (this.angle - land) * DEG;
-      if (past < f.cutWindow) {
+      const local = Math.atan(this.land.slopeAt(this.x));
+      if ((this.angle - local) * DEG < this.window) {
+        // Never aimed into a hill: follow the land as far as the flight goes.
         const s = this.speed;
+        let land = local;
+        for (let t = 0.2; t <= 0.8; t += 0.2) {
+          land = Math.max(land, Math.atan2(this.land.ground(this.x + s * t) - this.land.ground(this.x), s * t));
+        }
         const to = land + f.cutAngle / DEG;
         this.vx = Math.cos(to) * s;
         this.vy = Math.sin(to) * s;
-        const low = this.lowest < f.close;
-        this.judge(low ? true : null);
-        this.tell?.(low ? 'good' : 'cut', Math.min(1, s / 3500));
-      } else if (past > f.lateAngle) this.judge(false);
-      else this.judge(null);
+        this.judge(this.lowest < f.close);
+      } else this.launch();
     }
     this.held = this.hooked = false;
+  }
+
+  launch() {
+    this.launched = true;
+    this.peak = 0;
+    this.tell?.('launch', Math.min(1, this.speed / 5000));
+  }
+
+  bottom(height) {
+    this.lowest = Math.max(0, height);
+    this.tell?.('bottom', Math.min(1, this.speed / 5000));
+    if (!this.launched) return;
+    this.launched = false;
+    const over = this.peak - this.feel.highLine;
+    this.judge(over > 0, 3 + Math.round(over / 150));
   }
 
   move(dt) {
@@ -167,14 +209,10 @@ export class Run {
       this.y = o.y;
       this.vx = Math.cos(o.angle) * o.speed;
       this.vy = Math.sin(o.angle) * o.speed;
-      if (down && this.angle >= 0) {
-        this.lowest = Math.max(0, this.height);
-        this.tell?.('bottom', Math.min(1, o.speed / 3500));
-      }
+      if (down && o.angle >= 0) this.bottom(this.height);
       if (this.angle * DEG > f.letGoAngle) {
         this.hooked = false;
-        this.judge(false);
-        this.tell?.('slip', 0.5);
+        this.launch();
       }
     } else {
       this.vy -= f.gravity * (this.vy < 0 ? f.fallWeight : 1) * dt;
@@ -182,8 +220,9 @@ export class Run {
       this.y += this.vy * dt;
     }
     if (this.height <= BALL) {
-      this.y = this.land.ground(this.x) + BALL;
-      this.end();
+      this.y = this.land.ground(this.x) + BALL + 1;
+      if (this.heat) this.burst();
+      else this.end();
     }
   }
 }

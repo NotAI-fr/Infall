@@ -9,7 +9,7 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = loadFeel();
-let best = Number(load('swing.best.4')) || 0;
+let best = Number(load('swing.best.5')) || 0;
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
@@ -53,7 +53,7 @@ function tick(now) {
       spare -= STEP;
     }
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 4200));
+    else sound.setWind(Math.min(1, run.speed / 6000), run.heat);
 
     frames++;
     if (gap > 22) slowFrames++;
@@ -71,9 +71,17 @@ function tick(now) {
 
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength) {
-  if (event === 'good') {
-    view.glint(run);
-    sound.good(Math.max(1, run.streak));
+  if (event === 'good' || event === 'bank') {
+    view.glint(run, event === 'bank' ? 1.6 : 1);
+    sound[event](run.streak);
+  } else if (event === 'ignite') {
+    view.glint(run, 2);
+    view.jolt(8);
+    sound.ignite();
+  } else if (event === 'burst') {
+    view.glint(run, 1.5);
+    view.jolt(16);
+    sound.burst();
   } else if (event !== 'crash') sound[event](strength);
 }
 
@@ -85,7 +93,7 @@ function crashed() {
   sound.setWind(0);
   if (run.score > best) {
     best = run.score;
-    store('swing.best.4', best);
+    store('swing.best.5', best);
   }
 }
 

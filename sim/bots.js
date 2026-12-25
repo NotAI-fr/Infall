@@ -13,26 +13,31 @@ export function rng(seed) {
 }
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 
-function wantsHold(run, margin) {
-  if (run.held) return run.hooked && (run.angle < 0 || run.angle < Math.atan(run.land.slopeAt(run.x)) + 0.1);
+// climb: how often this player goes for height instead of a low cut, 0 to 1.
+function wantsHold(run, margin, up) {
+  if (run.held) return run.hooked && (run.angle < 0 || run.angle < (up ? 0.85 : Math.atan(run.land.slopeAt(run.x)) + 0.1));
   return run.vy < 0 && run.trace(run.reach) < margin;
 }
 
 // timing: typical lateness of the thumb in seconds.
-export function play(feel, seed, { timing, maxTime = 300, watch }) {
+export function play(feel, seed, { timing, climb = 0, maxTime = 300, watch }) {
   const run = new Run(feel, seed);
   const r = rng(seed * 7919 + 13);
   let due = -1; // when the decided change happens
   let look = 0;
+  let up = false;
   run.press();
   while (!run.dead && run.time < maxTime) {
     if (due < 0 && run.time >= look) {
       look = run.time + 1 / 60;
       // People leave more room when they know their timing is loose.
-      if (wantsHold(run, 90 + run.speed * timing) !== run.held) due = run.time + Math.abs(gauss(r)) * timing;
+      if (wantsHold(run, 90 + run.speed * timing, up) !== run.held) due = run.time + Math.abs(gauss(r)) * timing;
     }
     if (due >= 0 && run.time >= due) {
-      if (run.held) run.release(); else run.press();
+      if (run.held) run.release(); else {
+        run.press();
+        up = r() < climb;
+      }
       due = -1;
     }
     run.step(STEP);
