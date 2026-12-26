@@ -15,10 +15,10 @@ function rng(seed) { // mulberry32
 
 // Seconds until the ball touches the land if nothing is done.
 export function untilLand(run) {
-  const f = run.feel, d = 0.01;
+  const f = run.feel, d = 0.01, { pull } = run;
   let { x, y, vy } = run, t = 0;
   while (t < 3 && (vy > 0 || y > run.land.ground(x) + BALL)) {
-    vy -= f.gravity * (vy < 0 ? f.fallWeight : 1) * d;
+    vy -= pull * (vy < 0 ? f.fallWeight : 1) * d;
     x += run.vx * d;
     y += vy * d;
     t += d;
