@@ -54,7 +54,9 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/run.js`: the rules
 - `game/combo.js`: the combo, which only listens to a run
 - `game/land.js`: generates the land
-- `game/draw.js`, `game/sound.js`: screen and camera, sound and vibration
+- `game/draw.js`: screen and camera
+- `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays
+- `sound/`: makes `game/sounds.json`
 - `game/shatter.js`: the ceiling breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: the layers behind the land in the default look, and the shock of each hit that runs through them
@@ -64,6 +66,14 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `sim/`: simulated thumbs, from exact to sloppy
 
 There are no libraries in the game. It uses what the browser has built in: Canvas, Web Audio and Vibration.
+
+## Sound
+
+Everything is in D major and on one pulse. Speed is a pulse of bowed strings and piano that quickens with you, with air tearing past on its beats; holding the rope makes it climb. A skip, a throw and a low swing are each one punch, which restarts the pulse and picks its chord. Every combo link adds a chime a step higher. A miss lets the pulse slow, sink and go dark, then it is almost silent for a moment.
+
+The sounds load in the background while the page opens. The game never waits for them. In the sliders, Wind is the sound of speed and Effects is everything you do.
+
+The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`), and cello, piano and bass drum from VSCO 2 Community Edition by Versilian Studios (npm `@minicut/music-samples-1` and `-2`). To change a sound, unpack those packages into the folders named at the top of `sound/dsp.py` and run `SOUNDS=<that folder> python3 sound/build.py` (needs numpy and ffmpeg).
 
 ## Commands (Node 22)
 

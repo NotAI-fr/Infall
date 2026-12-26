@@ -73,8 +73,7 @@ function tick(now) {
     }
     if (!feel.plain) wardrobe.check(run);
     if (run.dead) crashed();
-    else if (feel.rush) sound.setWind(Math.min(1, run.dash / feel.windFull) ** 0.7 * (1 + 0.35 * Math.max(0, 1 - run.height / 500)), run.over); // louder close to the land
-    else sound.setWind(Math.min(1, run.speed / 6500), run.over);
+    else sound.live(run);
 
     frames++;
     if (gap > 22) slowFrames++;
@@ -94,16 +93,15 @@ function tick(now) {
 function heard(event, strength) {
   if (event === 'burst') slow = 0.22;
   const { combo } = run, heardOf = feel.combo ? combo.hear(event, strength, run) : null;
-  const note = feel.combo ? combo.note : undefined;
   if (event === 'good') {
     view.glint(run, strength);
-    sound.good(run.pace, strength, note);
+    sound.good(strength);
   } else if (event === 'razor') {
     view.razor(run, strength);
     sound.razor(strength);
   } else if (event !== 'crash') {
     view[event]?.(run, strength);
-    sound[event](strength, run.skips, note);
+    sound[event](strength);
   }
   if (heardOf?.hit) {
     scene.link?.(run, heardOf.hit);
@@ -120,7 +118,6 @@ function crashed() {
   settle = 0.5;
   view.jolt(12);
   sound.crash();
-  sound.setWind(0);
   if (run.score > best) {
     best = run.score;
     store(`swing.best.13.${version}`, best);
@@ -133,7 +130,7 @@ function pause() {
   between(true);
   thumb = null;
   run.release();
-  sound.setWind(0);
+  sound.quiet();
   wakeLoop();
 }
 
@@ -210,6 +207,7 @@ window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 choice.choose(load('swing.choice.35'));
+sound.load();
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, get seen() { return view.seen; }, wardrobe };

@@ -1,8 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.39.0 - 2026-12-26
 
+- New sounds, made from recorded strings, piano, drums and impacts. They replace all the old ones
+- Speed is a driving pulse that quickens with you, with air tearing past on its beats, clear on a phone speaker from slow to top speed. Holding the rope makes it climb
+- A skip, a throw and a low swing are each one punch, and the pulse starts over on it. Letting go of a skip no longer plays the sound of a swing as well
+- Every combo link is a chime that climbs, and a new level rings out above the notes before it
+- A miss has no hit in it: the pulse slows, sinks and goes dark, and then it is almost silent for a moment
+- A fourth speed stage has its sound ready
+- The volume sliders work as before. Wind is the sound of speed
 - In the stage beyond blue the view opens up a little, so the next touch stays in sight. The camera is unchanged in every other stage
+- Nothing about movement or timing changed
 
 ## 0.38.2 - 2026-12-26
 
