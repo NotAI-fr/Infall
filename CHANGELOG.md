@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 - 2026-12-26
+
+- Core, the new default: shallow landings skip on a tap, steep ones onto rock need a swing. The deeper the fall, the bigger the burst
+- The land places its shapes on purpose: flats, a long slope onto a shelf for two quick skips, and drops
+- Only the sign for the right move shows: lit grass for a tap, the line of a swing for a hold
+- A wrong tap digs in: a dull thud and lost speed. After any hit the next touch can always be a skip
+- Fire, Drops, Floors and Chase play exactly as before
+
 ## 0.19.1 - 2026-12-26
 
 - After a burst the camera gets in front of the ball again as soon as the rope lets go, so the next piece of land shows in time. It does not zoom out for it

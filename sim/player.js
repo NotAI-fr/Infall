@@ -39,6 +39,20 @@ export const skipping = {
   },
   go: after(0.12),
 };
+// Core: taps where the land lets it skip, swings where it does not.
+export const reading = {
+  hold: (r, off, free) => {
+    if (r.skid > 0) return skipping.hold(r, off, free);
+    const spot = r.landing(0.4);
+    return spot && (spot.steep ? timed(0.22).hold(r, off, free) : spot.time <= 0.02 - off);
+  },
+  go: (r, held) => (r.dug || r.skipped ? held > 0.06 : after(0.12)(r)),
+};
+// Taps at every touch, whatever the land.
+export const tapping = {
+  hold: (r, off) => r.skid > 0 || (r.landing(0.15)?.time ?? 1) <= 0.02 - off,
+  go: (r, held) => (r.dug || r.skipped ? held > 0.06 : after(0.12)(r)),
+};
 // The odd things thumbs do.
 export const SLOPPY = {
   'very early hold': { hold: (r) => r.vy < 0, go: after(0.12) },

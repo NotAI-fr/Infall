@@ -184,6 +184,20 @@ export function burst(run) {
   punch = 1.3;
   for (let i = 0; i < 30; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.9 * Math.random()), 3200 * (Math.random() - 0.3), i % 3 > 0);
 }
+// A tap on steep land: the ball digs in, and earth flies up in front of it.
+export function dig(run) {
+  shake = 11;
+  punch = 0;
+  goOut(0.6);
+  for (let i = 0; i < 26; i++) throwBit(run.x + 40, run.y - BALL, run.vx * (0.7 + 0.9 * Math.random()), 1500 * Math.random(), false);
+}
+// A swing out of a deep fall: all of it turns into speed.
+export function plunge(run, fell) {
+  punch = 0.7 + 0.8 * fell;
+  kick = 1;
+  shake = 5 + 7 * fell;
+  for (let i = 0; i < 20; i++) throwBit(run.x, run.y, run.vx * (0.1 + 0.6 * Math.random()), run.vy + 900 * (Math.random() - 0.5), i % 3 > 0);
+}
 export function scrape(run) {
   shake = 9;
   for (let i = 0; i < 12; i++) throwBit(run.x, run.y - BALL, run.vx * Math.random(), 900 * Math.random(), false);
@@ -298,7 +312,11 @@ export function draw(run, x, y, dt, state, best) {
   else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
-  if (state === 'play') drawSkip(run, course, k, sx, sy);
+  // Where the ball comes down next. In Core that also picks the sign: grass
+  // for a tap, the line of a swing where only a swing works.
+  const coming = !(run.held || run.skid > 0 || run.vy > 300);
+  const spot = state === 'play' && coming ? run.landing(f.steep ? 1.1 : 0.7) : null;
+  if (state === 'play') drawSkip(run, spot, course, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
@@ -313,7 +331,7 @@ export function draw(run, x, y, dt, state, best) {
   ballY = by;
   drawShatter(g, dt);
   if (fear > 0.01) drawChaser(run, bx);
-  drawRope(run, bx, by, state, k, sx, sy, pull);
+  drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k);
 
   // The ball stretches along its path as it speeds up.
@@ -413,7 +431,7 @@ function drawChaser(run, bx) {
   g.stroke();
 }
 
-function drawRope(run, bx, by, state, k, sx, sy, pull) {
+function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const f = run.feel;
   if (run.hooked || run.armed) {
     // The rope lights up while letting go would cut the upward arc.
@@ -431,7 +449,7 @@ function drawRope(run, bx, by, state, k, sx, sy, pull) {
     g.stroke();
     g.fillStyle = color[7];
     dot(sx(run.cx), sy(run.cy), 5);
-  } else if (state === 'play' && run.vy < 0) {
+  } else if (state === 'play' && run.vy < 0 && !calm) {
     // The swing a hold would give right now. Thin dots: safe. Solid, and
     // thicker the closer to too late: on the edge.
     const { late } = run;
@@ -498,7 +516,7 @@ function drawEdge(course, left, right, k, sx, sy) {
 // the stretch in which a hold makes a skip. It shoots up and
 // turns white while a hold works.
 // From the last skip, a wave runs along the land to both sides.
-function drawSkip(run, course, k, sx, sy) {
+function drawSkip(run, spot, course, k, sx, sy) {
   if (ripple < 0.5) {
     const t = ripple / 0.5;
     g.strokeStyle = WHITE;
@@ -508,8 +526,7 @@ function drawSkip(run, course, k, sx, sy) {
       surface(course, at - 260, at + 260, k, sx, sy, 60 * (1 - t) * k);
     }
   }
-  const spot = run.held || run.skid > 0 || run.vy > 300 ? null : run.landing(0.7);
-  if (!spot) return;
+  if (!spot || spot.steep) return;
   const now = run.x >= spot.from, blades = 9, tall = now ? 360 : 210;
   g.fillStyle = now ? WHITE : color[7];
   g.beginPath();
@@ -563,7 +580,7 @@ function drawLand(course, speed, left, right, k, sx, sy) {
   const lean = 20 + speed * 0.02;
   for (let i = a; i < b; i++) {
     const r = hash(i);
-    if (r > 0.55) continue;
+    if (r > 0.55 || (course.shapes && course.bareAt(course.from + i * GRID))) continue;
     const tall = (50 + r * 210) * k;
     const x0 = px(i) + r * 40 * k;
     const y0 = sy(course.height(i)) + 2;
@@ -707,7 +724,7 @@ function drawText(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   const row = h * 0.88;
   if (state === 'ready') {
-    const tip = run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
+    const tip = run.feel.steep ? 'Lit grass: tap as you touch it. Bare rock: hold and swing' : run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(tip, w / 2, row + 12);

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
-const look = process.env.LOOK || 'dusk'; // which look to measure
+const look = process.env.LOOK || 'dusk'; // which look to measure,
+const version = process.env.VERSION || 'Core'; // and which version
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -27,14 +28,15 @@ try {
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()); });
   const snap = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
   const state = () => page.evaluate(() => window.swing.state);
-  await page.addInitScript((on) => {
+  await page.addInitScript(([on, name]) => {
+    if (!localStorage.getItem('swing.choice.20')) localStorage.setItem('swing.choice.20', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
     const raf = window.requestAnimationFrame.bind(window);
     window.work = [];
     window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.work.push(performance.now() - a); });
-  }, look);
+  }, [look, version]);
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForTimeout(300);
   assert.equal(await state(), 'ready');
@@ -91,13 +93,14 @@ try {
   if (shots) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
   // Through the ceiling, the heaviest moment to draw.
   const breaking = await page.evaluate(async () => {
+    if (!window.swing.run.feel.ceiling) return null;
     const { run } = window.swing, before = window.work.length, { floor } = run;
     run.y = run.land.roofAt(run.x);
     await new Promise((ok) => setTimeout(ok, 1000));
     return { floors: run.floor - floor, worst: Math.max(...window.work.slice(before)) };
   });
-  assert.equal(breaking.floors, 1);
-  assert.ok(breaking.worst < 50, `the break is one short hitch at most: ${breaking.worst} ms`);
+  if (breaking) assert.equal(breaking.floors, 1);
+  if (breaking) assert.ok(breaking.worst < 50, `the break is one short hitch at most: ${breaking.worst} ms`);
   await page.waitForTimeout(500);
   const result = await page.evaluate(() => {
     clearInterval(window.bot);
@@ -109,7 +112,7 @@ try {
     return { score, good, pace, mostSkips, stage, stages: [...window.stages].join(), bottom: view(window.bottoms), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  console.log(`${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
+  console.log(`${version}, ${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
   assert.ok(result.frames > 300 && result.mostSkips > 0 && result.stages.includes('1') && result.buzzes > 0);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   assert.ok(result.flight.secondsAhead > 0.38, 'the way ahead shows in flight');

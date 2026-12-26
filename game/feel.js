@@ -50,6 +50,7 @@ export const FEEL = {
   skipTight: 0.88, // every skip in a row shrinks that window to this share
   skipLeast: 0.4, // but never below this share
   skipRest: 0.3, // seconds since you last let go before a hold can skip, so tapping wildly does not
+  skipPause: 0, // seconds between two skips for the full reward; 0 takes that of rest
   skipKick: 700, // speed at once from a skip
   skipSurge: 500, // extra burst when you let go of one, on top of a full edge
   skipPace: 0.24, // pace from a skip; only skips take it past full
@@ -68,9 +69,29 @@ export const FEEL = {
   scrape: 0.5, // share of the pace kept when a hold comes too late to swing or skip
   hitSpeed: 0.7, // share of the speed kept in a hit; without a hold it takes all pace
 
+  tumbleKeeps: 0, // unless this is set
+
   // Drops: now and then the land falls away, and a swing is the fast way down
   drops: null, // [height, height added as the land stretches with speed, length]
   swingKeeps: false, // a good low swing keeps the skips in a row and the pace past full
+
+  // Core: the angle between your path and the land decides which move pays.
+  // Shallower than this, a tap skips. Steeper, only a swing gets you through.
+  steep: 0, // degrees; 0 lets every landing skip
+  steepGrass: 55, // the same where grass grows, which is everywhere but at drops: there a tap nearly always works
+  flattest: 14, // a landing this shallow gives the hardest kick,
+  flatPay: [1.5, 1], // this share of a normal skip; at the limit, the second share
+  digPace: 0.3, // share of the pace kept by a tap on a steep landing
+  digSpeed: 0.55, // and of the speed
+  hop: 26, // it hops out at this many degrees, high enough to get ready again
+  fall: [900, 2800], // a good swing out of a fall this deep starts to pay more, and pays the most
+  fallSurge: 1500, // extra burst then
+  fallPace: 0.25, // and extra pace, also past full
+
+  // Land made of shapes that each ask for a move: flats, a slope onto a shelf,
+  // and drops. They stretch with your speed, so they take the same time.
+  shapes: false,
+  dropAngle: 41, // degrees you come in at, at the bottom of a drop
 
   // Floors: holding on to the end of a swing throws you up. High enough, and you
   // break through the ceiling into the next floor.
@@ -102,6 +123,10 @@ export const FEEL = {
 // The same swing and skip, to play next to each other.
 const DROPS = { drops: [2000, 700, 5500], swingKeeps: true };
 export const VERSIONS = {
+  Core: { // shallow, tap; steep, swing
+    swingKeeps: true, shapes: true, steep: 34, rest: 2, skipPause: 0.6, tumbleKeeps: 0.4,
+    skipEarly: 0.11, skipLate: 0.09, skipTight: 0.97, skipLeast: 0.8,
+  },
   Floors: { ...DROPS, ceiling: [3000, 250, 4200], launchPush: 900 }, // skips stay low, holding on goes up and through
   Chase: { ...DROPS, chase: [3600, 26, 6400] }, // slowing down is dangerous
   Drops: DROPS, // exactly 0.18.0

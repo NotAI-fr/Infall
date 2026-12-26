@@ -101,6 +101,17 @@ export function near(danger) { // one beat of what is behind you
   tone('sawtooth', 48, 40, 0.18, 0.25 * danger);
   if (danger > 0.35) buzz(10 + 30 * danger);
 }
+export function dig() { // a dull thud, nothing rings
+  tone('sine', 105, 38, 0.28, 1);
+  tone('sawtooth', 130, 50, 0.12, 0.35);
+  buzz([70]);
+}
+export function plunge(fell) { // the whole fall let go at once
+  tone('sine', 60, 150 + 90 * fell, 0.35, 1);
+  tone('sawtooth', 110, 420 + 380 * fell, 0.5, 0.2 + 0.2 * fell);
+  tone('triangle', 330, 660, 0.5, 0.35);
+  buzz([20, 15, 40 + 50 * fell]);
+}
 export function scrape() {
   tone('sawtooth', 320, 60, 0.3, 0.4);
   buzz(60);
