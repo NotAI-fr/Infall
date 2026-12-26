@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.38.1 - 2026-12-26
+
+- New skip indicator, the same in every look and without an outline. While the ball falls, the land under it warms up from high above, dull and wide first, then hotter and tighter. It flashes white-hot only while a tap skips, at the same moments as before. While the ball rises or swings the land stays cold
+
 ## 0.38.0 - 2026-12-26
 
 - The world takes every hit. Each skip, throw and good low swing sends one shock from the ball through the ground, the hills and the sky, repeated moves included. Its size is how hard the hit was, and the combo multiplies it

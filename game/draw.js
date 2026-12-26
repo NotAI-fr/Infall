@@ -315,7 +315,7 @@ export function draw(run, x, y, dt, state, best) {
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
-  if (f.spot && state !== 'dead') drawShadow(run, x, y, dt, k, sx, sy); // over everything: it says when to tap
+  if (f.spot && state !== 'dead') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
 
   drawText(run, state, best);
 }
@@ -407,27 +407,37 @@ function drawMarks(run, left, right, k, sx, sy) {
   }
   g.fill();
 }
-// Always straight under the ball: a thin quiet line from high up that closes in
-// as the land comes near. While a tap skips it snaps to a thick white bar.
-// Dark all round, so it stands out from any land and any light.
+// The skip sign, in the land straight under the ball and the same in every look.
+// Cold while the ball rises or swings. As it falls the land warms, from high up:
+// dull and wide first, then hotter and tighter. White only while a tap skips.
+const WARMS = 2400; // from this high above the land
 let ready = 0; // 1 while a tap skips, eased so it pops
-function drawShadow(run, x, y, dt, k, sx, sy) {
-  const up = Math.max(0, y - run.land.ground(x) - BALL), near = Math.exp(-up / 700);
-  const now = run.skid > 0 || (!run.hooked && run.vy < 0 && up < 1600 && run.landing(run.window.early));
+let warmth = 0; // 0 to 1, eased
+function drawShadow(run, x, y, dt, sx, sy) {
+  const up = Math.max(0, y - run.land.ground(x) - BALL), falls = !run.hooked && run.vy < 0;
+  const now = run.skid > 0 || (falls && up < 1600 && run.landing(run.window.early));
   ready = now ? Math.min(1, ready + dt / 0.05) : 0;
-  const half = now ? (2.4 - 0.6 * ready) * BALL : (1.3 + 3 * (1 - near)) * BALL;
-  const thick = now ? 8 : 2 + 1.5 * near;
-  g.lineCap = 'round';
-  g.strokeStyle = '#000';
-  g.globalAlpha = now ? 0.9 : 0.25 + 0.4 * near;
-  g.lineWidth = thick + (now ? 6 : 3);
-  surface(run.land, x - half, x + half, k, sx, sy);
-  g.strokeStyle = WHITE;
-  g.globalAlpha = now ? 1 : 0.35 + 0.35 * near;
-  g.lineWidth = thick;
-  surface(run.land, x - half, x + half, k, sx, sy);
-  g.lineCap = 'butt';
+  warmth += ((falls ? Math.max(0, 1 - up / WARMS) : 0) - warmth) * (1 - Math.exp(-dt * 12));
+  if (!now && warmth < 0.02) return;
+  const hot = run.stage ? HEAT[run.stage - 1] : '#ffb066', top = sy(run.land.ground(x)), pop = 1 - (1 - ready) ** 2;
+  const deep = now ? 26 : 15 + 11 * warmth, soak = g.createLinearGradient(0, top - 4, 0, top + deep);
+  soak.addColorStop(0, hot);
+  soak.addColorStop(1, `${hot}00`);
+  g.fillStyle = soak;
+  g.globalAlpha = now ? 1 : Math.min(1, warmth * 5) * (0.3 + 0.55 * warmth ** 2);
+  seam(run.land, x, BALL * (now ? 4 + 2.2 * pop : 6 - 3.2 * warmth), deep, sx, sy);
   g.globalAlpha = 1;
+  if (!now) return;
+  g.fillStyle = WHITE;
+  seam(run.land, x, BALL * (3 + 1.8 * pop), 8, sx, sy);
+}
+// A sliver of the land from its surface down, pointed at both ends. deep: pixels in the middle.
+function seam(land, x, half, deep, sx, sy) {
+  const N = 14, at = (i) => x + half * (i / 7 - 1);
+  g.beginPath();
+  for (let i = 0; i <= N; i++) g.lineTo(sx(at(i)), sy(land.ground(at(i))));
+  for (let i = N; i >= 0; i--) g.lineTo(sx(at(i)), sy(land.ground(at(i))) + deep * (1 - (i / 7 - 1) ** 2));
+  g.fill();
 }
 // Heavy: it drops, and no rope holds it yet.
 function drawDrop(run, bx, by, k) {
