@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1 - 2026-12-26
+
+- The background shows the combo in the default look. With each level the hills stand taller, the sun swells and one more line of light lies in the hills; from the third level on, stones lift off them. Each link sends a jolt from the ball through the hills, harder for a bigger one. A miss drops all of it at once
+- The skip indicator no longer stays white in the air after a skip. It is white only while a tap skips
+- Nothing about movement, timing or the camera changed
+
 ## 0.36.0 - 2026-12-26
 
 - Combo, first step: linking different moves builds it, and so do quick skips low over the land. The same move again builds it a little, plain tapping hardly at all. There is no timer, only a miss breaks it. The notes climb with it, big links strike harder, and it falls away on a break. It has no effect on speed, movement or points
