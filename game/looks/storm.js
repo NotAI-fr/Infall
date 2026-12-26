@@ -154,7 +154,7 @@ export const storm = {
     g.beginPath();
     surface(g, v);
     g.strokeStyle = INK; g.lineWidth = 9; g.stroke();
-    if (v.burn < 0.95) { g.strokeStyle = PAPER; g.lineWidth = 3; g.stroke(); } // on fire, ball.js lights it
+    g.strokeStyle = v.hot >= 1 ? mix(INK, fireColor(v.hot), 0.7) : PAPER; g.lineWidth = 3; g.stroke();
   },
 
   colors: (v) => [mix(tone(v), PAPER, 0.35), INK, v.hot >= 1 ? mix(fireColor(v.hot), PAPER, 0.3) : PAPER],

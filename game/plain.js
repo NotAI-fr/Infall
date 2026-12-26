@@ -302,7 +302,7 @@ export function draw(run, x, y, dt, state, best) {
 
   if (breaks) ceiling(run, left, right, sx, sy);
 
-  drawGlow(g, { w, k, left, x, sx, sy, ground: (wx) => land.ground(wx) });
+  drawGlow(g, { w, k, left, dt, sx, sy, ground: (wx) => land.ground(wx) });
   drawWave(land, x, dt, sx, sy);
 
   const bx = ballX = sx(x), by = ballY = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen

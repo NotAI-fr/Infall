@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.35.2 - 2026-12-26
 
+- New charring: while the ball is awake, each skip, throw or late low swing cracks the ground open. The cracks shoot ahead under the surface, glow in the colour of the stage and burn out black
+- The bright lines along the ground are gone. Only a thin edge stays, so the land shows in the dark
+- The skip indicator is a thin line that snaps to a white bar with a dark outline while a tap skips. It is drawn on top of everything, and nothing else white runs along the ground ahead of the ball
+- Nothing about movement, timing or the camera changed
 - 0.35.0 is a version David likes: its numbers are saved in `versions/`, and two tests fail if its numbers or its movement change
 
 ## 0.35.1 - 2026-12-26

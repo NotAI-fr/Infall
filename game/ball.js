@@ -69,11 +69,6 @@ function wayBack(bx, by, long, sx, sy) { // long: seconds
   }
 }
 
-// The land it skimmed while awake glows for a moment and stays black.
-const SCARS = 80, APART = 90;
-const scarX = new Float64Array(SCARS), scarT = new Float64Array(SCARS), scarDeep = new Float32Array(SCARS);
-let scarAt = 0;
-
 // Embers: off the burnt land, and thrown out when a stage lights.
 const embers = Array.from({ length: 56 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
 let emberAt = 0, wait = 0;
@@ -82,31 +77,93 @@ function ember(x, y, vx, vy, life) {
   emberAt = (emberAt + 1) % embers.length;
 }
 
+// Charring: where it touches the land while awake, cracks shoot down into the
+// ground and branch, glowing at first, then burnt black. They stay under the
+// surface, so nothing on it is hidden: that belongs to the sign for a skip.
+const BRANCHES = 7, BENDS = 6, TWIGS = 2; // per crack, per branch
+const VEINS = BRANCHES * (1 + TWIGS), POINTS = BENDS + 1;
+const cracks = Array.from({ length: 4 }, () => ({ age: 9, size: 0, shade: HOT[0], far: new Float32Array(VEINS), at: new Float64Array(VEINS * POINTS * 2), y: new Float64Array(VEINS * POINTS) }));
+let crackAt = 0;
+export function crack(run, size) { // size: 0 to 1
+  if (!level) return;
+  const c = cracks[crackAt];
+  crackAt = (crackAt + 1) % cracks.length;
+  Object.assign(c, { age: 0, size, shade: HOT[level - 1] });
+  c.y.fill(NaN); // the height of the land there, read when it comes into view
+  const seed = Math.floor(run.x), long = (0.55 + 0.45 * size) * (0.75 + 0.25 * level);
+  let vein = 0;
+  const grow = (x, deep, angle, reach, far) => {
+    const id = vein++;
+    c.far[id] = far;
+    for (let i = 0; i < POINTS; i++) {
+      const p = (id * POINTS + i) * 2;
+      c.at[p] = x; c.at[p + 1] = deep;
+      const a = angle + 1.5 * (hash(seed + id * 7.7 + i) - 0.5);
+      x += Math.cos(a) * reach / BENDS; deep = Math.max(55, deep + Math.sin(a) * reach / BENDS);
+    }
+    return id * POINTS * 2;
+  };
+  for (let b = 0; b < BRANCHES; b++) { // most of them run ahead with the ball, where they can be seen
+    const angle = 0.08 + 0.3 * b + 0.2 * hash(seed + b), reach = (b < 4 ? 2300 - 400 * b : 700) * long, main = grow(run.x + 40 * (3 - b), 55, angle, reach, 0);
+    for (let n = 0; n < TWIGS; n++) {
+      const from = 2 + n * 2, side = (b + n) % 2 ? 0.8 : -0.7;
+      grow(c.at[main + from * 2], c.at[main + from * 2 + 1], angle + side, reach * 0.36, from / BENDS);
+    }
+  }
+}
+function drawCracks(g, { w, k, sx, sy, ground, dt }) {
+  g.lineCap = 'butt';
+  g.lineJoin = 'miter';
+  for (const c of cracks) {
+    if (c.age > 1.4) continue;
+    c.age += dt;
+    const grown = Math.min(1, c.age / 0.13), hot = clamp(1 - c.age / 0.75);
+    const path = (upTo, veins) => {
+      g.beginPath();
+      for (let id = 0; id < VEINS; id += veins) {
+        const out = clamp((grown * 1.4 - c.far[id]) / 0.9) * upTo * BENDS; // twigs start once the branch got there
+        if (out <= 0) continue;
+        let wasX = 0, wasY = 0;
+        for (let i = 0; i <= Math.min(BENDS, Math.ceil(out)); i++) {
+          const n = id * POINTS + i, wx = c.at[n * 2];
+          let x = sx(wx);
+          if (x < -60 && i === BENDS) break;
+          if (x > w + 20) break;
+          if (Number.isNaN(c.y[n])) c.y[n] = ground(wx) - c.at[n * 2 + 1];
+          let y = sy(c.y[n]);
+          const part = out - (i - 1);
+          if (i && part < 1) { x = wasX + (x - wasX) * part; y = wasY + (y - wasY) * part; }
+          if (i) g.lineTo(x, y); else g.moveTo(x, y);
+          wasX = x; wasY = y;
+        }
+      }
+      g.stroke();
+    };
+    const thick = (26 + 16 * c.size) * k;
+    g.strokeStyle = SCORCH; // burnt
+    g.globalAlpha = clamp((1.4 - c.age) * 3);
+    g.lineWidth = thick * 2.1;
+    path(1, 1);
+    if (!hot) continue;
+    g.strokeStyle = c.shade[0];
+    g.globalAlpha = hot;
+    g.lineWidth = thick;
+    path(1, 1);
+    g.strokeStyle = c.shade[2]; // hottest near the touch, for a moment
+    g.globalAlpha = clamp(1 - c.age / 0.35);
+    g.lineWidth = thick * 0.45;
+    if (c.age < 0.35) path(0.8, TWIGS + 1);
+  }
+  g.globalAlpha = 1;
+}
+
 export function flare() { gust = 1; } // the trail blows out behind it, as when a stage lights
 export function douse() { sputter = 1; gust = 0; } // the light goes out for a moment
 export function resetBall() {
   burn = gust = sputter = level = kept = tilt = power = was = 0;
   since = 9;
-  scarDeep.fill(0);
+  for (const c of cracks) c.age = 9;
   for (const e of embers) e.life = 0;
-}
-
-function drawScorch(g, k, sx, sy, ground) {
-  for (const glows of [false, true]) {
-    g.fillStyle = glows ? HOT[clamp(Math.round(burn) - 1, 0, 2)][1] : SCORCH;
-    g.beginPath();
-    for (let n = 1; n < SCARS - 1; n++) {
-      const a = (scarAt + n) % SCARS, b = (a + 1) % SCARS;
-      const deep = (i) => scarDeep[i] * k * (glows ? 36 * Math.max(0, 1 - (time - scarT[i]) / 0.25) : 80 + 30 * Math.sin(scarX[i] / 53));
-      const da = deep(a), db = deep(b), gap = scarX[b] - scarX[a];
-      if ((da < 0.3 && db < 0.3) || gap <= 0 || gap > 4 * APART) continue;
-      const xa = sx(scarX[a]), xb = sx(scarX[b]);
-      if (xb < 0) continue;
-      const ya = sy(ground(scarX[a])) - 1, yb = sy(ground(scarX[b])) - 1;
-      g.moveTo(xa, ya); g.lineTo(xb + 0.5, yb); g.lineTo(xb + 0.5, yb + db); g.lineTo(xa, ya + da);
-    }
-    g.fill();
-  }
 }
 
 // First in every frame. run: the rules. x, y: the ball between two steps.
@@ -143,13 +200,7 @@ export function wake(run, x, y, dt, playing) {
   if (!playing) return;
   turned += dt * (7 + 8 * clamp(run.pace) + 7 * burn);
   follow(x, y);
-  const close = clamp(1 - (run.height - BALL) / 330), at = scarX[scarAt];
-  if (x - at > APART || x < at) {
-    scarAt = (scarAt + 1) % SCARS;
-    scarX[scarAt] = x;
-    scarT[scarAt] = time;
-    scarDeep[scarAt] = Math.min(1, burn) * close;
-  }
+  const close = clamp(1 - (run.height - BALL) / 330);
   wait -= dt * burn * (0.4 + close);
   if (wait < 0 && burn > 0.5) {
     wait = 0.03;
@@ -169,7 +220,6 @@ function light(n) {
   return canvas;
 }
 
-const EDGE = new Float32Array(256);
 const shade = () => HOT[clamp(Math.round(burn) - 1, 0, 2)];
 
 // After the background, before the land: the world dims, so the light stands
@@ -189,26 +239,18 @@ export function drawDim(g, w, h, bx, by) {
   g.globalAlpha = 1;
 }
 
-// After the land: its edge carries the light, strongest under the ball.
-// ground(x): height of the land. w: width of the screen, left: world x of its left side.
-export function drawGlow(g, { w, k, left, x, sx, sy, ground }) {
-  drawScorch(g, k, sx, sy, ground);
+// After the land. ground(x): height of the land. w: width of the screen, left: world x of its left side.
+export function drawGlow(g, { w, k, left, sx, sy, ground, dt }) {
+  drawCracks(g, { w, k, sx, sy, ground, dt });
   if (burn < 0.05) return;
-  const c = shade(), share = Math.min(1, burn), reach = (260 + 330 * power + 1200 * gust) * k, bx = sx(x);
-  const last = EDGE.length - 1, gap = Math.max(9, w / last), many = Math.min(last, Math.ceil(w / gap));
-  for (let i = 0; i <= many; i++) EDGE[i] = sy(ground(left + (i * gap) / k)); // read once, drawn twice
-  const edge = (paint, alpha, thick, from, to) => {
-    g.strokeStyle = paint;
-    g.globalAlpha = share * alpha;
-    g.lineWidth = thick;
-    g.beginPath();
-    for (let i = Math.max(0, Math.floor(from / gap)), end = Math.min(many, Math.ceil(to / gap)); i <= end; i++) g.lineTo(i * gap, EDGE[i]);
-    g.stroke();
-  };
-  g.lineJoin = 'bevel';
-  g.lineCap = 'butt';
-  edge(c[0], 0.5 + 0.16 * burn, 1.6 + 1.1 * burn, 0, w);
-  edge(c[2], 0.9, 1 + 0.4 * burn + 2.5 * gust, bx - reach * 1.2, bx + reach * 0.5);
+  // A thin edge, so the land stays clear of the dark behind it.
+  const gap = Math.max(12, w / 60);
+  g.strokeStyle = shade()[0];
+  g.globalAlpha = 0.4 * Math.min(1, burn);
+  g.lineWidth = 1.2;
+  g.beginPath();
+  for (let px = 0; ; px += gap) { g.lineTo(px, sy(ground(left + px / k))); if (px >= w) break; }
+  g.stroke();
   g.globalAlpha = 1;
 }
 
@@ -312,7 +354,7 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
     for (let n = 0; n < 3; n++) { // each strikes now and then, from the ball or its trail
       if (hash(Math.floor(beat / 2) + n * 17) > 0.2 + 0.35 * wild + 0.1 * burn) continue;
       const seed = beat * 3.1 + n * 11, i = Math.round(3 * hash(seed + 5)), ox = px[i], oy = py[i] + r * 0.7;
-      const to = x - 700 * hash(seed) + 160, tx = sx(to), ty = sy(run.land.ground(to));
+      const to = x - 700 * hash(seed) - 120, tx = sx(to), ty = sy(run.land.ground(to));
       let lx = ox, ly = oy;
       g.moveTo(ox, oy);
       for (let q = 1; q <= 5; q++) {
