@@ -4,7 +4,7 @@ import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { HEAT, CORE } from './heat.js';
-import { drawBall, drawScorch, resetBall, flare, douse } from './ball.js';
+import { drawBall, drawDim, drawGlow, resetBall, flare, douse, wake } from './ball.js';
 
 const TALL = 0.88; // units that fit down a screen on its side, as a share of those across an upright one
 const BALL_AT = 0.17; // place of the ball, as a share of the width
@@ -269,6 +269,9 @@ export function draw(run, x, y, dt, state, best) {
   g.lineTo(w + 12, h);
   g.fill();
 
+  wake(run, x, y, dt, state === 'play');
+  drawDim(g, w, h, sx(x), sy(y));
+
   const { rush } = run.feel;
   if (rush) {
     air(run, left, right, level, sx, sy);
@@ -299,7 +302,7 @@ export function draw(run, x, y, dt, state, best) {
 
   if (breaks) ceiling(run, left, right, sx, sy);
 
-  drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
+  drawGlow(g, { w, k, left, x, sx, sy, ground: (wx) => land.ground(wx) });
   drawWave(land, x, dt, sx, sy);
 
   const bx = ballX = sx(x), by = ballY = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen

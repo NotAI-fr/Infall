@@ -1,7 +1,7 @@
 // Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
-import { drawBall, drawScorch, resetBall, flare } from './ball.js';
+import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse } from './ball.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -209,6 +209,7 @@ export function tumble(run, lost) {
   shake = 14;
   punch = 0;
   goOut(0.5 + 0.5 * lost);
+  if (run.feel.signs) douse();
   for (let i = 0; i < 20 + 30 * lost; i++) throwBit(run.x, run.y, run.vx * (0.4 + 1.3 * Math.random()), 2600 * Math.random() - 300, i % 4 > 0);
 }
 
@@ -288,13 +289,8 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
   else drawBack(course, x, left, k);
 
-  // Past full pace the world goes dark and the edge of the land lights up.
-  if (over > 0.02) {
-    g.fillStyle = color[5];
-    g.globalAlpha = 0.62 * Math.min(1, over * 1.4);
-    g.fillRect(0, 0, w, h);
-    g.globalAlpha = 1;
-  }
+  wake(run, x, y, dt, state === 'play');
+  drawDim(g, w, h, sx(x), sy(y));
 
   // High line, following the land.
   if (!course.ceiling) {
@@ -311,9 +307,8 @@ export function draw(run, x, y, dt, state, best) {
   if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
-  drawEdge(course, left, right, k, sx, sy);
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
-  drawScorch(g, k, sx, sy, (wx) => course.ground(wx));
+  drawGlow(g, { w, k, left, x, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
@@ -550,15 +545,6 @@ function surface(course, from, to, k, sx, sy, rise = 0) {
   }
   g.stroke();
 }
-function drawEdge(course, left, right, k, sx, sy) {
-  if (over < 0.02) return;
-  g.strokeStyle = heatColor();
-  g.lineWidth = 1.5 + 4 * over;
-  g.globalAlpha = Math.min(1, over * 2.5);
-  surface(course, left, right, k, sx, sy);
-  g.globalAlpha = 1;
-}
-
 // Where the ball will touch, a tuft of lit grass stands on the land, as wide as
 // the stretch in which a hold makes a skip. It shoots up and
 // turns white while a hold works.
