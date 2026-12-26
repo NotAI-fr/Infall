@@ -2,6 +2,7 @@
 import { BALL } from './run.js';
 import { HEAT, CORE } from './heat.js';
 import { ZONES, GRID, BLEND } from './land.js';
+import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
 const SHAPES = [ // outlines of the distant hills
@@ -50,6 +51,8 @@ let brink = 0; // 1 when a drop is close
 let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
+let fear = 0; // how close the chaser is, eased
+let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0 }; // for the browser check: world units across, and seconds shown in front of the ball
 let clock = 0;
 
@@ -115,7 +118,8 @@ export function resetView(run) {
   trailX.fill(run.x);
   trailY.fill(run.y);
   for (const b of bits) b.life = 0;
-  shake = lift = dip = brink = 0;
+  shake = lift = dip = brink = fear = 0;
+  clear();
   zoom = 2400;
   near = hit = kick = 0;
   cruise = run.vx;
@@ -164,6 +168,20 @@ export function ignite(run, level) {
 }
 export function cool(run) { // smoke
   for (let i = 0; i < 14; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.5 * Math.random()), 900 * Math.random(), false);
+}
+// Thrown up by the rope, straight off the end of a swing.
+export function launch(run, power) {
+  punch = 0.3 + 0.6 * power;
+  kick = 0.5 * power;
+}
+export const short = () => goOut(0.4);
+// Through the ceiling. Called while the old floor is still on the canvas.
+export function burst(run) {
+  shatter(canvas, w, h, ballX, ballY, color[7] || WHITE);
+  lift -= run.land.roofAt(run.x) - run.land.levelAt(run.x); // the land under the ball jumps up, the view does not
+  shake = 14;
+  punch = 1.3;
+  for (let i = 0; i < 30; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.9 * Math.random()), 3200 * (Math.random() - 0.3), i % 3 > 0);
 }
 export function scrape(run) {
   shake = 9;
@@ -235,7 +253,10 @@ export function draw(run, x, y, dt, state, best) {
   ahead += (Math.max(-0.05, Math.min(0.2, (run.vx - cruise) / 7000)) - ahead) * ease(9);
 
   const k = Math.min(w / zoom, h / 2500) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
-  const left = x - (w / k) * (BALL_AT + ahead * (1 - 0.5 * near));
+  fear += (run.danger - fear) * ease(4);
+  if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
+  // The ball moves over a little to show what is behind it.
+  const left = x - (w / k) * (BALL_AT + 0.07 * fear + ahead * (1 - 0.5 * near));
   const right = left + w / k;
   seen.wide = w / k;
   seen.ahead = (right - x) / Math.max(300, run.vx);
@@ -256,18 +277,21 @@ export function draw(run, x, y, dt, state, best) {
   }
 
   // High line, following the land.
-  g.strokeStyle = WHITE;
-  g.globalAlpha = 0.55;
-  g.lineWidth = 1.5;
-  g.setLineDash([9, 11]);
-  g.lineDashOffset = (left * k) % 20;
-  line(0, sy(course.levelAt(left) + f.highLine), w, sy(course.levelAt(right) + f.highLine));
-  g.setLineDash([]);
-  g.globalAlpha = 1;
+  if (!course.ceiling) {
+    g.strokeStyle = WHITE;
+    g.globalAlpha = 0.55;
+    g.lineWidth = 1.5;
+    g.setLineDash([9, 11]);
+    g.lineDashOffset = (left * k) % 20;
+    line(0, sy(course.levelAt(left) + f.highLine), w, sy(course.levelAt(right) + f.highLine));
+    g.setLineDash([]);
+    g.globalAlpha = 1;
+  }
 
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
+  if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   if (state === 'play') drawSkip(run, course, k, sx, sy);
   drawWind(run, k, left);
 
@@ -279,6 +303,10 @@ export function draw(run, x, y, dt, state, best) {
   drawFire(run, x, y, k, sx, sy);
   drawBits(run, dt, state, k, sx, sy);
 
+  ballX = bx;
+  ballY = by;
+  drawShatter(g, dt);
+  if (fear > 0.01) drawChaser(run, bx);
   drawRope(run, bx, by, state, k, sx, sy, pull);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k);
 
@@ -316,6 +344,67 @@ function drawBack(course, x, left, k) {
   ridge(left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
   g.fillStyle = color[4];
   ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
+}
+
+// The next floor, seen from below: a crust of land. Its edge lights up with
+// your pace, and cracks run through it once you are fast enough to break it.
+const CRUST = 260;
+function drawCeiling(run, course, left, right, k, sx, sy) {
+  const step = Math.max(GRID, 24 / k), first = Math.floor(left / step) * step;
+  if (sy(course.roofAt(x0(first, course))) < -20 && sy(course.roofAt(right)) < -20) return;
+  const under = (path) => { for (let wx = first; wx < right + step; wx += step) path(sx(wx), sy(course.roofAt(x0(wx, course)))); };
+  g.fillStyle = color[5];
+  g.beginPath();
+  under((px, py) => g.lineTo(px, py));
+  for (let wx = right + step; wx > first - step; wx -= step) {
+    const at = x0(wx, course);
+    g.lineTo(sx(wx), sy(course.roofAt(at) + CRUST + 90 * Math.sin(at / 700)));
+  }
+  g.fill();
+  const ready = Math.min(1, run.pace / run.feel.fire[1]);
+  g.strokeStyle = color[7];
+  g.globalAlpha = 0.25 + 0.75 * ready;
+  g.lineWidth = 1.5 + 2.5 * ready;
+  g.beginPath();
+  under((px, py) => g.lineTo(px, py));
+  g.stroke();
+  if (ready === 1) {
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let n = Math.floor(left / 420); n * 420 < right; n++) {
+      const at = n * 420 + 200 * hash(n), y = course.roofAt(x0(at, course));
+      g.moveTo(sx(at), sy(y));
+      g.lineTo(sx(at + 90 * (hash(n + 9) - 0.5)), sy(y + CRUST * 0.45));
+      g.lineTo(sx(at + 220 * (hash(n + 5) - 0.5)), sy(y + CRUST * 0.9));
+    }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+const x0 = (x, course) => Math.max(course.from + GRID, x); // land starts here
+
+// What follows you: a dark front of spikes that reaches in from the left. It is
+// drawn closer than it is, at the ball only when it really has you.
+function drawChaser(run, bx) {
+  const edge = bx * (1 - Math.min(1, (run.x - run.front) / 7000)) - 6;
+  const spike = 14 + 26 * fear;
+  const outline = () => {
+    for (let i = 0; i <= 24; i++) {
+      const reach = i % 2 ? hash(i) * (0.6 + 0.4 * Math.sin(clock * (7 + 5 * hash(i + 3)) + i)) : -0.5;
+      g.lineTo(Math.min(bx - 12, edge + spike * reach), (h * i) / 24);
+    }
+  };
+  g.fillStyle = '#000';
+  g.beginPath();
+  g.moveTo(-20, 0);
+  outline();
+  g.lineTo(-20, h);
+  g.fill();
+  g.strokeStyle = color[7];
+  g.lineWidth = 1.5 + 1.5 * fear;
+  g.beginPath();
+  outline();
+  g.stroke();
 }
 
 function drawRope(run, bx, by, state, k, sx, sy, pull) {

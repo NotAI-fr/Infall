@@ -72,6 +72,20 @@ export const FEEL = {
   drops: null, // [height, height added as the land stretches with speed, length]
   swingKeeps: false, // a good low swing keeps the skips in a row and the pace past full
 
+  // Floors: holding on to the end of a swing throws you up. High enough, and you
+  // break through the ceiling into the next floor.
+  ceiling: null, // [height over the valleys, added per floor, the most]
+  launchPush: 0, // speed added by a launch at full pace
+  launchCost: 0.35, // pace that a launch costs when it falls short of the ceiling
+  floorPace: 0.15, // pace from breaking through
+  floorRise: 2600, // upward speed, at the least, coming out of the new floor's ground
+  floorSpeed: 120, // cruising speed added per floor
+
+  // Chase: a front follows and ends the run when it reaches you.
+  chase: null, // [its speed at the start, added per second, the most]
+  chaseStart: 7000, // how far behind it begins
+  chaseLag: 9000, // and the furthest it ever falls behind
+
   gameSpeed: 1, // speed of time itself
 
   // Sky
@@ -84,11 +98,13 @@ export const FEEL = {
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
 };
 
-// The same swing with skipping and fire added one by one, to play next to each other.
+// The same swing and skip, to play next to each other.
+const DROPS = { drops: [2000, 700, 5500], swingKeeps: true };
 export const VERSIONS = {
-  Fire: {},
-  Drops: { drops: [2000, 700, 5500], swingKeeps: true },
-  Razor: { skip: 0, fire: [] }, // exactly 0.13.0
+  Floors: { ...DROPS, ceiling: [3000, 250, 4200], launchPush: 900 }, // skips stay low, holding on goes up and through
+  Chase: { ...DROPS, chase: [3600, 26, 6400] }, // slowing down is dangerous
+  Drops: DROPS, // exactly 0.18.0
+  Fire: {}, // exactly 0.15.0
 };
 
 // The numbers shown as sliders in the hidden panel.

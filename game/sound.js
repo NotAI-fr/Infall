@@ -81,6 +81,26 @@ export function ignite(level) { // a whoosh with a chord, longer and higher with
 export function cool() { // the fire shrinks: the whoosh, backwards
   tone('sawtooth', 260, 50, 0.45, 0.25);
 }
+export function launch(power) { // the rope throws you: a rising whoosh
+  tone('sawtooth', 90, 260 + 380 * power, 0.45, 0.12 + 0.22 * power);
+  tone('triangle', 200, 330 + 330 * power, 0.4, 0.3);
+  buzz(20 + 30 * power);
+}
+export function short() { // fell back without breaking through
+  tone('triangle', 420, 150, 0.3, 0.3);
+}
+export function burst(level) { // the ceiling goes: a blow, glass, and a chord
+  tone('square', 240, 40, 0.18, 0.5);
+  tone('sine', 140, 26, 1, 1);
+  [2100, 2900, 3700, 1650].forEach((f, i) => tone('triangle', f, f * 0.6, 0.35 + 0.15 * i, 0.12));
+  [0, 7, 12, 19].forEach((n) => { const f = 196 * 2 ** ((n + 6 * level) / 12); tone('triangle', f, f, 1.1, 0.28); });
+  buzz([60, 20, 30, 20, 120]);
+}
+export function near(danger) { // one beat of what is behind you
+  tone('sine', 62, 36, 0.22, 0.4 + 0.6 * danger);
+  tone('sawtooth', 48, 40, 0.18, 0.25 * danger);
+  if (danger > 0.35) buzz(10 + 30 * danger);
+}
 export function scrape() {
   tone('sawtooth', 320, 60, 0.3, 0.4);
   buzz(60);

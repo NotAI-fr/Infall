@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0 - 2026-12-26
+
+- Floors: hold on to the end of a swing to be thrown up, and break through the ceiling into the next floor when you have the pace. Falling short costs pace
+- Chase: a front follows you, so slowing down is dangerous
+- Drops is saved as a version David likes. Drops and Fire play exactly as in 0.18.0
+- Razor is off the page and stays saved
+
 ## 0.18.0 - 2026-12-26
 
 - Flow is gone. Fire is the default again and plays exactly as in 0.15.0

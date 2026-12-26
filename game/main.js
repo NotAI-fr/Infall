@@ -27,6 +27,8 @@ let oldX = 0; // the ball one physics step ago
 let oldY = 0;
 let settle = 0; // seconds to keep drawing after a crash
 let frame = 0;
+let slow = 0; // seconds of slow motion left, after breaking through
+let beat = 0; // seconds to the next beat of the chaser
 let slowFrames = 0;
 let frames = 0;
 
@@ -34,7 +36,7 @@ const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;
   view.resetView(run);
-  spare = 0;
+  spare = slow = beat = 0;
   oldX = run.x;
   oldY = run.y;
 };
@@ -52,7 +54,13 @@ function tick(now) {
   last = now;
 
   if (state === 'play') {
-    spare += dt * feel.gameSpeed;
+    slow = Math.max(0, slow - dt);
+    spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1);
+    beat -= dt;
+    if (run.danger > 0.1 && beat <= 0) {
+      sound.near(run.danger);
+      beat = 0.95 - 0.6 * run.danger;
+    }
     while (spare >= STEP && !run.dead) {
       oldX = run.x;
       oldY = run.y;
@@ -79,6 +87,7 @@ function tick(now) {
 
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength) {
+  if (event === 'burst') slow = 0.22;
   if (event === 'good') {
     view.glint(run, strength);
     sound.good(run.pace, strength);
@@ -129,7 +138,7 @@ const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
 const picker = setupPicker(wardrobe, () => { view.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
 const choice = setupChoice(Object.keys(VERSIONS), (name) => {
-  store('swing.choice.18', name);
+  store('swing.choice.19', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
@@ -175,7 +184,7 @@ window.addEventListener('resize', redraw);
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice.18'));
+choice.choose(load('swing.choice.19'));
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, seen: view.seen, wardrobe };
