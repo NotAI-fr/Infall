@@ -32,6 +32,7 @@ let look = null;
 export const setLook = (l) => { look = l; lookKey = ''; };
 
 let zoom = 2000; // world units across the screen
+let beyond = 0; // 0 to 1: the stage beyond blue, where the land comes so fast that the view opens up
 let near = 0; // how far the view has dived in, 0 to 1
 let hit = 0; // 1 at the moment of a swing on the edge, then fading
 let kick = 0; // the same for its release
@@ -109,6 +110,7 @@ export function resetView(run) {
   shake = lift = dip = brink = fear = 0;
   clear();
   zoom = 2400;
+  beyond = 0;
   near = hit = kick = 0;
   cruise = run.vx;
   ahead = catchUp = punch = over = burn = 0;
@@ -249,13 +251,15 @@ export function draw(run, x, y, dt, state, best) {
   cruise += (run.dash - cruise) * ease(1.1);
   ahead += (Math.max(-0.05, Math.min(0.2, (run.dash - cruise) / 7000)) - ahead) * ease(9);
 
-  const k = Math.min(w / zoom, h / 2500) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
+  beyond = Math.max(0, Math.min(1, beyond + (run.stage > 3 ? dt : -dt) / 0.6));
+  const open = beyond * beyond * (3 - 2 * beyond); // exactly 0 in every other stage
+  const k = Math.min(w / zoom, h / 2500) / (1 + 0.07 * open) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
   fear += (run.danger - fear) * ease(4);
   if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
   // The ball moves over a little to show what is behind it.
   // A burst throws the ball forward on screen, away from the camera. Once the rope
   // lets go, the camera gets in front again, so the next touch is never a surprise.
-  const lunge = f.ballAt + 0.07 * fear + ahead * (1 - 0.5 * near);
+  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + ahead * (1 - 0.5 * near);
   const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
   catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) - catchUp) * ease(10);
   const left = x - (w / k) * (lunge - catchUp);

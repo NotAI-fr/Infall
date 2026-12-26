@@ -11,6 +11,10 @@
 - The volume sliders work as before. Wind is the sound of speed
 - Nothing about movement, timing or the camera changed
 
+## Unreleased
+
+- In the stage beyond blue the view opens up a little, so the next touch stays in sight. The camera is unchanged in every other stage
+
 ## 0.38.2 - 2026-12-26
 
 - The shock of a hit shows at once: the whole background jumps on the same frame, and the wave runs through it on top, faster than before
