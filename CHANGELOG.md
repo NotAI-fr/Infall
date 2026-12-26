@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.38.1 - 2026-12-26
+
+- New skip indicator, the same in every look: the surface of the land turns white-hot under the ball, and the heat soaks in. No outline. When it turns on has not changed
+
 ## 0.38.0 - 2026-12-26
 
 - The world takes every hit. Each skip, throw and good low swing sends one shock from the ball through the ground, the hills and the sky, repeated moves included. Its size is how hard the hit was, and the combo multiplies it
