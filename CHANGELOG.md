@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- 0.35.0 is a version David likes: its numbers are saved in `versions/`, and two tests fail if its numbers or its movement change
+
 ## 0.35.1 - 2026-12-26
 
 - The Storm look is about a fifth lighter to draw at full speed. Its sky now darkens by itself with every stage, and its lines are a little further apart

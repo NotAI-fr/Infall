@@ -29,7 +29,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
 - Chase: a dark front follows, faster as the run goes on, and ends the run when it reaches you. It comes in from the left edge with a heartbeat that quickens.
 
-Status: getting the feel of the three moves right. The combo comes next, then lands, events and items. No music or APK yet.
+Status: David likes the movement of 0.35.0, so it is locked: two tests fail if it changes, and any new feel is a new version next to it. The combo comes next, then lands, events and items. No music or APK yet.
 
 Where the feel comes from:
 
