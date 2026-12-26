@@ -10,6 +10,7 @@
 //   1 its light closes around it and drags one strand; the land lights up under it
 //   2 two strands, lightning to the land when close, and the world dims
 //   3 three strands and rays, and the world is nearly dark around it
+//   4 four strands, and the disc itself lights up: the one white thing in a black world
 // Reaching a stage pulls the light in for a moment, then blows it out, while
 // the new dark spreads over the world from the ball.
 //
@@ -28,14 +29,15 @@ const half = (a, b) => `#${[1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, 
 const HOT = HEAT.map((c, i) => [c, half(c, CORE[i]), CORE[i]]); // three shades of light for each stage
 const COLD = [PALE, PALE, '#ffffff'], GOOD = [CORE[1], CORE[1], '#ffffff'];
 
-const DIM = ['#2b0a18', '#200b26', '#0a1148'], DIMMED = [0.34, 0.54, 0.76]; // the dark of each stage, and how much of it
+const LAST = HEAT.length;
+const DIM = ['#2b0a18', '#200b26', '#0a1148', '#12042a'], DIMMED = [0.34, 0.54, 0.76, 0.9]; // the dark of each stage, and how much of it
 
 let time = 0;
-let power = 0; // the stage and the way to the next one, eased: 0 to 3.6
+let power = 0; // the stage and the way to the next one, eased: 0 to 4.6
 let since = 9; // seconds since a stage was reached,
 let was = 0; // and the one before it
 let heading = 0; // the way it flies, on screen
-let level = 0; // the stage in the last frame, 0 to 3
+let level = 0; // the stage in the last frame, 0 to 4
 let burn = 0; // the same, eased
 let gust = 0; // 1 when a stage is reached, then fading
 let sputter = 0; // 1 when one is lost, then fading
@@ -189,7 +191,8 @@ export function wake(run, x, y, dt, playing) {
   }
   if (stage < level) sputter = 1;
   level = stage;
-  const from = stage ? limits[stage - 1] : 0, to = limits[stage] ?? run.feel.mostPace;
+  const start = (n) => limits[n - 1] ?? run.feel.comboFire; // the pace where a stage starts
+  const from = stage ? start(stage) ?? run.pace : 0, to = start(stage + 1) ?? run.feel.mostPace;
   const want = stage + 0.6 * clamp((run.pace - from) / (to - from || 1));
   power += (want - power) * ease(want > power ? 9 : 3);
   burn += (stage - burn) * ease(stage > burn ? 14 : 3);
@@ -220,13 +223,13 @@ function light(n) {
   return canvas;
 }
 
-const shade = () => HOT[clamp(Math.round(burn) - 1, 0, 2)];
+const shade = () => HOT[clamp(Math.round(burn) - 1, 0, LAST - 1)];
 
 // The dark of the stage, for what is drawn after it: a colour, and how much of it.
 const DARKS = DIM.map((c) => `rgb(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))})`);
 export function dimming() {
-  const n = clamp(burn, 0, 3), low = Math.floor(n), much = (i) => (i > 0 ? DIMMED[i - 1] : 0);
-  return { color: DARKS[Math.max(1, Math.round(n)) - 1], much: much(low) + (much(Math.min(3, low + 1)) - much(low)) * (n - low) };
+  const n = clamp(burn, 0, LAST), low = Math.floor(n), much = (i) => (i > 0 ? DIMMED[i - 1] : 0);
+  return { color: DARKS[Math.max(1, Math.round(n)) - 1], much: much(low) + (much(Math.min(LAST, low + 1)) - much(low)) * (n - low) };
 }
 
 // After the background, before the land: the world dims, so the light stands
@@ -304,8 +307,10 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
   const rim = r * (0.12 + 0.02 * burn + 0.16 * gust);
   g.fillStyle = run.bare && playing && Math.sin(time * 45) > 0 ? DARK : c[2];
   g.beginPath(); g.arc(bx, by, r + rim, 0, TAU); g.fill();
+  const white = clamp(burn - 3); // beyond blue the dark opens from the middle
   g.fillStyle = DARK;
   g.beginPath(); g.arc(bx - Math.cos(angle) * rim * 0.45, by - Math.sin(angle) * rim * 0.45, r, 0, TAU); g.fill();
+  if (white > 0) { g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, by, r * 0.8 * white, 0, TAU); g.fill(); }
   dust(true);
 
   // The body of the light. It closes around the whole disc and runs out into
@@ -314,7 +319,7 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
     const ct = Math.cos(angle), st = Math.sin(angle), many = Math.max(1, Math.round(burn));
     const soft = r * (2.4 + 0.7 * power + 2.2 * gust) * pull;
     g.globalAlpha = awake * 0.75;
-    g.drawImage(light(clamp(Math.round(burn) - 1, 0, 2)), bx - soft, by - soft, soft * 2, soft * 2);
+    g.drawImage(light(clamp(Math.round(burn) - 1, 0, LAST - 1)), bx - soft, by - soft, soft * 2, soft * 2);
     if (burn > 2) rays();
     for (let n = 0; n < many; n++) for (const hot of [0, 1]) {
       if (gone(n + 70)) continue;

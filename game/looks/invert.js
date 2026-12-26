@@ -4,16 +4,15 @@
 // The lighter tone is deep, never white: it covers half the screen. Only the
 // edge of the land is bright. Pace shows in that tone, which heats up, and in the
 // number of stripes in the land.
-import { clamp, hash, mix, hsl, fireColor, disc, fillDisc, bar, ground, surface } from './kit.js';
+import { clamp, hash, mix, hsl, fireColor, between, disc, fillDisc, bar, ground, surface } from './kit.js';
 
 const BLACK = '#0b0b0d';
 const PAPER = '#ece7dc';
-const HOT = ['#8a2413', '#94500f', '#17567f']; // the colours of heat, as dark as the cool tones
+const HOT = ['#8a2413', '#94500f', '#17567f', '#541a86']; // the colours of heat, as dark as the cool tones
 const cool = (hue) => hsl(hue, 0.24, 0.36);
 function tone(v) {
   const own = mix(cool(v.hue), cool(v.hueNext), v.blend);
-  const hot = v.hot < 2 ? mix(HOT[0], HOT[1], v.hot - 1) : mix(HOT[1], HOT[2], v.hot - 2);
-  return mix(own, hot, v.burn);
+  return mix(own, between(HOT, v.hot), v.burn);
 }
 
 function scenery(g, v) {

@@ -629,7 +629,7 @@ function drawWind(run, k, left) {
   g.globalAlpha = 1;
 }
 
-const heatColor = () => (burn > 0.5 ? HEAT[Math.min(3, Math.round(burn)) - 1] : color[7]);
+const heatColor = () => (burn > 0.5 ? HEAT[Math.min(HEAT.length, Math.round(burn)) - 1] : color[7]);
 
 let dustWait = 0;
 function drawBits(run, dt, state, k, sx, sy) {

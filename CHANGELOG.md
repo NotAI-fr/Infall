@@ -4,6 +4,7 @@
 
 - The shock of a hit shows at once: the whole background jumps on the same frame, and the wave runs through it on top, faster than before
 - It hits like weight and no longer like a spring: up, down, and still. A skip snaps, a big throw or swing heaves longer and settles once
+- A look for a fourth stage beyond blue, in every look: violet with a white-hot middle, four strands, and the black ball lights up white while the world goes nearly black. The rules do not reach it yet
 
 ## 0.38.1 - 2026-12-26
 
