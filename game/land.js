@@ -43,6 +43,7 @@ export class Land {
     this.ceiling = 0; // height of the next floor over the valleys, 0 for none
     this.roof = []; // height of that floor at every GRID
     this.count = 0; // hills so far
+    this.shapely = 0; // above 0, hills that stretch also grow taller, by this power of it
     this.drops = null; // big drops between the sets: [height at no stretch, added per stretch, length]
     this.fall = null; // the one being built
     this.falls = []; // all so far, { from, to, tall }
@@ -116,7 +117,7 @@ export class Land {
     const { wave, tall } = ZONES[this.zones.at(-1).zone];
     const near = (now, goal) => (now ? now + (goal - now) * 0.25 : goal); // no sudden jumps
     this.wave = near(this.wave, wave * this.kind.wave * this.size * this.stretch);
-    this.tall = near(this.tall, tall * this.kind.tall * this.size);
+    this.tall = near(this.tall, tall * this.kind.tall * this.size * this.stretch ** this.shapely);
   }
 
   // Flat land to skip on, then a shape. Later on they come in rows, with less

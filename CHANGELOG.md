@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.29.0 - 2026-12-26
+
+- Weight, a new version without a rope: hold and the ball is heavy, let go and it is light, tap as it touches and it skips. Throws, rides, launches and double taps come from that one rule
+- The harder a skip lands, the harder it kicks, and only hard ones lead to the hottest fire
+- Fire has a steady view, the ball's shadow closing in on the landing spot instead of grass, and a tap window that never shrinks and allows for a slightly late press. Flights are lower
+- In both, a miss costs about one stage of fire, and a second one while slow ends the run
+- The original Fire is unchanged, as Old Fire
+- Sliders for heaviness when held and skip kick (Weight), and the tap window (both)
+- Curve, Glide, Rush and Low are off the page, and still in `game/feel.js`
+
 ## 0.28.0 - 2026-12-26
 
 - Curve, a new version without a rope, on the same land. Holding bends the ball's path up, letting go lets it fall

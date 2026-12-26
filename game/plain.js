@@ -28,6 +28,7 @@ let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
 let climb = 0; // world units the view still has to catch up with after breaking through
 let ballX = 0, ballY = 0; // on screen
+let shadow = 0; // how far ahead of the ball its shadow lies
 let key = '';
 let color = [];
 export const seen = { wide: 0, ahead: 0 };
@@ -49,7 +50,7 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  glow = climb = 0;
+  glow = climb = shadow = 0;
   clear();
   resetBall();
   for (const b of bits) b.life = 0;
@@ -66,6 +67,9 @@ function throwEarth(run, count, up) {
 export function razor(run, edge) { throwEarth(run, 8 + 10 * edge, 1300 * edge); }
 export function lift(run) { throwEarth(run, 6, 500); }
 export function scrape(run) { throwEarth(run, 40, 3200); }
+export function tumble(run) { throwEarth(run, 40, 2600); }
+export function skip(run, hard) { throwEarth(run, 6 + 26 * hard, 500 + 2600 * hard); }
+export function slam(run, hard) { throwEarth(run, 30 * hard, 2400 * hard); }
 
 export function burst(run) { // the old picture flies apart, the new floor is behind it
   shatter(canvas, w, h, ballX, ballY, HEAT[run.asks - 1]);
@@ -158,7 +162,7 @@ function posts(run, left, right, sx, sy) {
   g.globalAlpha = 1;
 }
 function air(run, left, right, level, sx, sy) {
-  const much = Math.min(1, Math.max(0, (run.dash - 6500) / 8000)); // none until you are fast
+  const much = Math.min(1, Math.max(0, ((run.dash * 15000) / run.feel.windFull - 6500) / 8000)); // none until you are fast
   if (!much) return;
   const cell = 420, long = run.dash * 0.035;
   g.strokeStyle = WHITE;
@@ -261,13 +265,19 @@ export function draw(run, x, y, dt, state, best) {
 
   drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
 
-  // The shadow says how far the land is.
   const bx = ballX = sx(x), by = ballY = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
   const gap = Math.max(0, y - land.ground(x) - BALL);
+  // The shadow says how far the land is. With spot it lies where the ball will
+  // land, wide and faint while that is far off, and closes in until they meet.
+  const coming = run.feel.spot && state === 'play' && gap > 5 ? run.landing(1.1) : null;
+  const far = coming ? Math.min(1, coming.time / 0.8) : Math.min(1, gap / 900);
+  const lead = coming ? Math.max(0, coming.x - run.x) : 0;
+  shadow = state === 'play' ? shadow + (lead - shadow) * (1 - Math.exp(-dt * 30)) : lead;
+  const under = run.feel.spot ? x + shadow : x;
   g.fillStyle = WHITE;
-  g.globalAlpha = 0.75 - 0.5 * Math.min(1, gap / 900);
+  g.globalAlpha = run.feel.spot ? 0.95 - 0.6 * far : 0.75 - 0.5 * far;
   g.beginPath();
-  g.ellipse(bx, sy(land.ground(x)) + 1, r * (1.5 - 0.7 * Math.min(1, gap / 900)), Math.max(1.5, r * 0.25), -Math.atan(land.slopeAt(x)), 0, 6.2832);
+  g.ellipse(sx(under), sy(land.ground(under)) + 1, r * (run.feel.spot ? 1.2 + 2.2 * far : 1.5 - 0.7 * far), Math.max(1.5, r * (run.feel.spot ? 0.42 - 0.2 * far : 0.25)), -Math.atan(land.slopeAt(under)), 0, 6.2832);
   g.fill();
   g.globalAlpha = 1;
 
@@ -326,7 +336,7 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    const lines = run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
+    const lines = run.feel.heavy ? ['Tap as you touch the ground', 'Hold to get heavy'] : run.feel.spot ? ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));

@@ -41,22 +41,22 @@ export function setupPanel(feel, resized) {
   let base = FEEL; // the numbers of this version, unchanged
   let version = '';
   const key = () => `swing.tune.25.${version}`;
-  const rows = SLIDERS.map(({ id, name, min, max, needs }) => {
+  const rows = SLIDERS.map(({ id, name, min, max, needs, not = [] }) => {
     const { label, value, input } = slider('sliders', name, { id, min, max });
     input.addEventListener('input', () => {
       set[id] = Number(input.value);
       undo = null;
       apply();
     });
-    return { id, name, input, value, label, needs };
+    return { id, name, input, value, label, needs, not };
   });
   setupVolume();
   const at = (id) => set[id] ?? 100;
 
   function apply() {
     tune(feel, base, set);
-    for (const { id, input, value, label, needs } of rows) {
-      label.hidden = Boolean(needs && !base[needs]);
+    for (const { id, input, value, label, needs, not } of rows) {
+      label.hidden = Boolean(needs && !base[needs]) || not.some((key) => base[key]);
       input.value = at(id);
       value.textContent = at(id);
     }
