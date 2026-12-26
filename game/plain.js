@@ -1,6 +1,5 @@
 // The bare view. The scale and the place of the ball never change, so the land
 // passes exactly as fast as the ball flies and arrives when it looks like it will.
-// Only Wave is seen from closer by, and opens up as far as speed and height need.
 import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
@@ -29,7 +28,6 @@ let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
 let gale = 0; // 1 after a hard throw into a skip, then fading: the wind shows it
 let climb = 0; // world units the view still has to catch up with after breaking through
-let zoom = 1; // Wave: how far the view has opened, 1 being closest
 let ballX = 0, ballY = 0; // on screen
 let key = '';
 let color = [];
@@ -52,7 +50,6 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  zoom = 1;
   glow = climb = gale = 0;
   wave.life = 0;
   clear();
@@ -242,34 +239,16 @@ function setColors(land, x) {
 
 const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
-// Height of the land around here, without its hills.
-function middle(land, x) {
-  let sum = 0, all = 0;
-  for (let i = -8; i <= 12; i++) {
-    const much = 1 - Math.abs(i - 2) / 11;
-    sum += much * land.ground(Math.max(land.from + 60, x + i * 260));
-    all += much;
-  }
-  return sum / all;
-}
-
 export function draw(run, x, y, dt, state, best) {
   const { land } = run;
   glow *= Math.exp(-dt * 2.5);
   gale *= Math.exp(-dt * 2.2);
   setColors(land, x + 500);
   k = Math.min(w, h / TALL) / run.feel.viewWide;
-  const level = run.feel.waves ? middle(land, x) : land.levelAt(x);
-  if (run.feel.waves) {
-    const { fast, high, most } = run.feel.waves.view, up = y - level;
-    const goal = Math.min(most, Math.max(1 + fast * Math.min(1, run.speed / 7000), (up * high * k) / (h * 0.64 - 60)));
-    zoom += (goal - zoom) * (1 - Math.exp(-dt * (goal > zoom ? 3 : 1.2)));
-    k /= zoom;
-  }
-  const left = x - (w / k) * (run.feel.waves ? 0.125 : BALL_AT), right = left + w / k;
+  const left = x - (w / k) * BALL_AT, right = left + w / k;
   // The valleys stay at one height on screen. Only a ball about to leave the
   // top moves the view, and then by exactly as much as it needs.
-  const base = h * (run.feel.waves ? 0.64 : 0.72);
+  const level = land.levelAt(x), base = h * 0.72;
   const down = Math.max(0, (y - level) * k - (base - 110));
   const sx = (wx) => (wx - left) * k;
   climb *= Math.exp(-dt * 7);
@@ -349,14 +328,6 @@ export function draw(run, x, y, dt, state, best) {
   }
 
   const { signs } = run.feel;
-  if (run.roped) {
-    g.strokeStyle = WHITE;
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(bx, by);
-    g.lineTo(sx(run.cx + x - run.x), sy(run.cy + y - run.y));
-    g.stroke();
-  }
   if (run.hooked && !(signs && run.diving)) { // thicker the harder it pulls; not there while it does not
     const load = run.diving ? 0 : Math.min(1, run.swing.since / run.swing.load);
     g.strokeStyle = WHITE;
@@ -387,7 +358,7 @@ export function draw(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
   const heavy = run.feel.heavy && state === 'play' ? run.load : 0;
-  const thrown = signs && state === 'play' && run.skid <= 0 && (run.diving || run.slung || run.falls || (run.threw && !run.hooked)); // on its way down: a tap at the touch pays
+  const thrown = signs && state === 'play' && run.skid <= 0 && (run.diving || run.slung || (run.threw && !run.hooked)); // on its way down: a tap at the touch pays
   if (thrown || (heavy > 0.05 && !run.riding)) { // it falls through the air above it
     g.strokeStyle = WHITE;
     g.lineWidth = 2.5;
@@ -421,7 +392,7 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    const lines = run.feel.waves ? ['Hold on the way down', 'Let go on the way up', 'Tap as you land to skip'] : run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? run.feel.signs ? ['Tap as you touch the ground', 'Hold to swing, let go low', 'Let go on the way down to throw'] : ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
+    const lines = run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? run.feel.signs ? ['Tap as you touch the ground', 'Hold to swing, let go low', 'Let go on the way down to throw'] : ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));

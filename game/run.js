@@ -3,7 +3,6 @@
 import { Land, KINDS } from './land.js';
 import { fly } from './fly.js';
 import * as weight from './weigh.js';
-import * as wave from './wave.js';
 
 export const STEP = 1 / 240;
 export const BALL = 62;
@@ -17,7 +16,6 @@ export class Run {
     this.land.shapes = feel.shapes;
     this.land.shapely = feel.shapely;
     if (feel.calm) this.land.calm(feel.calm);
-    if (feel.waves) this.land.roll(feel.waves);
     this.awake = 0; // the light in the ball, 0 to 3, where a ceiling asks for it
     this.dents = 0; // throws this ceiling has taken
     this.thrown = false; // on the way up to the ceiling,
@@ -53,12 +51,7 @@ export class Run {
     this.y = Math.max(this.land.ground(0), this.land.ground(700)) + 1150;
     this.vx = feel.startSpeed * Math.cos(feel.startAngle / DEG);
     this.vy = -feel.startSpeed * Math.sin(feel.startAngle / DEG);
-    if (feel.waves) { // sliding down the first long slope already
-      this.y = this.land.ground(0) + BALL;
-      this.vy = this.vx * this.land.slopeAt(0);
-      this.riding = true;
-    }
-    this.opening = !feel.waves; // the first rope holds itself to the bottom
+    this.opening = true; // the first rope holds itself to the bottom
     this.held = false;
     this.hooked = false;
     this.cx = this.cy = this.rope = 0;
@@ -76,7 +69,7 @@ export class Run {
     this.far = 0;
     this.cutAt = -9; // when the last good cut was
     this.miles = 0; // points for distance
-    this.riding = Boolean(feel.waves); // on the land: heavy, or in Wave sliding over it,
+    this.riding = false; // heavy on the land,
     this.hit = 0; // how hard the last touch was,
     this.lightTo = 0; // until when it stays light after a skip,
     this.thrownAt = 0; // when this hold made it heavy,
@@ -107,11 +100,6 @@ export class Run {
     this.bonus = 0; // points from good cuts
     this.good = 0;
     this.moves = 0; // swings that were judged
-    this.roped = this.wasRoped = false; // Wave: a rope swings it onto the land right now,
-    this.falls = false; // a hold is pulling it down through the air,
-    this.spent = false; // this hold was a tap and makes nothing heavy,
-    this.flewAt = this.touchedAt = 0; // when it last left and met the land,
-    this.smooth = 0; // and landings in a row that kept the speed
     this.tell = null; // called with (event, strength 0 to 1) for sound and pictures
   }
 
@@ -178,7 +166,6 @@ export class Run {
   step(dt = STEP) {
     if (this.dead) return;
     const f = this.feel;
-    if (f.waves) return wave.step(this, dt);
     const { high } = this;
     this.time += dt;
     if (high) {
@@ -296,7 +283,6 @@ export class Run {
   // skims the land, down to a limit.
   press() {
     if (this.held) return;
-    if (this.feel.waves) return wave.press(this);
     this.held = true;
     this.apart = [this.time - this.heldAt, this.apart[0]];
     this.heldAt = this.time;
@@ -680,7 +666,6 @@ export class Run {
   // faster. Letting go late sends you up a little, more with pace.
   release() {
     const f = this.feel;
-    if (f.waves) return wave.release(this);
     this.dug = false;
     this.freeAt = this.time;
     if (f.curve || f.heavy) {
