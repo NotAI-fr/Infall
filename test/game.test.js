@@ -1212,6 +1212,12 @@ test('combo: quick skips in a row count as a chain, and hit harder each time', (
   assert.ok(hits[2] > hits[1] && hits[2] >= 0.95 && hits[1] > 3 * taps[1]);
 });
 
+test('combo: another move or a quick skip is fresh and adds a stone, a plain repeat is not', () => {
+  const combo = new Combo();
+  const fresh = (event, time, kick) => { combo.hear(event, 0.5, fake({ time, kick })); return combo.fresh; };
+  assert.deepEqual([fresh('good', 1), fresh('good', 3), fresh('skip', 5), fresh('skip', 8), fresh('skip', 8.7), fresh('good', 11)], [true, false, true, false, true, true]);
+});
+
 test('combo: a bigger throw hits harder, only a miss breaks it, and time does not', () => {
   const link = (kick) => { const combo = new Combo(); combo.hear('good', 0.4, fake()); return combo.hear('skip', 0.5, fake({ time: 5, kick })).hit; };
   assert.ok(link(2) > link(1.3) && link(1.3) > link(1));

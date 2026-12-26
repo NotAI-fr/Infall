@@ -58,6 +58,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/shatter.js`: the ceiling breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: sky, sun and hills of the default look, which show the combo
+- `game/stones.js`: the stones that follow the ball during a combo, and the shards when it breaks
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
