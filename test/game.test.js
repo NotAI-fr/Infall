@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
+import { SWING as SAVED } from '../versions/0.35.0-swing.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, skipping, SLOPPY, MOVES } from '../sim/player.js';
@@ -1114,4 +1116,49 @@ test('Swing: odd thumbs never stall the ball, and drumming on the screen does no
     assert.ok(most < 0.5 && Number.isFinite(run.x + run.y), `${name} ${seed}: ${most}`);
   }
   assert.ok(total(SWING, SLOPPY.mashing, { maxTime: 40 }, (r) => r.x / r.time) < good.speed * 0.8);
+});
+
+// David likes this version. If one of these fails, the change belongs in a new
+// version next to it, not in Swing, and never in the numbers below.
+test('Swing: the version David likes keeps its numbers', () => {
+  const now = numbers('Swing');
+  for (const key in SAVED) assert.deepEqual(now[key], SAVED[key], key);
+});
+
+test('Swing: the version David likes moves exactly as it did', () => {
+  // A thumb of its own, so that changes to the simulated players do not matter:
+  // swings when low, throws from high up, taps at the touch, now and then too late or not at all.
+  const path = (seed) => {
+    const run = new Run(numbers('Swing'), seed);
+    let s = seed, from = 0, up = Infinity, throwing = false, marks = [], next = 1;
+    const chance = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    run.press();
+    run.release();
+    let miss = 0;
+    while (!run.dead && run.time < 40) {
+      if (run.opening) { /* holds itself */ } else if (run.held) {
+        const held = run.time - from;
+        if (throwing && run.hooked && run.lowest < 0 ? held > 0.14 : run.skipped ? held > 0.07 : (run.lowest >= 0 && run.angle > 0.12) || held > up) run.release();
+      } else {
+        const touch = run.skid > 0 || run.landing(0.03);
+        const high = !throwing && run.vy < 0 && run.height > 1000, low = !throwing && run.vy < 0 && run.height < 330 && run.moves % 3 === 0;
+        if ((touch || high || low) && run.time > miss) {
+          if (touch && chance() < 0.06) miss = run.time + 0.3;
+          else {
+            throwing = high && !touch;
+            run.press();
+            from = run.time;
+            up = 0.5 + chance();
+          }
+        }
+      }
+      run.step();
+      if (run.time >= next) { marks.push([run.x, run.y, run.speed, run.pace * 1000, run.score].map(Math.round).join(' ')); next++; }
+    }
+    return marks;
+  };
+  const digest = createHash('sha256');
+  let seconds = 0;
+  for (let seed = 1; seed <= 12; seed++) { const marks = path(seed); seconds += marks.length; digest.update(marks.join('\n')); }
+  assert.deepEqual([seconds, digest.digest('hex').slice(0, 16)], [415, 'cd965efd76773609']);
 });
