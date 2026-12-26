@@ -1,20 +1,22 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
-import { FEEL, VERSIONS } from './feel.js';
+import { FEEL, SHOWN } from './feel.js';
 import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
 import { Wardrobe } from './looks/index.js';
 import { setupPicker } from './looks/picker.js';
-import * as view from './draw.js';
+import * as scene from './draw.js';
+import * as plain from './plain.js';
 import * as sound from './sound.js';
 
+let view = scene; // or the bare one
 const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = { ...FEEL }; // the panel changes these
 const wardrobe = new Wardrobe(() => load('swing.looks.15'), (text) => store('swing.looks.15', text));
-view.setLook(wardrobe.look);
+scene.setLook(wardrobe.look);
 let version = '';
 let best = 0;
 
@@ -67,7 +69,7 @@ function tick(now) {
       run.step();
       spare -= STEP;
     }
-    wardrobe.check(run);
+    if (!feel.plain) wardrobe.check(run);
     if (run.dead) crashed();
     else sound.setWind(Math.min(1, run.speed / 6500), run.over);
 
@@ -134,31 +136,27 @@ function press() {
   wakeLoop();
 }
 
-const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
-const picker = setupPicker(wardrobe, () => { view.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
+const useTuning = setupPanel(feel, () => redraw());
+const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
-const choice = setupChoice(Object.keys(VERSIONS), (name) => {
-  store('swing.choice.20', name);
+const choice = setupChoice(SHOWN, (name) => {
+  store('swing.choice.21', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
-  panel.use(name);
+  useTuning(name);
+  view = feel.plain ? plain : scene;
   state = 'ready';
   fresh();
   redraw();
   between(true);
 });
-function between(yes) { choice.show(yes); picker.show(yes); }
+function between(yes) { choice.show(yes); picker.show(yes && !feel.plain); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.wake();
   if (thumb !== null) return;
-  if (state === 'play' && e.clientY < 90) { // the top of the screen
-    pause();
-    panel.open();
-    return;
-  }
   thumb = e.pointerId;
   press();
 });
@@ -171,7 +169,8 @@ for (const type of ['pointerup', 'pointercancel']) {
   });
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || e.target !== document.body) return;
+  // Not on a button chosen by keyboard, which Space presses.
+  if (e.code !== 'Space' || e.repeat || e.target.tagName === 'BUTTON') return;
   e.preventDefault();
   sound.wake();
   press();
@@ -181,10 +180,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
+// A clicked button lets go of the keyboard, so Space goes on playing.
+window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur(); });
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice.20'));
+choice.choose(load('swing.choice.21'));
 
 // For the automatic browser check.
-window.swing = { get run() { return run; }, get state() { return state; }, seen: view.seen, wardrobe };
+window.swing = { get run() { return run; }, get state() { return state; }, get seen() { return view.seen; }, wardrobe };

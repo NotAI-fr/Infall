@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Swing</title>
-<meta name="claude:search" content="Swing, a one-thumb momentum game for a phone. Hold and a rope hooks the sky, let go just past the bottom to stay low and fast. The later you dare to hold, the faster you get. An endless swinging, rope and flying game over layered hills, with a hidden panel for tuning gravity, rope and speed.">
+<meta name="claude:search" content="Swing, a one-thumb momentum game for a phone. Hold and a rope hooks the sky, let go just past the bottom to stay low and fast. The later you dare to hold, the faster you get. An endless swinging, rope and flying game over layered hills, with sliders for weight, rope and speed that work while you play.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#101010);--ink:light-dark(#111,#f2f2f2);--mid:light-dark(#8a8a8a,#8c8c8c);--soft:light-dark(#e6e6e6,#262626);--accent:light-dark(#e2470f,#ff6a33)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#panel{position:fixed;inset:auto 0 0;max-width:520px;max-height:85%;overflow-y:auto;margin:0 auto;padding:12px 20px 20px;background:var(--bg);border:solid var(--soft);border-width:2px 0 0;visibility:hidden;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
+#panel{position:fixed;inset:auto 0 0;max-width:640px;max-height:60%;overflow-y:auto;margin:0 auto;padding:6px 16px max(10px,env(safe-area-inset-bottom));background:var(--bg);border:solid var(--soft);border-width:2px 0 0;visibility:hidden;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
 #panel.open{visibility:visible;transform:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+#sliders{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
 #panel label{display:grid;grid-template-columns:1fr auto;padding-top:4px}
 #panel output{font-variant-numeric:tabular-nums}
-#panel input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--accent)}
-#panel div:last-child{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:12px}
+#panel input{grid-column:1/-1;width:100%;height:36px;margin:0;touch-action:none;accent-color:var(--accent)}
+#panel div:last-child{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-top:4px}
 button{min-height:48px;border:2px solid var(--ink);border-radius:10px;background:none;color:inherit;font:inherit}
 button#done{background:var(--ink);color:var(--bg)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -24,6 +25,7 @@ button#done{background:var(--ink);color:var(--bg)}
 #choice[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
 #choice button{padding:4px;border-color:#fff;background:#000c;color:#fff;font-weight:700;touch-action:manipulation}
 #choice [aria-pressed=true]{background:#fff;color:#000;box-shadow:0 0 0 2px #000}
+#tune{position:fixed;top:68px;right:10px;min-height:44px;padding:4px 14px;border-color:#fff;background:#0008;color:#fff;font-weight:700;touch-action:manipulation}
 #look{position:fixed;top:158px;left:50%;translate:-50% 0;padding:4px 20px;border-color:#fff;background:#000c;color:#fff;font-weight:700;white-space:nowrap;touch-action:manipulation;transition:opacity .18s,visibility 0s}
 #look[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
 #looks{position:fixed;inset:auto 0 0;display:grid;gap:8px;max-width:440px;margin:0 auto;padding:12px 12px max(12px,env(safe-area-inset-bottom));max-height:calc(100% - 214px);overflow-y:auto;background:#0b0b0d;color:#fff;border-radius:16px 16px 0 0;visibility:hidden;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
@@ -38,6 +40,7 @@ button#done{background:var(--ink);color:var(--bg)}
 <body>
 <canvas id="game" aria-label="Swing. Hold to swing, let go just past the bottom to stay low and fast."></canvas>
 <div id="choice" role="group" aria-label="Version"></div>
+<button id="tune" aria-expanded="false" aria-controls="panel">Tune</button>
 <button id="look" aria-expanded="false" aria-controls="looks">Look</button>
 <div id="looks" role="group" aria-label="Looks" inert></div>
 <section id="panel" aria-label="Feel settings" inert>

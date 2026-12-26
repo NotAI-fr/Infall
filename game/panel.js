@@ -1,78 +1,79 @@
-// Hidden tuning panel. Changes apply at once and are remembered on this device.
-import { FEEL, SLIDERS, VERSIONS } from './feel.js';
+// The sliders. They work while the game runs, and are remembered on this device.
+import { FEEL, SLIDERS, VERSIONS, tune } from './feel.js';
 
-const KEY = 'swing.feel.12';
 const $ = (id) => document.getElementById(id);
-const show = (s, v) => String(Number(v.toFixed((String(s.step).split('.')[1] || '').length)));
 
-// Returns a function that opens the panel, and use(name), which loads the numbers
-// of a version, with what was changed on this phone, into feel.
-export function setupPanel(feel, onClose) {
-  let undo = null; // the numbers from before a reset
+// resized() is called when the panel has taken or given back its part of the
+// screen. Returns use(name), which loads a version with its sliders into feel.
+export function setupPanel(feel, resized) {
+  let set = {}; // the sliders that were moved, as { id: percentage }
+  let undo = null; // the same from before a reset
   let base = FEEL; // the numbers of this version, unchanged
-  let key = KEY;
-  const rows = SLIDERS.map((s) => {
-    const label = document.createElement('label');
-    const value = document.createElement('output');
-    const input = document.createElement('input');
-    Object.assign(input, { type: 'range', id: s.key, min: s.min, max: s.max, step: s.step });
-    label.append(s.name, value, input);
+  let version = '';
+  const key = () => `swing.tune.22.${version}`;
+  const rows = SLIDERS.map(({ id, name, min, max }) => {
+    const label = document.createElement('label'), value = document.createElement('output'), input = document.createElement('input');
+    Object.assign(input, { type: 'range', id, min, max, step: 5 });
+    label.append(name, value, input);
     $('sliders').append(label);
-    input.addEventListener('input', () => { feel[s.key] = Number(input.value); undo = null; refresh(); save(); });
-    return { s, input, value };
+    input.addEventListener('input', () => {
+      set[id] = Number(input.value);
+      undo = null;
+      apply();
+    });
+    return { id, name, input, value };
   });
+  const at = (id) => set[id] ?? 100;
 
-  function refresh() {
-    for (const { s, input, value } of rows) {
-      input.value = feel[s.key];
-      value.textContent = show(s, feel[s.key]);
+  function apply() {
+    tune(feel, base, set);
+    for (const { id, input, value } of rows) {
+      input.value = at(id);
+      value.textContent = at(id);
     }
-    $('reset').textContent = undo ? 'Undo reset' : 'Reset';
+    $('reset').textContent = undo ? 'Undo' : 'Reset';
     $('copy').textContent = 'Copy';
-  }
-  // Only changed numbers are saved, so later improvements to feel.js still arrive.
-  function save() {
-    const changed = {};
-    for (const { s } of rows) if (feel[s.key] !== base[s.key]) changed[s.key] = feel[s.key];
-    try { localStorage.setItem(key, JSON.stringify(changed)); } catch { /* storage is off */ }
+    try { localStorage.setItem(key(), JSON.stringify(set)); } catch { /* storage is off */ }
   }
 
   $('reset').addEventListener('click', () => {
-    const before = { ...feel };
-    for (const { key } of SLIDERS) feel[key] = (undo || base)[key];
-    undo = undo ? null : before;
-    refresh();
-    save();
+    [set, undo] = undo ? [undo, null] : [{}, set];
+    apply();
   });
   $('copy').addEventListener('click', async () => {
-    const text = rows.map(({ s }) => `${s.name}: ${show(s, feel[s.key])}`).join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      $('copy').textContent = 'Copied';
-    } catch { $('copy').textContent = 'Copy failed'; }
-  });
-  $('done').addEventListener('click', () => {
-    $('panel').classList.remove('open');
-    $('panel').inert = true;
-    onClose();
+    const text = `${version}: ${rows.map(({ id, name }) => `${name} ${at(id)}`).join(', ')}`;
+    try { await navigator.clipboard.writeText(text); } catch {
+      // The older way, for where the first is not allowed.
+      const field = document.createElement('textarea');
+      field.value = text;
+      $('panel').append(field);
+      field.select();
+      const done = document.execCommand('copy');
+      field.remove();
+      if (!done) { $('copy').textContent = 'Not allowed'; return; }
+    }
+    $('copy').textContent = 'Copied';
   });
 
-  const open = () => {
-    undo = null;
-    refresh();
-    $('panel').inert = false;
-    $('panel').classList.add('open');
-  };
-  const use = (name) => {
+  function open(yes) {
+    $('panel').classList.toggle('open', yes);
+    $('panel').inert = !yes;
+    $('tune').setAttribute('aria-expanded', yes);
+    $('game').style.height = yes ? `calc(100% - ${$('panel').offsetHeight}px)` : '';
+    resized();
+  }
+  $('tune').addEventListener('click', () => open($('panel').inert));
+  $('done').addEventListener('click', () => open(false));
+
+  return function use(name) {
+    version = name;
     base = { ...FEEL, ...VERSIONS[name] };
-    key = KEY + name;
-    Object.assign(feel, base);
+    set = {};
+    undo = null;
     try {
-      const saved = JSON.parse(localStorage.getItem(key)) || {};
-      for (const s of SLIDERS) {
-        if (Number.isFinite(saved[s.key])) feel[s.key] = Math.min(s.max, Math.max(s.min, saved[s.key]));
-      }
+      const saved = JSON.parse(localStorage.getItem(key())) || {};
+      for (const { id, min, max } of SLIDERS) if (Number.isFinite(saved[id])) set[id] = Math.min(max, Math.max(min, saved[id]));
     } catch { /* nothing saved */ }
+    apply();
   };
-  return { open, use };
 }

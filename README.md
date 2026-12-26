@@ -13,18 +13,19 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - During a run nothing is written on the screen. The score shows between runs.
 - The view closes in at the bottom of every swing and opens in flight.
 - A run opens in a dive, and one tap is enough: the first rope holds itself to the bottom. One tap restarts.
-- Core, the version being tuned: the way you come in decides the move. On grass you come in shallow, and a tap as you touch skips you on, harder the shallower you land. At a drop you come in steep onto bare rock, and only a swing turns the fall into speed, more the deeper you fell. A tap there digs in and costs speed, never the run. The sign is always the move: a lit tuft for a tap, the line of a swing for a hold. The land is made of flats, long slopes onto a shelf, and drops, and they stretch with your speed.
-- Five versions, at the top between runs. Drops is Fire with big drops in the land, where a swing gets you down faster than waiting for the ground, and a good low swing keeps your skips in a row. Floors and Chase add one thing each to Drops.
+- Low, the version being tuned: only the swing. Hold on the way down, let go at the bottom. Gravity is strong and grows with your speed, so every flight is short and the beat stays the same. The land is low and even. The view (`game/plain.js`) never changes scale or moves the ball, so speed on screen is real speed. No skips, fire or looks, and a grab let go early earns nothing. Touching the land ends the run.
+- Core: the way you come in decides the move. On grass you come in shallow, and a tap as you touch skips you on, harder the shallower you land. At a drop you come in steep onto bare rock, and only a swing turns the fall into speed, more the deeper you fell. A tap there digs in and costs speed, never the run. The sign is always the move: a lit tuft for a tap, the line of a swing for a hold. The land is made of flats, long slopes onto a shelf, and drops, and they stretch with your speed.
+- Four versions, at the top between runs: Low, Core, Drops (Fire with big drops in the land) and Fire. Floors and Chase are off the page and still in `game/feel.js`.
 - Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
 - Chase: a dark front follows, faster as the run goes on, and ends the run when it reaches you. It comes in from the left edge with a heartbeat that quickens.
 
-Status: getting Core to feel right. Then come floors with a set place to go up, items and events. No music or APK yet.
+Status: getting the bare swing (Low) to feel right. Then skips, floors with a set place to go up, items and events. No music or APK yet.
 
 Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Razor, playable on the page, is commit `b913d1f`; the first kind of fire is commit `33b01fe`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
 
-## Hidden tuning panel
+## Tuning
 
-Tap the top of the screen during a run. Changes apply at once and stay on that phone. Copy puts the numbers on the clipboard.
+**Tune**, at the top right, opens six sliders below the running game: weight, rope pull, speed, bounce height, burst and zoom. 100 is the start value of the version. Changes act at once and are remembered per version on this device. Copy gives them as text, Reset goes back to 100. What each slider scales is in `SLIDERS` in `game/feel.js`.
 
 ## Files
 
@@ -35,7 +36,7 @@ Tap the top of the screen during a run. Changes apply at once and stay on that p
 - `game/shatter.js`: the ceiling breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/heat.js`: the colours of the fire
-- `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, tuning panel, choice between runs
+- `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
 - `sim/`: simulated thumbs, from exact to sloppy
 
 There are no libraries in the game. It uses what the browser has built in: Canvas, Web Audio and Vibration.

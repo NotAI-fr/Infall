@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.22.0 - 2026-12-26
+
+- Six sliders under Tune: weight, rope pull, speed, bounce height, burst and zoom. They act at once while the run goes on, are remembered per version, and can be copied or reset
+- They replace the hidden panel, so a tap at the top of the screen no longer pauses the run
+
+## 0.21.0 - 2026-12-26
+
+- Low, the new default: one move, hold on the way down and let go at the bottom. No skips, grass, fire or placed shapes
+- Strong gravity that grows with your speed: about 0.9 seconds from swing to swing at any speed, much closer to the ground
+- A view that never zooms or shifts the ball, over calm land with even bands, so speed on screen is real speed
+- A round ball that does not stretch, a trail that does not depend on even frames, and a shadow that shows the height
+- Quick grabs earn nothing, so tapping cannot beat swinging
+- Floors and Chase are off the page and stay in the code. Core, Drops and Fire play exactly as before
+
 ## 0.20.0 - 2026-12-26
 
 - Core, the new default: shallow landings skip on a tap, steep ones onto rock need a swing. The deeper the fall, the bigger the burst

@@ -12,12 +12,14 @@ export class Run {
     this.land = new Land(seed);
     this.land.drops = feel.drops;
     this.land.shapes = feel.shapes;
+    if (feel.calm) this.land.calm();
     this.land.dropAngle = feel.dropAngle;
     this.into = 0; // degrees between the path and the land at the last touch
     this.soft = false; // just hit
     this.dug = false; // the hold that dug in is still down
     this.peak = 0; // highest point since the last bottom or touch
     this.fell = 0; // how deep a fall this swing came out of, 0 to 1
+    this.fumbled = false; // let go before the bottom: the next grab in the same fall has no edge
     this.kick = 1; // how much a skip pays, by how shallow it was
     this.floor = 1;
     if (feel.ceiling) this.land.ceiling = feel.ceiling[0];
@@ -70,6 +72,9 @@ export class Run {
   // How close the chaser is: 0 out of sight, 1 at your heels.
   get danger() { return this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }
   get over() { return Math.max(0, this.pace - 1); } // pace past full, which only skips give
+  // Gravity. With heavier it grows with your cruising speed, so the ball comes
+  // back down in the same time at any speed, and never floats.
+  get pull() { return this.feel.gravity * (1 + this.feel.heavier * (this.topSpeed / this.feel.topSpeed - 1)); }
   get height() { return this.y - this.land.ground(this.x); }
   get high() { return this.y > this.land.levelAt(this.x) + this.feel.highLine; }
 
@@ -171,7 +176,7 @@ export class Run {
   // into the swing before it is pulled round.
   turn(o, rope, dt) {
     const f = this.feel;
-    o.speed = Math.max(200, o.speed - f.gravity * (o.angle < 0 ? f.fallWeight : 1) * Math.sin(o.angle) * dt);
+    o.speed = Math.max(200, o.speed - this.pull * (o.angle < 0 ? f.fallWeight : 1) * Math.sin(o.angle) * dt);
     o.since += dt;
     const load = Math.min(1, o.since / o.load);
     o.angle += (o.speed / rope) * load * load * (3 - 2 * load) * dt;
@@ -399,10 +404,10 @@ export class Run {
   dive(dt) {
     const f = this.feel;
     const was = this.speed, y = this.y;
-    this.vy = Math.max(this.vy - f.gravity * f.diveWeight * dt, -1.3 * this.vx);
+    this.vy = Math.max(this.vy - this.pull * f.diveWeight * dt, -1.3 * this.vx);
     this.x += this.vx * dt;
     this.y += this.vy * dt;
-    const fair = Math.sqrt(Math.max(1, was ** 2 + 2 * f.gravity * f.fallWeight * (y - this.y))) / this.speed;
+    const fair = Math.sqrt(Math.max(1, was ** 2 + 2 * this.pull * f.fallWeight * (y - this.y))) / this.speed;
     this.vx *= fair;
     this.vy *= fair;
     this.swing.angle = Math.atan2(this.vy, this.vx);
@@ -447,7 +452,10 @@ export class Run {
         if (low && !this.skipped && this.fell > 0.25) this.tell?.('plunge', this.fell);
       } else if (f.ceiling) this.launch();
       else this.rise(null);
-    } else if (this.hooked) this.bend(Math.max(this.angle, f.spill / DEG));
+    } else if (this.hooked) {
+      this.bend(Math.max(this.angle, f.spill / DEG));
+      this.fumbled = f.oneGrab;
+    }
     this.held = this.hooked = this.diving = false;
   }
 
@@ -491,7 +499,7 @@ export class Run {
   // height is lost instead.
   rise(good) {
     const f = this.feel;
-    const most = Math.sqrt(2 * f.gravity * (f.lift[0] + (f.lift[1] - f.lift[0]) * Math.min(1, this.pace)));
+    const most = Math.sqrt(2 * this.pull * (f.lift[0] + (f.lift[1] - f.lift[0]) * Math.min(1, this.pace)));
     this.bend(Math.min(this.angle, Math.asin(Math.min(1, most / this.speed))));
     this.judge(good);
   }
@@ -547,7 +555,7 @@ export class Run {
         this.vy = Math.sin(to) * s;
         if (Math.abs(left) <= most) this.bending = 0;
       } else if (this.held && !this.armed && !this.dug && this.vy < 0) return this.hook(); // the rope let go, the thumb did not: it hooks again
-      else this.vy -= f.gravity * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
     }
@@ -565,6 +573,8 @@ export class Run {
       this.peak = this.y;
       this.soft = false;
     }
+    if (this.fumbled) this.edge = 0;
+    this.fumbled = false;
     this.tell?.('bottom', Math.min(1, speed / 3500));
     if (this.edge >= f.razor) this.tell?.('razor', this.edge);
     if (this.opening) {

@@ -7,6 +7,7 @@ export const FEEL = {
   // Gravity
   gravity: 2400, // downward pull, units per second squared
   fallWeight: 1.8, // gravity multiplier on the way down
+  heavier: 0, // 1: gravity grows with your cruising speed, so flights never get longer
 
   // Rope
   ropeGrip: 7000, // how hard the rope turns you; higher gives tighter swings
@@ -107,6 +108,12 @@ export const FEEL = {
   chaseStart: 7000, // how far behind it begins
   chaseLag: 9000, // and the furthest it ever falls behind
 
+  // Low: one move over calm land, with a view that never changes scale
+  plain: false, // drawn by plain.js
+  viewWide: 3300, // world units across an upright screen, always
+  oneGrab: false, // letting go before the bottom costs the edge of the next swing, so tapping does not pay
+  calm: false, // low, even hills instead of the usual ones
+
   gameSpeed: 1, // speed of time itself
 
   // Sky
@@ -123,6 +130,10 @@ export const FEEL = {
 // The same swing and skip, to play next to each other.
 const DROPS = { drops: [2000, 700, 5500], swingKeeps: true };
 export const VERSIONS = {
+  Low: { // hold and let go, nothing else
+    skip: 0, fire: [], plain: true, calm: true, oneGrab: true, highLine: 1e9,
+    gravity: 3200, fallWeight: 2, heavier: 1, diveWeight: 5, cutAngle: 20, paceSpeed: 2400, edgeSurge: 1300, rest: 0.9,
+  },
   Core: { // shallow, tap; steep, swing
     swingKeeps: true, shapes: true, steep: 34, rest: 2, skipPause: 0.6, tumbleKeeps: 0.4,
     skipEarly: 0.11, skipLate: 0.09, skipTight: 0.97, skipLeast: 0.8,
@@ -133,17 +144,21 @@ export const VERSIONS = {
   Fire: {}, // exactly 0.15.0
 };
 
-// The numbers shown as sliders in the hidden panel.
+export const SHOWN = ['Low', 'Core', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
+
+// The sliders: what you feel, as a percentage of the numbers of the version.
+// scale lists which numbers a slider multiplies, and by which power of it.
+// Speed takes gravity and the rope along, so the beat of the swings stays.
 export const SLIDERS = [
-  { key: 'gravity', name: 'Gravity', min: 1000, max: 5000, step: 50 },
-  { key: 'fallWeight', name: 'Fall weight', min: 1, max: 3, step: 0.1 },
-  { key: 'ropeGrip', name: 'Rope grip', min: 3000, max: 12000, step: 250 },
-  { key: 'ropeLoad', name: 'Rope stretch', min: 0.02, max: 0.5, step: 0.02 },
-  { key: 'paceSpeed', name: 'Speed to build', min: 0, max: 6000, step: 100 },
-  { key: 'edgeSurge', name: 'Edge surge', min: 0, max: 3000, step: 50 },
-  { key: 'skipEarly', name: 'Skip window', min: 0.03, max: 0.16, step: 0.01 },
-  { key: 'skipKick', name: 'Skip kick', min: 0, max: 2000, step: 50 },
-  { key: 'fireThrust', name: 'Fire thrust', min: 0, max: 8000, step: 200 },
-  { key: 'dive', name: 'Zoom at the bottom', min: 0.4, max: 1, step: 0.02 },
-  { key: 'gameSpeed', name: 'Game speed', min: 0.6, max: 1.6, step: 0.05 },
+  { id: 'weight', name: 'Weight', min: 50, max: 200, scale: { gravity: 1 } },
+  { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 } },
+  { id: 'speed', name: 'Speed', min: 60, max: 160, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1 } },
+  { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 } },
+  { id: 'burst', name: 'Burst', min: 0, max: 250, scale: { surge: 1, edgeSurge: 1 } },
+  { id: 'camera', name: 'Zoom out', min: 60, max: 150, scale: { viewWide: 1, viewLow: 1, viewHigh: 1, ahead: 1 } },
 ];
+// Puts base, changed by the sliders, into feel. set: { id: percentage }.
+export function tune(feel, base, set) {
+  Object.assign(feel, base);
+  for (const { id, scale } of SLIDERS) for (const key in scale) feel[key] *= ((set[id] ?? 100) / 100) ** scale[key];
+}

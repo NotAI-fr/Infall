@@ -100,8 +100,8 @@ function throwBit(x, y, vx, vy, spark) {
 }
 
 export function resize() {
-  w = window.innerWidth;
-  h = window.innerHeight;
+  w = canvas.clientWidth;
+  h = canvas.clientHeight;
   canvas.width = Math.round(w * detail);
   canvas.height = Math.round(h * detail);
   lookKey = '';

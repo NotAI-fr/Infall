@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEL, VERSIONS } from '../game/feel.js';
+import { FEEL, VERSIONS, SLIDERS, tune } from '../game/feel.js';
 import { Run, BALL } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, SLOPPY } from '../sim/player.js';
@@ -113,7 +113,7 @@ test('hanging on too long costs pace, and the rope hooks again by itself', () =>
 test('exact play on the edge is fastest, and hurrying cuts does not pay', () => {
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
-    const [edge, safe, hurried] = [timed(0.17), timed(0.32), SLOPPY['hold while rising']].map(rate);
+    const [edge, safe, hurried] = [timed(feel.heavier ? 0.13 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
     assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe > hurried, // in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
@@ -394,5 +394,51 @@ test('core: the land brings slopes, shelves and drops, and stays smooth', () => 
       if (!land.bareAt(x) && land.slopeAt(x) < -0.15) slopes++;
     }
     assert.ok(land.falls.length > 3 && slopes > 100);
+  }
+});
+
+const LOW = { ...FEEL, ...VERSIONS.Low };
+test('Low: flights take the same short time at any pace', () => {
+  const flight = (pace) => {
+    const run = new Run(LOW, 3);
+    run.pace = pace;
+    run.opening = false;
+    run.y = run.land.ground(0) + 200;
+    run.vx = run.topSpeed * Math.cos(0.35);
+    run.vy = run.topSpeed * Math.sin(0.35);
+    while (run.vy > -run.topSpeed * Math.sin(0.35)) run.step();
+    return run.time;
+  };
+  const [slow, fast] = [flight(0), flight(1)];
+  assert.ok(fast < 0.6, `${fast}`);
+  assert.ok(Math.abs(fast - slow) < 0.12, `${slow} ${fast}`);
+});
+test('Low: a hold anywhere on the way down saves you until just before the land', () => {
+  for (const lead of [0.4, 0.2, 0.12]) {
+    for (let seed = 1; seed <= 5; seed++) assert.equal(play(LOW, seed, timed(lead), { maxTime: 20 }).dead, false, `${lead} ${seed}`);
+  }
+});
+test('Low: the land is calm, with no slope that jumps out', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const { land } = new Run(LOW, seed);
+    for (let x = 0; x < 300000; x += 200) assert.ok(Math.abs(land.slopeAt(x)) < 0.36, `${land.slopeAt(x)}`);
+  }
+});
+test('Low: tapping never beats swinging', () => {
+  const rate = (thumb) => total(LOW, thumb, { maxTime: 40 }, (r) => r.score / r.time);
+  const swing = rate(timed(0.16));
+  for (const name of ['quick taps', 'mashing', 'holds right through', 'late release']) assert.ok(rate(SLOPPY[name]) < swing * 0.8, name);
+});
+test('sliders: 100 changes nothing, and Low can be played at both ends of each', () => {
+  const same = {};
+  tune(same, LOW, {});
+  assert.deepEqual(same, LOW);
+  for (const { id, min, max } of SLIDERS) {
+    for (const value of [min, max]) {
+      const feel = {};
+      tune(feel, LOW, { [id]: value });
+      assert.ok(Object.values(feel).every((v) => typeof v !== 'number' || Number.isFinite(v)));
+      assert.ok(total(feel, timed(0.2), { maxTime: 15 }, (r) => r.time) > 10, `${id} ${value}`);
+    }
   }
 });
