@@ -27,6 +27,8 @@ export const KINDS = [
   { name: 'long', wave: 1.7, tall: 1.9, every: 0 }, // long heavy hills, made for swinging
 ];
 
+const CALM = { name: 'calm', wave: 1.15, tall: 0.6, every: 0 };
+
 export class Land {
   constructor(seed) {
     this.state = seed >>> 0;
@@ -52,6 +54,13 @@ export class Land {
     this.parts = []; // what is left of the shapes being built: [seconds, slope]
     this.shape = 0; // shapes so far
     this.part = 0; // progress through the current hill, 0 to 1
+    this.newHill(this.from);
+  }
+
+  // One kind of low, even hill, the same all the way. Only colours change.
+  calm() {
+    this.kind = CALM;
+    this.wave = this.tall = this.count = 0;
     this.newHill(this.from);
   }
 

@@ -9,7 +9,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Core'; // and which version
+const version = process.env.VERSION || 'Low'; // and which version
+const bare = version === 'Low'; // no looks, skips or fire
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -27,9 +28,10 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()); });
   const snap = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+  const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.20')) localStorage.setItem('swing.choice.20', name);
+    if (!localStorage.getItem('swing.choice.21')) localStorage.setItem('swing.choice.21', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -42,18 +44,19 @@ try {
   assert.equal(await state(), 'ready');
   await snap('ready');
 
-  // The looks: one button between runs. A locked one cannot be put on, and nothing here starts a run.
-  await page.locator('#look').tap();
-  await page.waitForTimeout(300);
-  await snap('looks');
-  const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
-  if (look !== 'invert') {
-    await page.locator('#look-invert').tap({ force: true });
-    assert.equal(await wearing(), look);
+  if (!bare) {
+    // The looks: one button between runs. A locked one cannot be put on, and nothing here starts a run.
+    await page.locator('#look').tap();
+    await page.waitForTimeout(300);
+    await snap('looks');
+    if (look !== 'invert') {
+      await page.locator('#look-invert').tap({ force: true });
+      assert.equal(await wearing(), look);
+    }
+    assert.equal(await state(), 'ready');
+    await page.locator('#look').tap();
+    await page.waitForTimeout(300);
   }
-  assert.equal(await state(), 'ready');
-  await page.locator('#look').tap();
-  await page.waitForTimeout(300);
 
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play');
@@ -81,16 +84,16 @@ try {
       if (window.swing.state !== 'play') return;
       const want = r.held
         ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
-        : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.bare && r.vy < 0 && r.late > 0.1); // skips off the land
+        : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
       if (r.time > 3) (r.hooked && r.lowest >= 0 ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.vx / wide]);
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
-  if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && r.landing(0.3); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
+  if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && (!r.feel.skip || r.landing(0.3)); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
-  if (shots) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
+  if (shots && !bare) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
   // Through the ceiling, the heaviest moment to draw.
   const breaking = await page.evaluate(async () => {
     if (!window.swing.run.feel.ceiling) return null;
@@ -113,14 +116,20 @@ try {
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`${version}, ${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
-  assert.ok(result.frames > 300 && result.mostSkips > 0 && result.stages.includes('1') && result.buzzes > 0);
+  assert.ok(result.frames > 300 && result.buzzes > 0);
+  assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   assert.ok(result.flight.secondsAhead > 0.38, 'the way ahead shows in flight');
-  assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
+  if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
+  else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
   // A tap between runs switches the version, and never starts a run.
   if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
   await page.waitForTimeout(600);
+  if (bare) {
+    assert.equal(await page.evaluate(() => document.getElementById('look').inert), true, 'the bare view has no looks');
+    await page.locator('#choose-Core').tap();
+  }
   // An earned look can be put on, and is still on after a reload (checked at the end).
   await page.evaluate(() => { const { wardrobe, run } = window.swing; wardrobe.check(Object.create(run, { skips: { value: 6 } })); });
   await page.touchscreen.tap(180, 600); // the list is brought up to date when a run ends

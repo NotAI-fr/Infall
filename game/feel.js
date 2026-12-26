@@ -7,6 +7,7 @@ export const FEEL = {
   // Gravity
   gravity: 2400, // downward pull, units per second squared
   fallWeight: 1.8, // gravity multiplier on the way down
+  heavier: 0, // 1: gravity grows with your cruising speed, so flights never get longer
 
   // Rope
   ropeGrip: 7000, // how hard the rope turns you; higher gives tighter swings
@@ -107,6 +108,11 @@ export const FEEL = {
   chaseStart: 7000, // how far behind it begins
   chaseLag: 9000, // and the furthest it ever falls behind
 
+  // Low: one move over calm land, with a view that never changes scale
+  plain: false, // drawn by plain.js
+  oneGrab: false, // letting go before the bottom costs the edge of the next swing, so tapping does not pay
+  calm: false, // low, even hills instead of the usual ones
+
   gameSpeed: 1, // speed of time itself
 
   // Sky
@@ -123,6 +129,10 @@ export const FEEL = {
 // The same swing and skip, to play next to each other.
 const DROPS = { drops: [2000, 700, 5500], swingKeeps: true };
 export const VERSIONS = {
+  Low: { // hold and let go, nothing else
+    skip: 0, fire: [], plain: true, calm: true, oneGrab: true, highLine: 1e9,
+    gravity: 3200, fallWeight: 2, heavier: 1, diveWeight: 5, cutAngle: 20, paceSpeed: 2400, edgeSurge: 1300, rest: 0.9,
+  },
   Core: { // shallow, tap; steep, swing
     swingKeeps: true, shapes: true, steep: 34, rest: 2, skipPause: 0.6, tumbleKeeps: 0.4,
     skipEarly: 0.11, skipLate: 0.09, skipTight: 0.97, skipLeast: 0.8,
@@ -132,6 +142,8 @@ export const VERSIONS = {
   Drops: DROPS, // exactly 0.18.0
   Fire: {}, // exactly 0.15.0
 };
+
+export const SHOWN = ['Low', 'Core', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
 
 // The numbers shown as sliders in the hidden panel.
 export const SLIDERS = [
