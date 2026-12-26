@@ -14,6 +14,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #panel{position:fixed;inset:auto 0 0;max-width:640px;max-height:60%;overflow-y:auto;margin:0 auto;padding:6px 16px max(10px,env(safe-area-inset-bottom));background:var(--bg);border:solid var(--soft);border-width:2px 0 0;visibility:hidden;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
 #panel.open{visibility:visible;transform:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 #sliders{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+#switches{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;padding-bottom:6px;margin-bottom:4px;border-bottom:2px solid var(--soft)}
+#switches[hidden]{display:none}
+#panel #switches label{grid-template-columns:1fr auto;align-items:center;gap:8px;min-height:48px;padding:0;line-height:1.2}
+#panel #switches input{appearance:none;-webkit-appearance:none;grid-column:auto;width:46px;height:28px;border-radius:14px;background:var(--mid);position:relative;touch-action:manipulation;transition:background .15s}
+#panel #switches input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+#panel #switches input:checked{background:var(--accent)}
+#panel #switches input:checked::after{transform:translateX(18px)}
 #volumes{display:grid;grid-template-columns:repeat(3,1fr);gap:0 20px;padding-bottom:6px;margin-bottom:4px;border-bottom:2px solid var(--soft)}
 #panel label{display:grid;grid-template-columns:1fr auto;padding-top:4px}
 #panel label[hidden]{display:none}
@@ -47,6 +54,7 @@ button#done{background:var(--ink);color:var(--bg)}
 <div id="looks" role="group" aria-label="Looks" inert></div>
 <section id="panel" aria-label="Volume and feel settings" inert>
   <div id="volumes"></div>
+  <div id="switches"></div>
   <div id="sliders"></div>
   <div><button id="reset">Reset</button><button id="copy">Copy</button><button id="done">Done</button></div>
 </section>

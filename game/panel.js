@@ -1,5 +1,5 @@
 // The sliders. They work while the game runs, and are remembered on this device.
-import { FEEL, SLIDERS, VERSIONS, tune } from './feel.js';
+import { FEEL, LABELS, SLIDERS, SWITCHES, numbers, tune } from './feel.js';
 import { VOLUMES, setVolume } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,10 +34,11 @@ function setupVolume() {
 }
 
 // resized() is called when the panel has taken or given back its part of the
-// screen. Returns use(name), which loads a version with its sliders into feel.
-export function setupPanel(feel, resized) {
-  let set = {}; // the sliders that were moved, as { id: percentage }
-  let undo = null; // the same from before a reset
+// screen, changed() when a slider or switch was moved. Returns use(name), which loads a version with its sliders into feel.
+export function setupPanel(feel, resized, changed) {
+  let set = {}; // the sliders that were moved, as { id: percentage },
+  let on = {}; // and the switches, as { id: true or false }
+  let undo = null; // [set, on] from before a reset
   let base = FEEL; // the numbers of this version, unchanged
   let version = '';
   const key = () => `swing.tune.${version === 'Fixed' ? 31 : 25}.${version}`; // a new number when 100 means something new
@@ -50,11 +51,28 @@ export function setupPanel(feel, resized) {
     });
     return { id, name, input, value, label, needs, not };
   });
+  const boxes = SWITCHES.map(({ id, name, on: start }) => {
+    const label = document.createElement('label'), input = document.createElement('input');
+    Object.assign(input, { type: 'checkbox', id: `switch-${id}` });
+    input.setAttribute('role', 'switch');
+    label.append(name, input);
+    $('switches').append(label);
+    input.addEventListener('change', () => {
+      on[id] = input.checked;
+      undo = null;
+      apply();
+    });
+    return { id, name, input, start };
+  });
   setupVolume();
+  const isOn = ({ id, start }) => on[id] ?? start;
   const at = (id) => set[id] ?? 100;
 
   function apply() {
+    base = numbers(version, on);
     tune(feel, base, set);
+    $('switches').hidden = version !== 'Mix';
+    for (const box of boxes) box.input.checked = isOn(box);
     for (const { id, input, value, label, needs, not } of rows) {
       label.hidden = Boolean(needs && !base[needs]) || not.some((key) => base[key]);
       input.value = at(id);
@@ -62,15 +80,18 @@ export function setupPanel(feel, resized) {
     }
     $('reset').textContent = undo ? 'Undo' : 'Reset';
     $('copy').textContent = 'Copy';
-    try { localStorage.setItem(key(), JSON.stringify(set)); } catch { /* storage is off */ }
+    try { localStorage.setItem(key(), JSON.stringify({ ...set, on })); } catch { /* storage is off */ }
+    changed();
   }
 
   $('reset').addEventListener('click', () => {
-    [set, undo] = undo ? [undo, null] : [{}, set];
+    [set, on, undo] = undo ? [...undo, null] : [{}, {}, [set, on]];
     apply();
   });
   $('copy').addEventListener('click', async () => {
-    const text = `${version}: ${rows.filter(({ label }) => !label.hidden).map(({ id, name }) => `${name} ${at(id)}`).join(', ')}`;
+    const list = rows.filter(({ label }) => !label.hidden).map(({ id, name }) => `${name} ${at(id)}`);
+    if (version === 'Mix') for (const box of boxes) list.push(`${box.name} ${isOn(box) ? 'on' : 'off'}`);
+    const text = `${LABELS[version] || version}: ${list.join(', ')}`;
     try { await navigator.clipboard.writeText(text); } catch {
       // The older way, for where the first is not allowed.
       const field = document.createElement('textarea');
@@ -96,12 +117,13 @@ export function setupPanel(feel, resized) {
 
   return function use(name) {
     version = name;
-    base = { ...FEEL, ...VERSIONS[name] };
     set = {};
+    on = {};
     undo = null;
     try {
       const saved = JSON.parse(localStorage.getItem(key())) || {};
       for (const { id, min, max } of SLIDERS) if (Number.isFinite(saved[id])) set[id] = Math.min(max, Math.max(min, saved[id]));
+      for (const { id } of SWITCHES) if (typeof saved.on?.[id] === 'boolean') on[id] = saved.on[id];
     } catch { /* nothing saved */ }
     apply();
   };

@@ -70,12 +70,13 @@ export function lift(run) { throwEarth(run, 6, 500); }
 export function scrape(run) { throwEarth(run, 40, 3200); }
 export function tumble(run) { // dull and dark: only earth, and the ball loses its light
   throwEarth(run, 40, 2600);
+  if (!run.feel.signs) return;
   wave.life = gale = glow = 0;
   douse();
 }
 export function skip(run, hard) { // light runs along the land from the touch
   throwEarth(run, 6 + 26 * hard, 500 + 2600 * hard);
-  Object.assign(wave, { life: 1, size: 0.6, color: WHITE });
+  if (run.feel.signs) Object.assign(wave, { life: 1, size: 0.6, color: WHITE });
 }
 export function blow(run, hard) { // a throw pays off: a far wider light in the colour of the fire, and the wind tears
   throwEarth(run, 20 + 40 * hard, 1500 + 3000 * hard);
@@ -326,8 +327,8 @@ export function draw(run, x, y, dt, state, best) {
     dot(sx(b.x), sy(b.y), 3.5 * Math.max(0, Math.min(1, b.life * 4)));
   }
 
-  const { clean } = run.feel;
-  if (run.hooked && !(clean && run.diving)) { // thicker the harder it pulls; not there while it does not
+  const { signs } = run.feel;
+  if (run.hooked && !(signs && run.diving)) { // thicker the harder it pulls; not there while it does not
     const load = run.diving ? 0 : Math.min(1, run.swing.since / run.swing.load);
     g.strokeStyle = WHITE;
     g.lineWidth = 1.5 + 2.5 * load;
@@ -357,7 +358,7 @@ export function draw(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
   const heavy = run.feel.heavy && state === 'play' ? run.load : 0;
-  const thrown = clean && state === 'play' && run.skid <= 0 && (run.diving || run.slung); // on its way down: a tap at the touch pays
+  const thrown = signs && state === 'play' && run.skid <= 0 && (run.diving || run.slung || (run.threw && !run.hooked)); // on its way down: a tap at the touch pays
   if (thrown || (heavy > 0.05 && !run.riding)) { // it falls through the air above it
     g.strokeStyle = WHITE;
     g.lineWidth = 2.5;
@@ -383,7 +384,6 @@ export function draw(run, x, y, dt, state, best) {
 }
 
 function text(run, state, best) {
-  const { clean } = run.feel;
   if (state === 'play') return;
   g.textAlign = 'center';
   g.fillStyle = WHITE;
@@ -392,7 +392,7 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    const lines = run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? clean ? ['Tap as you touch the ground', 'Hold to swing, let go low', 'Let go on the way down to throw'] : ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
+    const lines = run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? run.feel.signs ? ['Tap as you touch the ground', 'Hold to swing, let go low', 'Let go on the way down to throw'] : ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));

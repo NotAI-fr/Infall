@@ -157,6 +157,8 @@ export const FEEL = {
   skipUp: 1600, // upward speed of a skip there, seen from the land
   heaviness: 0, // the extra weight while you hold, as a multiple of gravity
   shapely: 0, // above 0, hills that stretch with your speed also grow taller, so they stay slopes
+  signs: false, // a skip, a throw into one and a miss each show in their own way, and the rope only shows while it pulls
+  steepThrow: false, // a fall steeper than a dive stays as steep when you hold
   clean: false, // one gravity off the rope, no turning by itself, and a skip that leaves the land at once
   throwPay: 0, // how much more pace and points a skip out of the hardest throw gives, as a share
   fastest: 0, // the speed that nothing can take it far beyond; 0 for none
@@ -210,10 +212,10 @@ const LOW = { // hold and let go, nothing else
 // upward (cutAngle was 16.15, bend 1.3, rest 0.9). Taps near the land keep it gliding.
 const PLAINFIRE = { // what Weight and Fire share
   ...DROPS, plain: true, rush: true, spot: true, viewWide: 4000, windFull: 8500, shapely: 0.6, heavier: 0.25,
-  skipEarly: 0.10, skipLate: 0.12, skipTight: 1, slingEarly: 0.24, missAir: 0.7, spill: -40, tumbleKeeps: 0.55,
+  skipEarly: 0.10, skipLate: 0.12, skipTight: 1, slingEarly: 0.24, missAir: 0.7, spill: -40, steepThrow: true, tumbleKeeps: 0.55,
 };
 const FIXED = { // Fire: the ball falls one way, the rope is long and pulls or is not there
-  ...PLAINFIRE, clean: true, gravity: 3400, fallWeight: 1, heavier: 0.4, diveWeight: 3.2, skipUp: 1900,
+  ...PLAINFIRE, signs: true, clean: true, gravity: 3400, fallWeight: 1, heavier: 0.4, diveWeight: 3.2, skipUp: 1900,
   fastest: 9800, plainPace: 1.05, topSpeed: 2700, skipKick: 400, skipSurge: 200, throwHit: [1000, 4500], ropeGrip: 9000, ropeMin: 1500, ropeMax: 4600, letGoAngle: 20, payOut: 0.45, traceRate: 200,
   paceSafe: 0.8, paceEdge: 1.4, surge: 900, throwPay: 1, throwKick: 1300, throwBoost: 0.3, throwFlat: 0.4,
 };
@@ -252,15 +254,40 @@ export const VERSIONS = {
   // Fire without what stood in its way: a view that never changes scale, the
   // shadow for the skip spots, one steady timing, and a miss that costs a stage.
   Fixed: FIXED,
+  Mix: {}, // Old Fire again, with SWITCHES on top
   Weight: {
     ...PLAINFIRE, heaviness: 7, heavier: 0.4, rest: 0.85, paceSpeed: 2300, skipKick: 550, skipPoints: [0.25, 3], surge: 300, edgeSurge: 900, skipSurge: 500,
     heavy: { ease: 0.07, quiet: 0.32, throwLeast: 0.1, letGo: 0.7, air: [0.42, 0.55, 1.4], steepest: 0.75, light: 0.16, soft: 1500, hard: 2800, kick: [0.5, 1.6], most: [0.8, 2], flop: 0.35, slide: 0.8, rub: 0.3, slowest: 2300, pay: 0.03, gain: 2.6, lose: 0.3, hop: 0.12 },
   },
 };
 
-export const SHOWN = ['Fixed', 'Fire']; // the buttons between runs, the first one on at the start
+// What was changed on Fire since 0.15.0, each part on its own. With all of them
+// off, Mix is exactly Fire. on: how it starts. Some parts only work together,
+// so they share a switch. A later one wins where two set the same number.
+export const SWITCHES = [
+  // These fix faults or show what happened. The ball flies as in Fire.
+  { id: 'steady', name: 'Steady camera', on: true, set: { plain: true, rush: true, spot: true, viewWide: 4000, windFull: 8500 } },
+  { id: 'timing', name: 'Steady tap timing', on: true, set: { skipEarly: 0.10, skipLate: 0.12, skipTight: 1 } },
+  { id: 'sling', name: 'Easy tap after a throw', on: true, set: { slingEarly: 0.24 } },
+  { id: 'signs', name: 'Skip and throw effects', on: true, set: { signs: true } },
+  // These change how the ball or the land behaves.
+  { id: 'rope', name: 'Long rope', on: false, set: { ropeGrip: 5000, ropeMin: 1000, ropeMax: 4600, traceRate: 200 } },
+  { id: 'throws', name: 'Stronger throws', on: false, set: { throwPay: 1, throwKick: 900, throwBoost: 0.15, throwHit: [1000, 4500], steepThrow: true, spill: -40 } },
+  { id: 'misses', name: 'Softer misses', on: false, set: { tumbleKeeps: 0.55, missAir: 0.7 } },
+  { id: 'drops', name: 'Big drops', on: false, set: DROPS },
+  { id: 'heavier', name: 'Heavier when fast', on: false, set: { heavier: 0.25, shapely: 0.6 } },
+  { id: 'even', name: 'Even gravity', on: false, set: { clean: true, gravity: 3400, fallWeight: 1, heavier: 0.4, diveWeight: 3.2, skipUp: 1900, letGoAngle: 20, payOut: 0.45, traceRate: 200, fastest: 9800 } },
+];
+// The numbers of a version before the sliders. on: { id: whether that switch is on }.
+export function numbers(name, on = {}) {
+  const base = { ...FEEL, ...VERSIONS[name] };
+  if (name === 'Mix') for (const s of SWITCHES) if (on[s.id] ?? s.on) Object.assign(base, s.set);
+  return base;
+}
 
-export const LABELS = { Fixed: 'Fire', Fire: 'Old Fire' };
+export const SHOWN = ['Mix', 'Fire']; // the buttons between runs, the first one on at the start
+
+export const LABELS = { Mix: 'Fire', Fire: 'Old Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
@@ -270,7 +297,7 @@ export const SLIDERS = [
   { id: 'weight', name: 'Weight', min: 50, max: 200, scale: { gravity: 1 } },
   { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 }, not: ['curve', 'heavy'] },
   { id: 'throw', name: 'Heaviness when held', min: 40, max: 180, scale: { heaviness: 1 }, needs: 'heavy' },
-  { id: 'timing', name: 'Tap window', min: 50, max: 160, scale: { skipEarly: 1, skipLate: 1 }, needs: 'spot' },
+  { id: 'timing', name: 'Tap window', min: 50, max: 160, scale: { skipEarly: 1, skipLate: 1 }, needs: 'skip' },
   { id: 'kick', name: 'Skip kick', min: 40, max: 250, scale: { skipKick: 1, skipSurge: 1 }, needs: 'heavy' },
   { id: 'curve', name: 'Curve strength', min: 60, max: 180, scale: { curveLift: 1 }, needs: 'curve' },
   { id: 'air', name: 'Ground cushion', min: 0, max: 200, scale: { airCushion: 1 }, needs: 'curve' },

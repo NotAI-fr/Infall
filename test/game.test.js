@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEL, VERSIONS, SLIDERS, tune } from '../game/feel.js';
+import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, skipping, SLOPPY } from '../sim/player.js';
@@ -959,4 +959,58 @@ test('Fixed: a swing on a rope longer than half the view builds pace', () => {
   const run = play(FIXED, 2, timed(0.24), { maxTime: 40 });
   assert.ok(!run.dead && run.pace > 0.6, `${run.pace}`);
   assert.ok(FIXED.ropeMax > FIXED.viewWide / 2);
+});
+
+const ALL_OFF = Object.fromEntries(SWITCHES.map(({ id }) => [id, false]));
+test('Mix: with every switch off it is Old Fire, number for number and step for step', () => {
+  assert.deepEqual(numbers('Mix', ALL_OFF), FEEL);
+  assert.deepEqual(numbers('Mix', ALL_OFF), numbers('Fire'));
+  for (const thumb of [skipping, ...Object.values(SLOPPY)]) for (let seed = 1; seed <= 3; seed++) {
+    const path = (feel) => { const out = []; play(feel, seed, thumb, { thumb: 0.03, maxTime: 20, watch: (r) => out.push(r.x, r.y, r.score) }); return out; };
+    assert.deepEqual(path(numbers('Mix', ALL_OFF)), path(numbers('Fire')));
+  }
+});
+test('Mix: the camera and the effects never change how the ball moves', () => {
+  for (const thumb of [skipping, ...Object.values(SLOPPY)]) for (let seed = 1; seed <= 3; seed++) {
+    const path = (on) => { const out = []; play(numbers('Mix', { ...ALL_OFF, ...on }), seed, thumb, { thumb: 0.03, maxTime: 20, watch: (r) => out.push(r.x, r.y, r.score) }); return out; };
+    assert.deepEqual(path({ steady: true, signs: true }), path({}));
+  }
+});
+test('Mix: a throw into a skip is told apart from a plain skip', () => {
+  const events = (throws) => {
+    const run = new Run(numbers('Mix'), 1), told = [];
+    run.press();
+    run.release();
+    until(run, (r) => !r.opening && !r.hooked && r.time > 2);
+    Object.assign(run, { y: run.land.ground(run.x) + 1400, vx: 5000, vy: 0, bending: 0, apart: [9, 9], heldAt: -9 });
+    run.tell = (event) => told.push(event);
+    if (throws) {
+      run.press();
+      const { time } = run;
+      until(run, (r) => r.time - time > 0.15);
+      run.release();
+    }
+    until(run, (r) => r.landing(0.05));
+    run.press();
+    until(run, (r) => r.skips > 0);
+    return told;
+  };
+  const plain = events(false), thrown = events(true);
+  assert.ok(plain.includes('skip') && !plain.includes('blow'), `${plain}`);
+  assert.equal(thrown[thrown.indexOf('skip') + 1], 'blow');
+});
+test('Mix: no switch, alone or with all the others, stalls the ball or bends its path at once', () => {
+  for (const on of [{}, ...SWITCHES.map(({ id, on: start }) => ({ [id]: !start })), Object.fromEntries(SWITCHES.map(({ id }) => [id, true]))]) {
+    for (const thumb of [skipping, ...Object.values(SLOPPY)]) for (let seed = 1; seed <= 2; seed++) {
+      let last = null, moves = 0;
+      play(numbers('Mix', on), seed, thumb, { maxTime: 20, watch: (r) => {
+        if (r.dead) return;
+        const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
+        assert.ok(r.vx > 1000, `${JSON.stringify(on)}: slowed to ${r.vx}`);
+        if (last !== null && r.moves === moves && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${JSON.stringify(on)}: bent ${angle - last}`);
+        last = angle;
+        moves = r.moves;
+      } });
+    }
+  }
 });

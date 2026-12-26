@@ -137,18 +137,30 @@ function press() {
   wakeLoop();
 }
 
-const useTuning = setupPanel(feel, () => redraw());
+const useTuning = setupPanel(feel, () => redraw(), () => adapt());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
+// A switch may have changed the view, or the land that is still to come.
+function adapt() {
+  if (!run) return;
+  Object.assign(run.land, { drops: feel.drops, shapely: feel.shapely });
+  const wanted = feel.plain ? plain : scene;
+  if (wanted !== view) {
+    view = wanted;
+    view.resetView(run);
+    redraw();
+  }
+  picker.show(state !== 'play' && !feel.plain);
+}
 // The choices show between runs only.
 const choice = setupChoice(SHOWN, LABELS, (name) => {
-  store('swing.choice.31', name);
+  store('swing.choice.32', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
   useTuning(name);
-  view = feel.plain ? plain : scene;
   state = 'ready';
   fresh();
+  adapt();
   redraw();
   between(true);
 });
@@ -186,7 +198,7 @@ window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice.31'));
+choice.choose(load('swing.choice.32'));
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, get seen() { return view.seen; }, wardrobe };

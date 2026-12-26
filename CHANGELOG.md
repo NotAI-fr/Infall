@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.0 - 2026-12-26
+
+- Fire has the physics of Old Fire again. The even gravity of 0.31.0 had cut the time in the air after a skip by about a third
+- Every change made to Fire since 0.15.0 is now a switch of its own in Tune, remembered and included in Copy. Those that change how the ball or the land behaves start off
+- With every switch off, Fire is Old Fire step for step
+- 0.31.0 is off the page and saved in the code
+
 ## 0.31.0 - 2026-12-26
 
 - Fire is the core. Weight is off the page and saved in the code
