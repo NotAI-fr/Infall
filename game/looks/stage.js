@@ -5,7 +5,7 @@ import { clamp } from './kit.js';
 
 // What each kind of place looks like: a hue, and a family of shapes
 // (0 round, 1 square, 2 pointed). Hues keep clear of the colours of fire.
-const PLACES = { dunes: [265, 0], canyon: [165, 1], peaks: [215, 2], descent: [120, 0] };
+const PLACES = { dunes: [265, 0], canyon: [165, 1], peaks: [310, 2], descent: [120, 0] };
 
 const TRAIL = 72;
 const trailX = new Float32Array(TRAIL);
@@ -63,9 +63,8 @@ export function paintBack(g, look, now, colors) {
   // getting darker quickly is fine, getting brighter quickly is not.
   const goal = Math.min(1, run.pace) * 4;
   v.heat += (goal - v.heat) * ease(run.bare ? 16 : 5);
-  const reached = run.stage ?? (run.pace >= 0.95 ? 3 : run.pace >= 0.6 ? 2 : run.pace >= 0.3 ? 1 : 0);
-  if (reached > stage && now.playing) pulse(run, 1.2 + 0.4 * reached); // each stage sends a wave through the world
-  stage = reached;
+  if (run.stage > stage && now.playing) pulse(run, 1.2 + 0.4 * run.stage); // each stage sends a wave through the world
+  stage = run.stage;
   v.hot += clamp(stage - v.hot, -dt * 6, dt * 4);
   v.burn += (Math.min(1, stage) - v.burn) * ease(run.bare ? 16 : 4);
   out *= Math.exp(-dt * 1.6);

@@ -38,8 +38,8 @@ function colors(v) {
   c = {};
   for (const name in a) c[name] = mix(a[name], b[name], t);
 }
-// Warm light takes over as the fire grows. In steps, so few pictures are made.
-const warm = (cold, v, i) => mix(cold, FIRE[i], Math.round(v.burn * 4) / 4);
+// The light of the fire takes over as it grows. In steps, so few pictures are made.
+const warm = (cold, v, last) => mix(cold, fireColor(clamp(Math.round(v.hot * 6) / 6, 1, last)), Math.round(v.burn * 4) / 4);
 
 export const exposure = {
   id: 'exposure',
@@ -48,18 +48,18 @@ export const exposure = {
   back(g, v) {
     colors(v);
     const { w, h } = v;
-    const horizon = h * 0.62 + v.lift * 0.3, dark = mix(c.dark, '#170503', v.burn);
+    const horizon = h * 0.62 + v.lift * 0.3, blue = clamp(v.hot - 2), dark = mix(c.dark, mix('#170503', '#030a17', blue), v.burn);
     g.fillStyle = dark;
     g.fillRect(0, 0, w, h);
     // The haze is flat strips, each a shade apart. A soft light this large
     // costs more to paint than everything else in the picture.
-    const haze = warm(c.haze, v, 0), strip = Math.ceil(h * 0.014), most = 0.5 - 0.27 * v.burn;
+    const haze = warm(c.haze, v, 3), strip = Math.ceil(h * 0.014), most = 0.5 - 0.27 * v.burn;
     for (let i = -18; i < 18; i++) {
       g.fillStyle = mix(dark, haze, most * (1 - Math.abs(i + 0.5) / 18) ** 1.6);
       g.fillRect(0, Math.round(horizon) + i * strip, w, strip);
     }
     g.globalCompositeOperation = 'lighter';
-    const A = c.a, B = warm(c.b, v, 0), C = warm(c.c, v, 1);
+    const A = c.a, B = warm(c.b, v, 3), C = warm(c.c, v, 2);
     // Lights far away, pulled wide by speed. Shaken or doubled on some floors.
     const pull = 1.3 + 3 * v.rush;
     for (let i = 0; i < 12; i++) {
@@ -75,7 +75,7 @@ export const exposure = {
   },
 
   land(g, v) {
-    g.fillStyle = mix(mix(c.dark, '#000000', 0.4), '#120302', v.burn);
+    g.fillStyle = mix(mix(c.dark, '#000000', 0.4), mix('#120302', '#02070f', clamp(v.hot - 2)), v.burn);
     g.beginPath();
     ground(g, v);
     g.fill();

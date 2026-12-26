@@ -6,7 +6,7 @@ import { TAU, FIRE, clamp, hash, mix, mod, hsl, fireColor, fillDisc, surface, gr
 
 const INK = '#0a0a0c';
 const PAPER = '#efeadf';
-const EMBER = ['#5c1c10', '#6e300c', '#6f480e'];
+const EMBER = ['#5c1c10', '#6e300c', '#103a5e'];
 const cool = (hue) => hsl(hue, 0.3, 0.25);
 const tone = (v) => mix(cool(v.hue), cool(v.hueNext), v.blend);
 const ember = (v) => (v.hot < 2 ? mix(EMBER[0], EMBER[1], v.hot - 1) : mix(EMBER[1], EMBER[2], v.hot - 2));

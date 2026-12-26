@@ -8,7 +8,7 @@ import { clamp, hash, mix, hsl, fireColor, disc, fillDisc, bar, ground, surface,
 
 const BLACK = '#0b0b0d';
 const PAPER = '#ece7dc';
-const HOT = ['#8a2413', '#94500f', '#86690f']; // as dark as the cool tones
+const HOT = ['#8a2413', '#94500f', '#17567f']; // the colours of heat, as dark as the cool tones
 const cool = (hue) => hsl(hue, 0.24, 0.36);
 function tone(v) {
   const own = mix(cool(v.hue), cool(v.hueNext), v.blend);

@@ -33,6 +33,8 @@ export class Run {
     this.dead = false;
     this.armed = false; // held just before touching the land: a skip is coming
     this.skid = 0; // seconds left to hold after touching the land
+    this.stage = 0; // of the fire, 0 to 3
+    this.boost = 0; // seconds of its thrust left
     this.freeAt = 0; // when you last let go
     this.skips = 0; // skips in a row
     this.mostSkips = 0;
@@ -78,6 +80,11 @@ export class Run {
       this.pace = good === false ? this.pace * (1 - f.paceBad) : Math.max(0, this.pace - f.paceHigh);
     }
     if (!good || !this.skipped) this.skips = 0;
+    if (this.pace >= (f.fire[this.stage] ?? Infinity)) { // one stage at a time, each with its own burst
+      this.stage++;
+      this.boost = f.fireBoost;
+      this.tell?.('ignite', this.stage / f.fire.length);
+    }
     if (this.pace >= f.hitPace) this.bare = false;
     this.land.stretch = this.topSpeed / f.topSpeed;
   }
@@ -99,9 +106,20 @@ export class Run {
     } else this.skyTime = 0;
 
     if (this.pace > 1) this.pace = Math.max(1, this.pace - f.cool * dt);
+    if (this.stage && this.pace < f.fire[this.stage - 1] - f.fireHold) {
+      while (this.stage && this.pace < f.fire[this.stage - 1] - f.fireHold) this.stage--;
+      this.boost = 0;
+      this.tell?.('cool', this.stage / f.fire.length);
+    }
+    if (this.boost > 0) {
+      this.boost -= dt;
+      const k = 1 + (f.fireThrust * dt) / this.speed;
+      this.vx *= k;
+      this.vy *= k;
+    }
     const s = this.speed;
     const top = this.topSpeed;
-    if (s > top && !(this.held && this.vy < 0)) { // a dive keeps everything it gains
+    if (s > top && !(this.boost > 0) && !(this.held && this.vy < 0)) { // a dive keeps everything it gains
       const k = 1 - (1 - top / s) * Math.min(1, f.fade * dt);
       this.vx *= k;
       this.vy *= k;
