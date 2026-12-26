@@ -61,7 +61,11 @@ try {
 
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play');
-  await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: version === 'Wave' ? 60000 : 8000 });
+  if (version === 'Wave') { // left alone it can roll on for a minute; how runs end is in the unit tests
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.swing.run.end());
+  }
+  await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 8000 });
   await page.waitForTimeout(600);
   await snap('dead');
   await page.touchscreen.tap(180, 600);
