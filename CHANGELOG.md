@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.30.0 - 2026-12-26
+
+- A miss no longer snowballs. The ball bounces for at least 0.7 seconds, and in Weight a hasty press during that bounce no longer slams it back down
+- Weight: a throw is one motion. Hold to drop, let go as it lands, and it skips. Holding on still rides the land
+- Fire: a tap soon after a throw was ignored or grabbed the rope. It now skips, up to 0.24 seconds early. A steep throw keeps its angle instead of flattening out, and there is as much time after it as in Old Fire
+- The shadow stays straight under the ball and closes in as it drops. It no longer jumps to a predicted spot or vanishes
+- A heavy ball turns white and trails lines
+- After a ride or a skip the ball stays in the air long enough for the next tap
+- Drumming on the screen does not pay in Weight or Fire
+
 ## 0.29.0 - 2026-12-26
 
 - Weight, a new version without a rope: hold and the ball is heavy, let go and it is light, tap as it touches and it skips. Throws, rides, launches and double taps come from that one rule

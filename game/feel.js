@@ -157,6 +157,9 @@ export const FEEL = {
   skipUp: 1600, // upward speed of a skip there, seen from the land
   heaviness: 0, // the extra weight while you hold, as a multiple of gravity
   shapely: 0, // above 0, hills that stretch with your speed also grow taller, so they stay slopes
+  slingRest: 0.34, // a throw needs one pause this long among the last three holds, so drumming is none
+  slingEarly: 0, // how early a tap counts after letting go on the way down
+  missAir: 0, // seconds in the air after a miss, at least
   spot: false, // plain.js: the shadow of the ball lies where it will land
   windFull: 15000, // speed at which the wind is seen and heard at its fullest
   curveLift: 0, // the strength of the lift
@@ -195,8 +198,8 @@ const LOW = { // hold and let go, nothing else
 // The base is David's own slider settings of 0.24.0, with a gentler turn
 // upward (cutAngle was 16.15, bend 1.3, rest 0.9). Taps near the land keep it gliding.
 const FIXED = {
-  ...DROPS, plain: true, rush: true, spot: true, viewWide: 4000, windFull: 8500, shapely: 0.6, heavier: 0.6,
-  skipEarly: 0.09, skipLate: 0.09, skipTight: 1, tumbleKeeps: 0.55,
+  ...DROPS, plain: true, rush: true, spot: true, viewWide: 4000, windFull: 8500, shapely: 0.6, heavier: 0.25,
+  skipEarly: 0.10, skipLate: 0.12, skipTight: 1, slingEarly: 0.24, missAir: 0.7, spill: -40, tumbleKeeps: 0.55,
 };
 const RUSH = {
   ...LOW, startSpeed: 6160, topSpeed: 3872, paceSpeed: 4224, gravity: 5350, ropeGrip: 14045, ropeMax: 3705,
@@ -235,7 +238,7 @@ export const VERSIONS = {
   Fixed: FIXED,
   Weight: {
     ...FIXED, heaviness: 7, heavier: 0.4, rest: 0.85, paceSpeed: 2300, skipKick: 550, skipPoints: [0.25, 3], surge: 300, edgeSurge: 900, skipSurge: 500,
-    heavy: { ease: 0.07, tap: 0.12, steepest: 0.75, light: 0.16, soft: 1500, hard: 2800, kick: [0.5, 1.6], most: [0.8, 2], flop: 0.35, slide: 0.8, rub: 0.3, slowest: 2300, pay: 0.03, gain: 2.6, lose: 0.3, hop: 0.12 },
+    heavy: { ease: 0.07, quiet: 0.32, throwLeast: 0.1, letGo: 0.7, air: [0.42, 0.55, 1.4], steepest: 0.75, light: 0.16, soft: 1500, hard: 2800, kick: [0.5, 1.6], most: [0.8, 2], flop: 0.35, slide: 0.8, rub: 0.3, slowest: 2300, pay: 0.03, gain: 2.6, lose: 0.3, hop: 0.12 },
   },
 };
 

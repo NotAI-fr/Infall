@@ -73,8 +73,13 @@ export class Run {
     this.hit = 0; // how hard the last touch was,
     this.lightTo = 0; // until when it stays light after a skip,
     this.thrownAt = 0; // when this hold made it heavy,
-    this.strays = [-9, -9, -9]; // when the last short taps in mid-air ended
-    this.pressed = -1; // and when this hold began, if it met no land
+    this.rideAt = 0; // when it met the land while heavy,
+    this.slam = -1; // how hard, until that has been paid for,
+    this.dazed = false; // missed: light until it lands again
+    this.apart = [9, 9]; // times between the last three holds
+    this.slung = false; // let go on the way down: the next press skips
+    this.pressed = [-9, -18]; // when the last two holds began
+    this.quiet = 9; // the longer pause between the last three
     this.dead = false;
     this.armed = false; // held just before touching the land: a skip is coming
     this.skid = 0; // seconds left to hold after touching the land
@@ -271,6 +276,7 @@ export class Run {
   press() {
     if (this.held) return;
     this.held = true;
+    this.apart = [this.time - this.heldAt, this.apart[0]];
     this.heldAt = this.time;
     if (this.feel.heavy) {
       if (!this.opening) weight.press(this);
@@ -290,11 +296,11 @@ export class Run {
     this.deep = this.vx * this.slope(this.x) - this.vy > this.feel.tapFall * this.pull;
     if (this.tapping && !this.falling) return; // on the way up the rope waits, so a tap too early does nothing
     if (this.hooked) return; // the opening swing
-    const rested = this.time - this.freeAt >= this.feel.skipRest;
+    const rested = this.slung || this.time - this.freeAt >= this.feel.skipRest;
     if (this.skid > 0) {
       if (rested) this.skip();
     } else {
-      const spot = rested && this.landing(this.window.early);
+      const spot = rested && this.landing(this.slung ? this.feel.slingEarly : this.window.early);
       // On steep land a rope that can still save you comes first.
       if (spot && !(spot.steep && this.late <= 1)) this.arm();
       else this.hook();
@@ -411,6 +417,7 @@ export class Run {
   // From here it is a swing on the tightest rope that has just passed its bottom.
   skip() {
     this.pay();
+    this.slung = false;
     const f = this.feel;
     if (f.steep) {
       if (this.tooSteep(this.into)) return this.dig();
@@ -488,7 +495,10 @@ export class Run {
       swing.angle = Math.max(swing.angle, land);
       return;
     }
-    if (this.hooked) { // the hold came too late to swing and too early to skip
+    if (this.hooked && f.slingEarly && this.lowest < 0) { // thrown onto the land: letting go now skips
+      this.hooked = this.diving = false;
+      this.slung = true;
+    } else if (this.hooked) { // the hold came too late to swing and too early to skip
       if (this.bare) return this.end();
       this.tell?.('scrape', this.pace / f.mostPace);
       this.pace *= f.scrape;
@@ -515,13 +525,20 @@ export class Run {
     this.bare = this.pace < f.hitPace;
     this.land.stretch = 1 + (f.paceSpeed * this.pace) / f.topSpeed;
     const s = Math.max(2300, Math.min(3600, this.speed * f.hitSpeed)), up = land + 0.5;
+    this.dazed = true;
+    this.slung = false;
     this.soft = true;
-    this.vx = Math.cos(up) * s;
-    this.vy = Math.sin(up) * s;
+    const go = (angle) => {
+      this.vx = Math.cos(angle) * s;
+      this.vy = Math.sin(angle) * s;
+    };
+    go(up);
+    for (let more = 0.05; f.missAir && more < 0.6 && this.landing(f.missAir); more += 0.05) go(up + more);
   }
 
   hook() {
     this.pay();
+    this.slung = false;
     this.skipped = this.scraped = this.lifting = false;
     this.hooked = true;
     this.lowest = -1;
@@ -557,7 +574,8 @@ export class Run {
     const f = this.feel;
     const was = this.speed, y = this.y;
     const weight = f.glide ? f.fallWeight + (f.diveWeight - f.fallWeight) * Math.min(1, (this.time - this.heldAt) / 0.15) : f.diveWeight;
-    this.vy = Math.max(this.vy - this.pull * weight * dt, -1.3 * this.vx);
+    const steepest = f.spot ? Math.min(this.vy, -1.3 * this.vx) : -1.3 * this.vx; // a steeper fall goes on as it is
+    this.vy = Math.max(this.vy - this.pull * weight * dt, steepest);
     this.x += this.dash * dt;
     this.y += this.vy * dt;
     const fair = Math.sqrt(Math.max(1, was ** 2 + 2 * this.pull * f.fallWeight * (y - this.y))) / this.speed;
@@ -625,8 +643,11 @@ export class Run {
     } else if (this.hooked) {
       this.bend(Math.max(this.angle, f.spill / DEG));
       this.fumbled = f.oneGrab;
+      this.slung = f.slingEarly > 0 && !this.opening && this.angle < 0 && Math.max(...this.apart) > f.slingRest && this.time - this.heldAt > 0.06;
     }
     this.held = this.hooked = this.diving = false;
+    if (this.slung && this.skid > 0) this.skip(); // let go as it hits
+    else if (this.slung && !this.armed && this.landing(this.window.early)) this.arm();
   }
 
   // Holding on to the end: the rope throws you up, higher the faster you are.
