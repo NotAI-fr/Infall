@@ -214,7 +214,7 @@ const PLAINFIRE = { // what Weight and Fire share
 };
 const FIXED = { // Fire: the ball falls one way, the rope is long and pulls or is not there
   ...PLAINFIRE, clean: true, gravity: 3400, fallWeight: 1, heavier: 0.4, diveWeight: 3.2, skipUp: 1900,
-  topSpeed: 2700, fastest: 11500, plainPace: 1.2, skipKick: 500, skipSurge: 300, throwHit: [1000, 4500], ropeGrip: 9000, ropeMin: 1500, ropeMax: 4600, letGoAngle: 20, payOut: 0.45, traceRate: 200,
+  fastest: 9800, plainPace: 1.05, topSpeed: 2700, skipKick: 400, skipSurge: 200, throwHit: [1000, 4500], ropeGrip: 9000, ropeMin: 1500, ropeMax: 4600, letGoAngle: 20, payOut: 0.45, traceRate: 200,
   paceSafe: 0.8, paceEdge: 1.4, surge: 900, throwPay: 1, throwKick: 1300, throwBoost: 0.3, throwFlat: 0.4,
 };
 const RUSH = {
