@@ -302,6 +302,16 @@ export function draw(run, x, y, dt, state, best) {
     g.stroke();
     g.globalAlpha = 1;
   }
+  if (run.feel.curve && run.load > 0.05) { // the air the ball leans on while its path bends
+    const under = Math.PI / 2 - run.angle;
+    g.strokeStyle = WHITE;
+    g.lineWidth = 3;
+    g.globalAlpha = 0.8 * run.load;
+    g.beginPath();
+    g.arc(bx, by, r * 1.7, under - 0.75, under + 0.75);
+    g.stroke();
+    g.globalAlpha = 1;
+  }
   drawBall(g, { run, x, y, bx, by, r, dt, playing: state === 'play', sx, sy, flash: glow });
   if (breaks) drawShatter(g, dt);
   text(run, state, best);
@@ -316,7 +326,7 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    const lines = ['Hold on the way down', 'Let go at the bottom'];
+    const lines = run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));

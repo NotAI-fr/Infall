@@ -136,6 +136,18 @@ export const FEEL = {
   // fast: cruising speed while gliding, as a multiple, since it has no bursts. heal: seconds of clean gliding after which a touch no longer ends the run
   glide: null,
   glideSink: 1, // multiplies sink and most
+  // No rope: holding curves the path up, see fly.js. Null: a rope.
+  // weight: multiplies gravity. ease: seconds the lift takes to come on. steepest: the climb, in
+  // radians, that lift does not go beyond. drag: speed lost per second when holding on in a climb.
+  // deep: height over which the thick air near the land thins out. thin: height from
+  // which there is less and less air for lift. grip: how much it adds to lift.
+  // carry: share of the weight it carries. damp: how fast it slows a fall. drive: how fast you get
+  // back to cruising speed. least, full: the fall that starts to pay, and that pays in full.
+  // hard: a fall onto the land that ends the run. bounce: upward speed after a scrape.
+  // heal: seconds until a scrape is forgiven.
+  curve: null,
+  curveLift: 0, // the strength of the lift
+  airCushion: 1, // the strength of the thick air
   tapTime: 0, // a hold shorter than this many seconds is a tap, which lifts the ball a little; 0 turns taps off
   tapNear: 500, // only this near the land, and only while falling
   tapFall: 0.3, // out of a longer fall than this many seconds, a short hold past the bottom is still a swing
@@ -183,6 +195,10 @@ export const VERSIONS = {
     cutAngle: 10.5, tapFall: 0.2, ropeGrip: 12400, ropeMax: 4200,
     glide: { near: 480, sink: 950, most: 520, up: 560, push: 0.16, hold: 0.2, breath: 0.4, fast: 1.3, heal: 2.5 },
   },
+  Curve: { // Rush without a rope
+    ...RUSH, tapTime: 0, topSpeed: 4500, heavier: 0.5, curveLift: 19000,
+    curve: { weight: 1.5, ease: 0.07, steepest: 0.75, drag: 0.35, deep: 300, thin: 700, grip: 0.8, carry: 0.9, damp: 8, drive: 0.8, least: 600, full: 1500, hard: 900, bounce: 250, heal: 2.5 },
+  },
   Rush: RUSH,
   Break: { // Rush with a goal: every floor ends in a bowl under a cracked ceiling
     ...RUSH, floorSpeed: 330,
@@ -199,7 +215,7 @@ export const VERSIONS = {
   Fire: {}, // exactly 0.15.0
 };
 
-export const SHOWN = ['Glide', 'Rush', 'Break', 'Low', 'Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Curve', 'Glide', 'Rush', 'Low', 'Fire']; // the buttons between runs, the first one on at the start
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
@@ -207,9 +223,11 @@ export const SHOWN = ['Glide', 'Rush', 'Break', 'Low', 'Fire']; // the buttons b
 // Speed takes gravity and the rope along, so the beat of the swings stays.
 export const SLIDERS = [
   { id: 'weight', name: 'Weight', min: 50, max: 200, scale: { gravity: 1 } },
-  { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 } },
-  { id: 'speed', name: 'Speed', min: 60, max: 200, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1 } },
-  { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 } },
+  { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 }, not: 'curve' },
+  { id: 'curve', name: 'Curve strength', min: 60, max: 180, scale: { curveLift: 1 }, needs: 'curve' },
+  { id: 'air', name: 'Ground cushion', min: 0, max: 200, scale: { airCushion: 1 }, needs: 'curve' },
+  { id: 'speed', name: 'Speed', min: 60, max: 200, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1, curveLift: 1 } },
+  { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 }, not: 'curve' },
   { id: 'lift', name: 'Tap lift', min: 40, max: 200, scale: { tapLift: 1 }, needs: 'tapTime' },
   { id: 'sink', name: 'Glide sink', min: 40, max: 250, scale: { glideSink: 1 }, needs: 'glide' },
   { id: 'burst', name: 'Burst', min: 0, max: 250, scale: { surge: 1, edgeSurge: 1 } },

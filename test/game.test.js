@@ -629,3 +629,52 @@ test('Glide: a longer hold is a swing, only swings build speed, and sloppy thumb
   assert.ok(score(glider(low)) < score(timed(0.12)) * 0.8);
   for (const name of Object.keys(SLOPPY)) play(GLIDE, 3, SLOPPY[name], { maxTime: 20, watch: (r) => { assert.ok(r.vx > 1000 && Number.isFinite(r.y), name); } });
 });
+
+const CURVE = { ...FEEL, ...VERSIONS.Curve };
+// Holds this many seconds before the land, lets go at this angle above it.
+const curver = (lead, up = 0.1) => ({ hold: (r, off) => r.climb < 0 && (r.height - BALL) / -r.climb < lead + off, go: (r) => r.angle - Math.atan(r.slope(r.x)) > up });
+test('Curve: there is no rope, and a run opens by itself with a pull out of the first dive', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const run = play(CURVE, seed, { hold: () => false, go: () => true }, { maxTime: 6, watch: (r) => assert.ok(!r.hooked) });
+    assert.ok(!run.opening && run.dead && run.time > 1.1, `${seed}: ${run.time}`); // and then it needs a thumb
+  }
+});
+test('Curve: the later and lower the pull, the faster, and floating high is slow', () => {
+  const score = (thumb) => total(CURVE, thumb, { maxTime: 30 }, (r) => r.score);
+  const [safe, close, late] = [0.4, 0.2, 0.13].map((lead) => score(curver(lead)));
+  assert.ok(late > close * 1.3 && close > safe * 1.3, `${safe} ${close} ${late}`);
+  assert.ok(score({ hold: () => true, go: () => false }) < safe * 0.5);
+  assert.ok(score(curver(0.3, 0.5)) < close);
+});
+test('Curve: holding bends the path without a jerk and cannot climb for ever', () => {
+  for (const thumb of [curver(0.3), curver(0.13), { hold: () => true, go: () => false }]) {
+    let before = null, most = 0, high = 0;
+    play(CURVE, 3, thumb, { maxTime: 25, watch: (r) => {
+      if (r.time > 3) {
+        if (before !== null) most = Math.max(most, Math.abs(r.vy - before) * 240);
+        high = Math.max(high, r.height);
+      }
+      before = r.vy;
+    } });
+    assert.ok(most < 9 * CURVE.gravity && high < 2600, `${most / CURVE.gravity} ${high}`);
+  }
+});
+test('Curve: the air near the land lets a fast ball sink slowly, but not for ever', () => {
+  const run = play(CURVE, 2, curver(0.25), { maxTime: 10 });
+  run.release();
+  run.y = run.land.ground(run.x) + BALL + 250;
+  run.vy = run.vx * run.slope(run.x);
+  let sink = 0, t = 0;
+  run.tell = (event) => { if (event === 'scrape') t = run.time - 10; };
+  until(run, (r) => { sink = Math.max(sink, -r.climb); return t; });
+  assert.ok(sink < 900 && t > 0.35 && t < 2, `${sink} ${t}`);
+});
+test('Curve: a steep landing ends the run, a shallow one scrapes, and no odd thumb stalls the ball', () => {
+  const run = play(CURVE, 2, curver(0.25), { maxTime: 8 });
+  run.release();
+  run.y = run.land.ground(run.x) + BALL + 400;
+  run.vy = -5000;
+  until(run, (r) => r.dead);
+  assert.ok(run.dead);
+  for (const name of Object.keys(SLOPPY)) play(CURVE, 3, SLOPPY[name], { maxTime: 20, watch: (r) => { assert.ok(r.dead || (r.vx > 1000 && Number.isFinite(r.y)), name); } });
+});

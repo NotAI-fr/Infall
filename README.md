@@ -17,21 +17,22 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Low, with the numbers David tuned himself: only the swing. Hold on the way down, let go at the bottom. Gravity is strong and grows with your speed, so every flight is short and the beat stays the same. The land is low and even. The view (`game/plain.js`) never changes scale or moves the ball, so speed on screen is real speed. No skips, fire or looks, and a grab let go early earns nothing. Touching the land ends the run.
 - Core: the way you come in decides the move. On grass you come in shallow, and a tap as you touch skips you on, harder the shallower you land. At a drop you come in steep onto bare rock, and only a swing turns the fall into speed, more the deeper you fell. A tap there digs in and costs speed, never the run. The sign is always the move: a lit tuft for a tap, the line of a swing for a hold. The land is made of flats, long slopes onto a shelf, and drops, and they stretch with your speed.
 - Break: Rush with a goal. Each floor ends in a bowl under a cracked ceiling, with a shaft of light that shows the way from far off. Its colour is the one the ball must burn in: faint until it does, then bright. Holding on past the bottom of a swing there throws you up, and through. A ceiling that holds cracks and asks for one colour less. Every floor is faster and steeper. The numbers are in `breaks` in `game/feel.js`.
-- Five versions, at the top between runs: Glide (Rush made smooth, with a real glide near the land), Rush, Break, Low and Fire. Drops, Core, Floors and Chase are off the page and still in `game/feel.js`.
+- Five versions, at the top between runs: Curve (no rope: holding bends the path up, see `game/fly.js`), Glide (Rush made smooth, with a real glide near the land), Rush, Low and Fire. Break, Drops, Core, Floors and Chase are off the page and still in `game/feel.js`.
 - Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
 - Chase: a dark front follows, faster as the run goes on, and ends the run when it reaches you. It comes in from the left edge with a heartbeat that quickens.
 
-Status: getting the bare swing (Glide) to feel right, and trying the goal (Break). Then skips, items and events. No music or APK yet.
+Status: getting the bare movement (Curve without a rope, or Glide with one) to feel right, and trying the goal (Break). Then skips, items and events. No music or APK yet.
 
 Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Razor, playable on the page, is commit `b913d1f`; the first kind of fire is commit `33b01fe`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
 
 ## Tuning
 
-**Tune**, at the top right, opens the sliders below the running game. Volume, effects and wind at the top are the same for every version. Below them are weight, rope pull, speed, bounce height, tap lift (in Rush), glide sink (in Glide), burst and zoom. 100 is the start value of the version. Changes act at once and are remembered per version on this device. Copy gives them as text, Reset goes back to 100. What each slider scales is in `SLIDERS` in `game/feel.js`.
+**Tune**, at the top right, opens the sliders below the running game. Volume, effects and wind at the top are the same for every version. Below them are weight, rope pull, speed, bounce height, tap lift (in Rush), glide sink (in Glide), curve strength and ground cushion (in Curve), burst and zoom. 100 is the start value of the version. Changes act at once and are remembered per version on this device. Copy gives them as text, Reset goes back to 100. What each slider scales is in `SLIDERS` in `game/feel.js`.
 
 ## Files
 
 - `game/feel.js`: every feel number, and what sets the versions apart
+- `game/fly.js`: the physics of Curve: weight, lift and air
 - `game/run.js`: the rules
 - `game/land.js`: generates the land
 - `game/draw.js`, `game/sound.js`: screen and camera, sound and vibration

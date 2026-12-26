@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.28.0 - 2026-12-26
+
+- Curve, a new version without a rope, on the same land. Holding bends the ball's path up, letting go lets it fall
+- It runs on three forces: weight, a lift that needs speed, and air that is thick near the land and thin high up. A fast ball sinks slowly close to the land, and holding on in the sky only makes you slow
+- The later and lower you pull out of a fall, the more speed it gives, at the bottom itself
+- A shallow landing scrapes, a steep one ends the run
+- Sliders for curve strength and ground cushion
+- Break is off the page until rope or no rope is decided. Glide, Rush, Low and Fire are unchanged
+
 ## 0.27.0 - 2026-12-26
 
 - Quieter: the start volume is about a third of what it was, and several sounds at once no longer add up
