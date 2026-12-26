@@ -222,6 +222,13 @@ function light(n) {
 
 const shade = () => HOT[clamp(Math.round(burn) - 1, 0, 2)];
 
+// The dark of the stage, for what is drawn after it: a colour, and how much of it.
+const DARKS = DIM.map((c) => `rgb(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))})`);
+export function dimming() {
+  const n = clamp(burn, 0, 3), low = Math.floor(n), much = (i) => (i > 0 ? DIMMED[i - 1] : 0);
+  return { color: DARKS[Math.max(1, Math.round(n)) - 1], much: much(low) + (much(Math.min(3, low + 1)) - much(low)) * (n - low) };
+}
+
 // After the background, before the land: the world dims, so the light stands
 // out. A new stage spreads over it from the ball.
 export function drawDim(g, w, h, bx, by) {

@@ -2,15 +2,11 @@
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
+import { drawBackdrop, resetBackdrop, link, broke } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
-const SHAPES = [ // outlines of the distant hills
-  (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
-  (p) => 1 / (1 + Math.exp(-9 * (Math.sin(2 * Math.PI * p) + 0.25))),
-  (p) => { const t = Math.abs((p % 1) * 2 - 1); return 0.85 * t + 0.15 * t * t; },
-];
 const HILLS = { dunes: [1, 0, 0], canyon: [0, 1, 0], peaks: [0, 0, 1], descent: [0.7, 0, 0.3] };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -112,6 +108,7 @@ export function lowerDetail() {
 
 export function resetView(run) {
   resetBall();
+  resetBackdrop();
   for (const b of bits) b.life = 0;
   shake = lift = dip = brink = fear = 0;
   clear();
@@ -122,6 +119,7 @@ export function resetView(run) {
   ripple = 9;
   clearStage();
 }
+export { link, broke }; // a clean move in a combo, and the end of one: the background shows them
 export const jolt = (size) => { shake = size; };
 // The bottom of a swing on the edge: the land bursts up behind the ball.
 export function razor(run, edge) {
@@ -220,22 +218,6 @@ const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Mat
 const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
 const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
-// A row of distant hills. pace: share of the ball's movement they follow.
-function ridge(shift, wave, base, tall) {
-  g.beginPath();
-  g.moveTo(0, h);
-  for (let px = 0; ; px += 9) {
-    const p = (px + shift) / wave + 50;
-    const size = 0.65 + 0.35 * Math.sin(p * 2.1);
-    let v = 0;
-    for (let i = 0; i < 3; i++) if (hills[i] > 0.02) v += hills[i] * SHAPES[i](p);
-    g.lineTo(px, base - tall * size * v);
-    if (px > w) break;
-  }
-  g.lineTo(w + 9, h);
-  g.fill();
-}
-
 export function draw(run, x, y, dt, state, best) {
   const f = run.feel;
   const course = run.land;
@@ -289,11 +271,15 @@ export function draw(run, x, y, dt, state, best) {
   const sy = (wy) => base - wy * k;
 
   g.setTransform(detail, 0, 0, detail, 0, 0);
-  if (look) paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
-  else drawBack(course, x, left, k);
-
   wake(run, x, y, dt, state === 'play');
-  if (!look?.dims) drawDim(g, w, h, sx(x), sy(y));
+  const dim = () => drawDim(g, w, h, sx(x), sy(y));
+  if (look) {
+    paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
+    if (!look.dims) dim();
+  } else {
+    setColors(course, x + 500);
+    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, clock, combo: run.combo, color, sun, hills, stars, sky, dim });
+  }
 
   // High line, following the land.
   if (!course.ceiling) {
@@ -336,29 +322,6 @@ export function draw(run, x, y, dt, state, best) {
   if (f.spot && state !== 'dead') drawShadow(run, x, y, dt, k, sx, sy); // over everything: it says when to tap
 
   drawText(run, state, best);
-}
-
-function drawBack(course, x, left, k) {
-  setColors(course, x + 500);
-  g.fillStyle = sky;
-  g.fillRect(0, 0, w, h);
-  if (stars > 0) {
-    g.fillStyle = WHITE;
-    g.globalAlpha = stars * 0.7;
-    for (let i = 0; i < 26; i++) {
-      const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
-      g.fillRect(px, hash(i + 40) * h * 0.5, 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
-    }
-    g.globalAlpha = 1;
-  }
-  g.fillStyle = color[2];
-  const size = Math.min(w, h);
-  dot(w * sun[0], h * sun[1] + lift * k * 0.1, size * sun[2]);
-
-  g.fillStyle = color[3];
-  ridge(left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
-  g.fillStyle = color[4];
-  ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
 }
 
 // The next floor, seen from below: a crust of land. Its edge lights up with
@@ -454,7 +417,7 @@ function drawMarks(run, left, right, k, sx, sy) {
 let ready = 0; // 1 while a tap skips, eased so it pops
 function drawShadow(run, x, y, dt, k, sx, sy) {
   const up = Math.max(0, y - run.land.ground(x) - BALL), near = Math.exp(-up / 700);
-  const now = run.skid > 0 || run.armed || (!run.hooked && run.vy < 0 && up < 1600 && run.landing(run.window.early));
+  const now = run.skid > 0 || (!run.hooked && run.vy < 0 && up < 1600 && run.landing(run.window.early));
   ready = now ? Math.min(1, ready + dt / 0.05) : 0;
   const half = now ? (2.4 - 0.6 * ready) * BALL : (1.3 + 3 * (1 - near)) * BALL;
   const thick = now ? 8 : 2 + 1.5 * near;
