@@ -85,3 +85,34 @@ export function play(feel, seed, { hold, go }, { thumb = 0, maxTime = 60, watch 
   }
   return run;
 }
+
+// Wave: reads the land. Holds when that ends on a slope going down, lets go when
+// the land turns up, and taps where a touch would be hard. late: seconds of delay.
+export function surfing({ late = 0, taps = true } = {}) {
+  const todo = [];
+  let holding = false, next = 0;
+  const lands = (run, held) => { // slope of the land where it comes down
+    const w = run.feel.waves, k = w.unit * w.clock ** 2, pull = (w.gravity + (held ? w.dive : 0)) * k;
+    for (let t = 0, dt = 0.02; t < 1.6; t += dt) {
+      const x = run.x + run.vx * t, y = run.y + run.vy * t - (pull * t * t) / 2;
+      if (y < run.land.ground(x) + 62) return { slope: run.land.slopeAt(x), time: t };
+    }
+    return null;
+  };
+  const wants = (run) => {
+    if (run.time < next) return holding;
+    if (run.riding) return run.land.slopeAt(run.x + run.vx * 0.03) < -0.03;
+    const held = lands(run, true), free = lands(run, false);
+    if (taps && free && free.time < 0.07 && free.slope > -0.1) {
+      next = run.time + 0.12;
+      return true;
+    }
+    if (taps && free && free.time < 0.3 && free.slope > -0.1) return false;
+    return Boolean(held && held.slope < -0.12 && run.vy < 300) || run.height > 2300;
+  };
+  return (run) => {
+    holding = wants(run);
+    todo.push(holding);
+    return todo.length > late * 240 ? todo.shift() : false;
+  };
+}

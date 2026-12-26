@@ -224,6 +224,43 @@ const RUSH = {
   surge: 1650, edgeSurge: 3575, viewWide: 3366, cutAngle: 13.6, bend: 0.65, rest: 0.82, tapTime: 0.14,
   rush: true, stride: 0.8, graze: true, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35, cool: 0.03, fullPace: 1, wakes: [0.35, 0.8, 1.35],
 };
+// Tiny Wings, after the numbers of a tutorial that rebuilds it (sources in the README). Their
+// metre is 32 points and their screen 480 points wide. unit is what makes that
+// screen 1860 of our units, and clock plays all of it faster without changing a
+// single path: speeds grow by clock and forces by its square.
+const WAVES = {
+  unit: 124, // our units in one of their metres
+  point: 3.875, // and in one of their points
+  clock: 1.8,
+  // theirs
+  gravity: 7,
+  dive: 63.7, // a force of 50 on a ball that weighs 0.785: what holding adds to gravity
+  forward: 0.1, // share of it that pushes ahead
+  drag: 0.1, // share of the speed lost per second
+  rub: 0.2, // friction: share of what hits the land that is lost along it as well
+  slowest: 9, // theirs is 5, which feels stuck here
+  fastestFall: 40,
+  steepest: 0.8, // slope of the steepest hill
+  kinds: {
+    rolls: { legs: 8, hills: [160, 80, 60, 40] }, // theirs: length, more length, height, more height
+    swell: { legs: 6, hills: [270, 90, 110, 50] },
+    chop: { legs: 6, hills: [120, 50, 36, 24] },
+    falls: { legs: 4, hills: [340, 80, 60, 30], fall: 110 },
+  },
+  // ours
+  start: { long: 5200, tall: 2500 }, // the slope a run opens on
+  down: 0.03, // the land sinks this much per unit forward
+  stretch: 0.6, // hills are this much bigger at full speed
+  calm: 10, full: 34, // speeds at which the fire has nothing, and all of it
+  rope: 90, // strongest pull of the rope
+  soft: 3, // a softer hit needs no rope
+  hard: 8, slam: 0.3, slamPace: 0.65, // a hit this fast that costs this share of the speed is a miss
+  clean: 0.12, // a landing that costs less than this is smooth
+  view: { fast: 0.35, high: 1.15, most: 1.8 }, // how far the view opens: at speed, for height, and at most
+  hardest: 22, kick: [0.8, 5], hop: 5, blow: 0.45, quiet: 0.24,
+};
+const WAVE = { waves: WAVES, plain: true, rush: true, spot: true, signs: true, startSpeed: 3600, startAngle: 0, skipEarly: 0.11, skipLate: 0.09, viewWide: 1950, windFull: 6500, hitPace: 0.25 };
+
 export const VERSIONS = {
   // Rush, smoother: the burst of a good release comes in over a tenth of a second,
   // an early hold no longer yanks the ball down, the rope takes the load more
@@ -254,6 +291,7 @@ export const VERSIONS = {
   // Fire without what stood in its way: a view that never changes scale, the
   // shadow for the skip spots, one steady timing, and a miss that costs a stage.
   Fixed: FIXED,
+  Wave: WAVE, // the movement of Tiny Wings, with a skip and a rope
   Mix: {}, // Old Fire again, with SWITCHES on top
   Weight: {
     ...PLAINFIRE, heaviness: 7, heavier: 0.4, rest: 0.85, paceSpeed: 2300, skipKick: 550, skipPoints: [0.25, 3], surge: 300, edgeSurge: 900, skipSurge: 500,
@@ -285,9 +323,9 @@ export function numbers(name, on = {}) {
   return base;
 }
 
-export const SHOWN = ['Mix', 'Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Wave']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Mix: 'Fire', Fire: 'Old Fire' };
+export const LABELS = { Wave: 'Swing', Mix: 'Fire', Fire: 'Old Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
