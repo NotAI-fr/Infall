@@ -28,6 +28,14 @@ export class Run {
     this.deep = false; // out of a real fall, where even a short hold past the bottom is a swing;
     this.lifting = false; // which is now turning the ball upward
     this.taps = 0; // in a row
+    this.gliding = false; // riding low over the land, where all is measured from its surface
+    this.liftedAt = -9; // when the last tap was
+    this.force = 1; // of this one
+    this.skimmedAt = -9; // when the ball last sank too far
+    this.pushing = 0; // seconds a tap goes on lifting
+    this.burst = 0; // speed from a good release that is still to come
+    this.turning = 0; // how fast it turns right now, which eases towards that
+    this.freeSince = -9; // when the last bend ended
     this.hushed = 0; // speed at a bottom that is not told until it is no tap
     this.fumbled = false; // let go before the bottom: the next grab in the same fall has no edge
     this.kick = 1; // how much a skip pays, by how shallow it was
@@ -111,8 +119,11 @@ export class Run {
       if (!this.skipped && this.fell) this.pace = Math.min(f.mostPace, this.pace + f.fallPace * this.fell);
       this.bonus += Math.round(share * (2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
       const kick = 1 + (share * (f.surge * (this.skipped || !f.steep ? 1 : Math.max(this.edge, this.fell)) + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge : f.fallSurge * this.fell))) / this.speed;
-      this.vx *= kick;
-      this.vy *= kick;
+      if (f.glide) this.burst += (kick - 1) * this.speed; // comes in over a tenth of a second
+      else {
+        this.vx *= kick;
+        this.vy *= kick;
+      }
     } else {
       this.streak = 0;
       this.pace = good === false ? this.pace * (1 - f.paceBad) : Math.max(0, this.pace - f.paceHigh);
@@ -155,9 +166,16 @@ export class Run {
       this.vx *= k;
       this.vy *= k;
     }
+    if (this.burst > 1) {
+      const part = this.burst * Math.min(1, dt * 20), k = 1 + part / this.speed;
+      this.burst -= part;
+      this.vx *= k;
+      this.vy *= k;
+    }
     if (f.stride) this.stride += (this.longest - this.stride) * Math.min(1, dt * (this.longest > this.stride ? 3.5 : 6));
     const s = this.speed;
-    const top = this.topSpeed;
+    const top = this.topSpeed * (this.gliding ? f.glide.fast : 1);
+    if (this.gliding && s < top) this.vx += (top - this.vx) * Math.min(1, dt); // the glide carries you
     if (s > top && !(this.boost > 0) && !(this.thrown && this.vy > 0) && !(this.held && this.vy < 0)) { // a dive keeps everything it gains
       const k = 1 - (1 - top / s) * Math.min(1, f.fade * dt);
       this.vx *= k;
@@ -243,6 +261,11 @@ export class Run {
     if (this.held) return;
     this.held = true;
     this.heldAt = this.time;
+    if (this.feel.glide && !this.opening) {
+      if (this.gliding || (this.gentle && this.climb < this.feel.glide.up)) this.glide();
+      else if (this.climb < 0) this.hook(); // on the way up the rope waits
+      return;
+    }
     this.tapping = this.feel.tapTime > 0 && !this.opening && this.height < this.feel.tapNear;
     this.deep = this.vx * this.slope(this.x) - this.vy > this.feel.tapFall * this.pull;
     if (this.tapping && !this.falling) return; // on the way up the rope waits, so a tap too early does nothing
@@ -272,6 +295,66 @@ export class Run {
     this.hushed = 0;
     this.taps++;
     this.tell?.('lift', Math.min(1, this.taps / 8));
+  }
+
+  get climb() { return this.vy - this.vx * this.slope(this.x); } // upward speed, seen from the land
+  get gentle() { return this.height < this.feel.glide.near && this.climb > -this.feel.tapFall * this.pull; } // low, and not out of a real fall
+
+  // A tap: lifts at once, but as a push and not as a kick. Hurried taps lift
+  // little or nothing. Out of a fall one always catches the ball.
+  glide() {
+    if (this.gliding && this.pushing > 0) return; // still being lifted by the last tap
+    const { breath, push } = this.feel.glide, rested = Math.min(1, Math.max(0, (this.time - this.liftedAt) / breath - 0.5) * 2);
+    this.force = this.gliding ? rested : 1;
+    this.gliding = true;
+    this.lowest = -1;
+    this.hooked = this.diving = this.fumbled = false;
+    this.bending = this.hushed = 0;
+    this.liftedAt = this.time;
+    if (this.force < 0.3) return this.tell?.('slip', 0.5);
+    this.pushing = push;
+    this.taps++;
+    this.tell?.('lift', Math.min(1, this.taps / 8));
+  }
+
+  // Close to the land the ball sinks slowly and follows its shape. A tap is a
+  // small correction that does less the higher you are.
+  skate(dt) {
+    const f = this.feel, { near, sink, most, up } = f.glide, soft = f.glideSink;
+    let u = this.climb, h = this.height - BALL;
+    if (this.pushing > 0) {
+      const want = up * this.force * Math.max(0, 1 - h / near);
+      const stop = u < 0 ? u ** 2 / (2 * Math.max(8, h - 30)) : 0; // as hard as it takes to stay off the land
+      u = Math.max(u, Math.min(Math.max(want, 0), u + Math.max((want - u) / 0.1, stop) * dt));
+      if (u >= 0 || this.pushing > f.glide.push) this.pushing -= dt; // first the fall ends, then it lifts
+    } else u = Math.max(Math.min(u, -most * soft), u - sink * soft * dt);
+    h += u * dt;
+    if (h < 1 && this.pushing > 0) [h, u] = [1, Math.max(0, u)]; // a tap in time never touches down
+    this.x += this.dash * dt;
+    this.y = this.land.ground(this.x) + BALL + h;
+    this.vy = u + this.vx * this.slope(this.x);
+    if (this.bare && this.time - this.skimmedAt > f.glide.heal) this.bare = false;
+    if (h <= 0) this.skim();
+    else if (this.held && this.time - this.heldAt >= f.glide.hold) { // no tap: a swing
+      this.gliding = false;
+      this.hook();
+    }
+  }
+
+  // Sank too far. It costs what a scrape costs.
+  skim() {
+    const f = this.feel;
+    if (this.bare) return this.end();
+    this.tell?.('scrape', this.pace / f.mostPace);
+    this.pace *= f.scrape;
+    this.bare = this.pace < f.hitPace;
+    this.skimmedAt = this.time;
+    this.force = 1;
+    this.taps = this.streak = 0;
+    this.vx *= f.hitSpeed;
+    this.y = this.land.ground(this.x) + BALL + 1;
+    this.vy = this.vx * this.slope(this.x);
+    this.pushing = f.glide.push;
   }
 
   // Seconds before and after the touch in which a hold makes a skip.
@@ -425,7 +508,7 @@ export class Run {
     this.diving = false;
     this.rope = this.reach;
     this.swing = this.begin(this.rope);
-    if (!this.opening && !(this.tapping && this.falling) && this.trace(this.rope) > this.feel.diveTo) this.diving = true;
+    if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope) > this.feel.diveTo) this.diving = true;
     else this.catch();
     this.anchor();
     this.tell?.('hook', 0.5);
@@ -452,7 +535,8 @@ export class Run {
   dive(dt) {
     const f = this.feel;
     const was = this.speed, y = this.y;
-    this.vy = Math.max(this.vy - this.pull * f.diveWeight * dt, -1.3 * this.vx);
+    const weight = f.glide ? f.fallWeight + (f.diveWeight - f.fallWeight) * Math.min(1, (this.time - this.heldAt) / 0.15) : f.diveWeight;
+    this.vy = Math.max(this.vy - this.pull * weight * dt, -1.3 * this.vx);
     this.x += this.dash * dt;
     this.y += this.vy * dt;
     const fair = Math.sqrt(Math.max(1, was ** 2 + 2 * this.pull * f.fallWeight * (y - this.y))) / this.speed;
@@ -487,6 +571,14 @@ export class Run {
     }
     if (this.armed) { // let go before the touch: the skip still comes
       this.held = false;
+      return;
+    }
+    if (f.glide && !this.opening && (!this.hooked || this.lowest < 0)) { // before the bottom
+      this.held = false;
+      if (this.gliding) return;
+      if (this.hooked && this.height < f.glide.near) return this.glide(); // a tap out of a fall catches it
+      this.fumbled = this.hooked && f.oneGrab;
+      this.hooked = this.diving = false;
       return;
     }
     if (this.maybeTap) {
@@ -617,11 +709,16 @@ export class Run {
     const f = this.feel;
     const most = Math.sqrt(2 * this.pull * (f.lift[0] + (f.lift[1] - f.lift[0]) * Math.min(1, this.pace)));
     this.bend(Math.min(this.angle, Math.asin(Math.min(1, most / this.speed))));
+    if (f.glide) this.turning = this.bending = Math.max(9, this.bending);
     this.judge(good);
   }
 
   // Turns the path towards an angle, as smoothly as the rope did.
   bend(to) {
+    if (this.feel.glide && this.swing) { // goes on turning as fast as the rope did
+      const load = Math.min(1, this.swing.since / this.swing.load);
+      this.turning = (this.speed / this.rope) * load * load * (3 - 2 * load);
+    }
     this.bendTo = to;
     this.bending = Math.max(2, (this.speed / this.rope) * this.feel.bend);
   }
@@ -638,6 +735,7 @@ export class Run {
       if (this.skid <= 0) this.tumble();
       return;
     }
+    if (this.gliding) return this.skate(dt);
     if (this.diving) {
       this.dive(dt);
       this.anchor();
@@ -667,16 +765,22 @@ export class Run {
       }
     } else {
       if (this.bending) {
-        const now = Math.atan2(this.vy, this.vx), left = this.bendTo - now, most = this.bending * dt;
+        const now = Math.atan2(this.vy, this.vx), left = this.bendTo - now;
+        this.turning += (this.bending - this.turning) * Math.min(1, dt * 15);
+        const most = dt * (f.glide ? this.turning * Math.min(1, 0.15 + Math.abs(left) / 0.15) : this.bending); // eases in and out
         const s = this.speed, to = now + Math.max(-most, Math.min(most, left));
         this.vx = Math.cos(to) * s;
         this.vy = Math.sin(to) * s;
         if (Math.abs(left) <= most) {
           this.bending = 0;
           this.lifting = false;
+          this.freeSince = this.time;
         }
       } else if (this.held && !this.armed && !this.dug && (this.tapping ? this.falling || this.time - this.heldAt >= f.tapTime : this.vy < 0)) return this.hook(); // the rope let go, the thumb did not: it hooks again
-      else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      else if (f.glide) { // the weight comes on smoothly, after a release and over the top
+        const down = this.held ? 1 : Math.min(1, Math.max(0, -this.vy / (0.1 * this.pull)));
+        this.vy -= this.pull * (1 + (f.fallWeight - 1) * down) * Math.min(1, (this.time - this.freeSince) / 0.08) * dt;
+      } else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
       this.x += this.dash * dt;
       this.y += this.vy * dt;
     }

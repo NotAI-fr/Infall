@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.0 - 2026-12-26
+
+- Quieter: the start volume is about a third of what it was, and several sounds at once no longer add up
+- Volume, effects and wind sliders at the top of Tune, the same for every version
+- Glide, a new version next to Rush and the default. Near the land the ball sinks slowly along its shape, and a tap lifts it softly instead of kicking it up
+- Tapping too often lifts less each time, and a longer hold becomes a swing. Sinking too far scrapes, as a late hold does
+- In Glide, an early hold no longer yanks the ball down, the burst of a release comes in over a tenth of a second, and the weight comes on gradually
+- A Glide sink slider sets how fast the ball sinks
+- Rush, Break, Low and Fire play as before. Drops is off the page, and still in `game/feel.js`
+
 ## 0.26.0 - 2026-12-26
 
 - Break, a new version next to Rush: the same swing with a goal. Each floor ends in a bowl under a cracked ceiling, announced from far off by a shaft of light on the horizon

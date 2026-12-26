@@ -129,6 +129,13 @@ export const FEEL = {
   rush: false, // with posts, wind and spray that show the speed
   viewWide: 3300, // world units across an upright screen, always
   oneGrab: false, // letting go before the bottom costs the edge of the next swing, so tapping does not pay
+  // Glide: near the land the ball sinks slowly along its shape and taps push it back up.
+  // near: up to this height. sink: how fast it starts to sink, units per second squared. most: its fastest sinking
+  // up: upward speed a tap leads to, less the higher you are. push: seconds that takes. hold: from this many seconds on a tap is a swing
+  // breath: seconds between two taps for the full lift, half of it gives none
+  // fast: cruising speed while gliding, as a multiple, since it has no bursts. heal: seconds of clean gliding after which a touch no longer ends the run
+  glide: null,
+  glideSink: 1, // multiplies sink and most
   tapTime: 0, // a hold shorter than this many seconds is a tap, which lifts the ball a little; 0 turns taps off
   tapNear: 500, // only this near the land, and only while falling
   tapFall: 0.3, // out of a longer fall than this many seconds, a short hold past the bottom is still a swing
@@ -168,6 +175,14 @@ const RUSH = {
   rush: true, stride: 0.8, graze: true, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35, cool: 0.03, fullPace: 1, wakes: [0.35, 0.8, 1.35],
 };
 export const VERSIONS = {
+  // Rush, smoother: the burst of a good release comes in over a tenth of a second,
+  // an early hold no longer yanks the ball down, the rope takes the load more
+  // softly and the weight comes on gradually. The bounce is as high as in Rush.
+  Glide: {
+    ...RUSH, tapTime: 0, diveWeight: 2.6, ropeTight: 0.38,
+    cutAngle: 10.5, tapFall: 0.2, ropeGrip: 12400, ropeMax: 4200,
+    glide: { near: 480, sink: 950, most: 520, up: 560, push: 0.16, hold: 0.2, breath: 0.4, fast: 1.3, heal: 2.5 },
+  },
   Rush: RUSH,
   Break: { // Rush with a goal: every floor ends in a bowl under a cracked ceiling
     ...RUSH, floorSpeed: 330,
@@ -184,7 +199,7 @@ export const VERSIONS = {
   Fire: {}, // exactly 0.15.0
 };
 
-export const SHOWN = ['Rush', 'Break', 'Low', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Glide', 'Rush', 'Break', 'Low', 'Fire']; // the buttons between runs, the first one on at the start
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
@@ -196,6 +211,7 @@ export const SLIDERS = [
   { id: 'speed', name: 'Speed', min: 60, max: 200, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1 } },
   { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 } },
   { id: 'lift', name: 'Tap lift', min: 40, max: 200, scale: { tapLift: 1 }, needs: 'tapTime' },
+  { id: 'sink', name: 'Glide sink', min: 40, max: 250, scale: { glideSink: 1 }, needs: 'glide' },
   { id: 'burst', name: 'Burst', min: 0, max: 250, scale: { surge: 1, edgeSurge: 1 } },
   { id: 'camera', name: 'Zoom out', min: 60, max: 150, scale: { viewWide: 1, viewLow: 1, viewHigh: 1, ahead: 1 } },
 ];

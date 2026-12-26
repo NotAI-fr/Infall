@@ -272,7 +272,7 @@ export function draw(run, x, y, dt, state, best) {
   g.globalAlpha = 1;
 
   // Skimming tears up the land, more the closer and faster you are.
-  if (rush && state === 'play' && gap < 160) throwEarth(run, 1 + Math.round((run.dash / 5000) * (1 - gap / 160)), 200 + run.dash * 0.12);
+  if (rush && state === 'play' && gap < (run.gliding ? 90 : 160)) throwEarth(run, 1 + Math.round((run.dash / 5000) * (1 - gap / 160)), 200 + run.dash * 0.12);
   g.fillStyle = color[3];
   for (const b of bits) {
     if (b.life <= 0) continue;
@@ -292,6 +292,16 @@ export function draw(run, x, y, dt, state, best) {
     g.lineTo(sx(run.cx + x - run.x), sy(run.cy + y - run.y));
     g.stroke();
   }
+  if (run.pushing > 0 && run.gliding) { // a tap: a short pull on the rope
+    g.strokeStyle = WHITE;
+    g.lineWidth = 2;
+    g.globalAlpha = Math.min(1, run.pushing / 0.1);
+    g.beginPath();
+    g.moveTo(bx, by);
+    g.lineTo(bx + 46, by - 92);
+    g.stroke();
+    g.globalAlpha = 1;
+  }
   drawBall(g, { run, x, y, bx, by, r, dt, playing: state === 'play', sx, sy, flash: glow });
   if (breaks) drawShatter(g, dt);
   text(run, state, best);
@@ -308,6 +318,7 @@ function text(run, state, best) {
   if (state === 'ready') {
     const lines = ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
+    if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));
   } else g.fillText(state === 'dead' ? 'Tap to go again' : 'Hold to continue', w / 2, h * 0.88);
 }
