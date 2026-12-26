@@ -119,6 +119,10 @@ export const FEEL = {
   rush: false, // with posts, wind and spray that show the speed
   viewWide: 3300, // world units across an upright screen, always
   oneGrab: false, // letting go before the bottom costs the edge of the next swing, so tapping does not pay
+  tapTime: 0, // a hold shorter than this many seconds is a tap, which lifts the ball a little; 0 turns taps off
+  tapNear: 500, // only this near the land, and only while falling
+  tapFall: 0.3, // out of a longer fall than this many seconds, a short hold past the bottom is still a swing
+  tapLift: 0.2, // seconds the ball rises after a tap, the same at any speed
   traceRate: 50, // steps per second when a swing is worked out ahead; fast ones need more
   graze: false, // a hold that comes too late scrapes along the land for a share of the pace, and ends the run only with little pace left
   calm: 0, // low, even hills instead of the usual ones, this many times as long
@@ -147,7 +151,13 @@ const LOW = { // hold and let go, nothing else
 export const VERSIONS = {
   // The same bounce at every pace, but the faster you are, the more land each
   // one covers. Only late holds lead past full pace.
-  Rush: { ...LOW, rush: true, stride: 0.8, graze: true, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35, cool: 0.03, fullPace: 1, wakes: [0.35, 0.8, 1.35] },
+  // The base is David's own slider settings of 0.24.0, with a gentler turn
+  // upward (cutAngle was 16.15, bend 1.3, rest 0.9). Taps near the land keep it gliding.
+  Rush: {
+    ...LOW, startSpeed: 6160, topSpeed: 3872, paceSpeed: 4224, gravity: 5350, ropeGrip: 14045, ropeMax: 3705,
+    surge: 1650, edgeSurge: 3575, viewWide: 3366, cutAngle: 13.6, bend: 0.65, rest: 0.82, tapTime: 0.14,
+    rush: true, stride: 0.8, graze: true, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35, cool: 0.03, fullPace: 1, wakes: [0.35, 0.8, 1.35],
+  },
   Low: LOW, // what David tuned; leave it alone
   Core: { // shallow, tap; steep, swing
     swingKeeps: true, shapes: true, steep: 34, rest: 2, skipPause: 0.6, tumbleKeeps: 0.4,
@@ -163,12 +173,14 @@ export const SHOWN = ['Rush', 'Low', 'Drops', 'Fire']; // the buttons between ru
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
+// needs: a number without which the slider does nothing, and stays hidden.
 // Speed takes gravity and the rope along, so the beat of the swings stays.
 export const SLIDERS = [
   { id: 'weight', name: 'Weight', min: 50, max: 200, scale: { gravity: 1 } },
   { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 } },
   { id: 'speed', name: 'Speed', min: 60, max: 200, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1 } },
   { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 } },
+  { id: 'lift', name: 'Tap lift', min: 40, max: 200, scale: { tapLift: 1 }, needs: 'tapTime' },
   { id: 'burst', name: 'Burst', min: 0, max: 250, scale: { surge: 1, edgeSurge: 1 } },
   { id: 'camera', name: 'Zoom out', min: 60, max: 150, scale: { viewWide: 1, viewLow: 1, viewHigh: 1, ahead: 1 } },
 ];

@@ -59,6 +59,7 @@ function throwEarth(run, count, up) {
   }
 }
 export function razor(run, edge) { throwEarth(run, 8 + 10 * edge, 1300 * edge); }
+export function lift(run) { throwEarth(run, 6, 500); }
 export function scrape(run) { throwEarth(run, 40, 3200); }
 
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0 - 2026-12-26
+
+- Rush now has the numbers David tuned himself, saved in `versions/0.24.0-rush.js`. They are the new 100 of the sliders
+- A gentler bounce: the ball turns upward about a quarter less sharply after a swing and rises about 15 percent less
+- Taps: a short hold near the land, on the way down, lifts the ball a little for the same time at any speed. Good timing keeps it gliding just above the land. Taps keep the pace, only swings build it
+- A slider for the tap lift, shown where there are taps
+
 ## 0.24.0 - 2026-12-26
 
 - Low now has the numbers David tuned himself, saved in `versions/0.22.0-low.js`. They are the new 100 of the sliders

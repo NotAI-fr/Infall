@@ -19,6 +19,12 @@ export class Run {
     this.dug = false; // the hold that dug in is still down
     this.peak = 0; // highest point since the last bottom or touch
     this.fell = 0; // how deep a fall this swing came out of, 0 to 1
+    this.heldAt = -9; // when the thumb last came down,
+    this.tapping = false; // and whether a short hold will be a tap,
+    this.deep = false; // out of a real fall, where even a short hold past the bottom is a swing;
+    this.lifting = false; // which is now turning the ball upward
+    this.taps = 0; // in a row
+    this.hushed = 0; // speed at a bottom that is not told until it is no tap
     this.fumbled = false; // let go before the bottom: the next grab in the same fall has no edge
     this.kick = 1; // how much a skip pays, by how shallow it was
     this.floor = 1;
@@ -226,6 +232,10 @@ export class Run {
   press() {
     if (this.held) return;
     this.held = true;
+    this.heldAt = this.time;
+    this.tapping = this.feel.tapTime > 0 && !this.opening && this.height < this.feel.tapNear;
+    this.deep = this.vx * this.slope(this.x) - this.vy > this.feel.tapFall * this.pull;
+    if (this.tapping && !this.falling) return; // on the way up the rope waits, so a tap too early does nothing
     if (this.hooked) return; // the opening swing
     const rested = this.time - this.freeAt >= this.feel.skipRest;
     if (this.skid > 0) {
@@ -236,6 +246,22 @@ export class Run {
       if (spot && !(spot.steep && this.late <= 1)) this.arm();
       else this.hook();
     }
+  }
+
+  get maybeTap() { return this.tapping && this.time - this.heldAt < this.feel.tapTime && !(this.deep && this.lowest >= 0); } // while held
+  get falling() { return !this.lifting && this.vy < this.vx * this.slope(this.x); } // towards the land
+
+  // A tap: up a little at once, for the same time at any speed. It keeps the
+  // speed and the pace, but builds neither.
+  lift() {
+    const f = this.feel, land = Math.atan(this.slope(this.x + this.dash * 0.1)), now = Math.atan2(this.vy, this.vx);
+    this.bendTo = land + Math.atan((this.pull * f.tapLift) / this.speed);
+    this.bending = Math.max(2, (this.bendTo - now) / 0.06);
+    this.lifting = true;
+    this.fumbled = false;
+    this.hushed = 0;
+    this.taps++;
+    this.tell?.('lift', Math.min(1, this.taps / 8));
   }
 
   // Seconds before and after the touch in which a hold makes a skip.
@@ -316,7 +342,7 @@ export class Run {
 
   // On the rope, moving along the land, at this speed.
   along(speed) {
-    this.armed = this.diving = this.scraped = this.skipped = false;
+    this.armed = this.diving = this.scraped = this.skipped = this.tapping = false;
     this.skid = this.bending = 0;
     this.hooked = true;
     this.tight = 1;
@@ -336,9 +362,14 @@ export class Run {
     const { feel: f, swing } = this;
     this.into = this.incidence;
     this.y = this.land.ground(this.x) + BALL;
-    if (this.opening || !(f.skip || (f.graze && this.hooked))) return this.end();
+    if (this.opening || !(f.skip || this.lifting || (f.graze && this.hooked))) return this.end();
     if (this.armed) return this.skip();
     const land = Math.atan(this.slope(this.x)), s = this.speed;
+    if (this.lifting) { // a tap in time never touches down
+      this.vx = Math.cos(land) * s;
+      this.vy = Math.sin(land) * s;
+      return;
+    }
     if (this.hooked && this.time < this.sure) {
       swing.angle = Math.max(swing.angle, land);
       return;
@@ -377,14 +408,14 @@ export class Run {
 
   hook() {
     this.pay();
-    this.skipped = this.scraped = false;
+    this.skipped = this.scraped = this.lifting = false;
     this.hooked = true;
     this.lowest = -1;
     this.bending = 0;
     this.diving = false;
     this.rope = this.reach;
     this.swing = this.begin(this.rope);
-    if (!this.opening && this.trace(this.rope) > this.feel.diveTo) this.diving = true;
+    if (!this.opening && !(this.tapping && this.falling) && this.trace(this.rope) > this.feel.diveTo) this.diving = true;
     else this.catch();
     this.anchor();
     this.tell?.('hook', 0.5);
@@ -448,7 +479,10 @@ export class Run {
       this.held = false;
       return;
     }
-    if (this.hooked && !this.diving && this.lowest >= 0) {
+    if (this.maybeTap) {
+      if (this.hooked) this.lift();
+    } else if (this.hooked && !this.diving && this.lowest >= 0) {
+      this.taps = 0;
       const land = Math.atan(this.slope(this.x + this.dash * 0.15));
       const past = (this.angle - land) * DEG;
       if (past < f.cutWindow) {
@@ -546,6 +580,7 @@ export class Run {
       this.vy = Math.sin(o.angle) * o.speed;
       this.anchor();
       if (this.lowest < 0 && this.angle >= 0) this.bottom(o.speed);
+      if (this.hushed && this.time - this.heldAt >= f.tapTime) this.boom(this.hushed);
       if (this.hooked && this.angle * DEG > f.letGoAngle) {
         this.hooked = false;
         if (f.ceiling) this.launch();
@@ -560,13 +595,22 @@ export class Run {
         const s = this.speed, to = now + Math.max(-most, Math.min(most, left));
         this.vx = Math.cos(to) * s;
         this.vy = Math.sin(to) * s;
-        if (Math.abs(left) <= most) this.bending = 0;
-      } else if (this.held && !this.armed && !this.dug && this.vy < 0) return this.hook(); // the rope let go, the thumb did not: it hooks again
+        if (Math.abs(left) <= most) {
+          this.bending = 0;
+          this.lifting = false;
+        }
+      } else if (this.held && !this.armed && !this.dug && (this.tapping ? this.falling || this.time - this.heldAt >= f.tapTime : this.vy < 0)) return this.hook(); // the rope let go, the thumb did not: it hooks again
       else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
       this.x += this.dash * dt;
       this.y += this.vy * dt;
     }
     if (this.height <= BALL) this.touch();
+  }
+
+  boom(speed) {
+    this.hushed = 0;
+    this.tell?.('bottom', Math.min(1, speed / 3500));
+    if (this.edge >= this.feel.razor) this.tell?.('razor', this.edge);
   }
 
   bottom(speed) {
@@ -582,8 +626,8 @@ export class Run {
     }
     if (this.fumbled) this.edge = 0;
     this.fumbled = false;
-    this.tell?.('bottom', Math.min(1, speed / 3500));
-    if (this.edge >= f.razor) this.tell?.('razor', this.edge);
+    if (this.maybeTap) this.hushed = speed; // it may still be a tap
+    else this.boom(speed);
     if (this.opening) {
       this.opening = false;
       if (!this.held) this.release();
