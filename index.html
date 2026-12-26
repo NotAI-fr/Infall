@@ -24,12 +24,22 @@ button#done{background:var(--ink);color:var(--bg)}
 #choice[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
 #choice button{padding:4px;border-color:#fff;background:#000c;color:#fff;font-weight:700;touch-action:manipulation}
 #choice [aria-pressed=true]{background:#fff;color:#000;box-shadow:0 0 0 2px #000}
-@media(prefers-reduced-motion:reduce){#panel,#panel.open,#choice,#choice[inert]{transition:none}}
+#look{position:fixed;top:158px;left:50%;translate:-50% 0;padding:4px 20px;border-color:#fff;background:#000c;color:#fff;font-weight:700;white-space:nowrap;touch-action:manipulation;transition:opacity .18s,visibility 0s}
+#look[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
+#looks{position:fixed;inset:auto 0 0;display:grid;gap:8px;max-width:440px;margin:0 auto;padding:12px 12px max(12px,env(safe-area-inset-bottom));max-height:calc(100% - 214px);overflow-y:auto;background:#0b0b0d;color:#fff;border-radius:16px 16px 0 0;visibility:hidden;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
+#looks.open{visibility:visible;transform:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+#looks button{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:4px 16px;border-color:#fff;font-weight:700;touch-action:manipulation}
+#looks small{font-size:15px;font-weight:500;text-align:right}
+#looks [aria-pressed=true]{background:#fff;color:#000}
+#looks [aria-disabled=true]{border:2px dashed #fff8}
+@media(prefers-reduced-motion:reduce){#panel,#panel.open,#choice,#choice[inert],#look,#look[inert],#looks,#looks.open{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Swing. Hold to swing, let go just past the bottom to stay low and fast."></canvas>
 <div id="choice" role="group" aria-label="Version"></div>
+<button id="look" aria-expanded="false" aria-controls="looks">Look</button>
+<div id="looks" role="group" aria-label="Looks" inert></div>
 <section id="panel" aria-label="Feel settings" inert>
   <div id="sliders"></div>
   <div><button id="reset">Reset</button><button id="copy">Copy</button><button id="done">Done</button></div>

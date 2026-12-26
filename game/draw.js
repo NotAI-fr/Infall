@@ -2,6 +2,7 @@
 import { BALL } from './run.js';
 import { HEAT, CORE } from './heat.js';
 import { ZONES, GRID, BLEND } from './land.js';
+import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
 const SHAPES = [ // outlines of the distant hills
   (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
@@ -27,6 +28,11 @@ const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
 let w = 0, h = 0; // size in CSS pixels
 let detail = Math.min(2, window.devicePixelRatio || 1);
+
+// An earned look replaces the background, the land and the trail, and gives the
+// colours of all the rest. null is the plain look, drawn here.
+let look = null;
+export const setLook = (l) => { look = l; lookKey = ''; };
 
 let zoom = 2000; // world units across the screen
 let near = 0; // how far the view has dived in, 0 to 1
@@ -54,7 +60,7 @@ let sun = [0, 0, 0];
 let hills = [1, 0, 0];
 let stars = 0;
 
-function setLook(course, x) {
+function setColors(course, x) {
   const at = course.zoneAt(x);
   const before = course.zones[course.zones.indexOf(at) - 1] || at;
   const t = Math.round(Math.min(1, Math.max(0, (x - at.x) / BLEND)) * 100) / 100;
@@ -114,6 +120,7 @@ export function resetView(run) {
   cruise = run.vx;
   ahead = punch = over = burn = gust = 0;
   ripple = 9;
+  clearStage();
 }
 export const jolt = (size) => { shake = size; };
 // The bottom of a swing on the edge: the land bursts up behind the ball.
@@ -127,6 +134,7 @@ export function razor(run, edge) {
 export function glint(run, edge) {
   punch = 0.4 + edge;
   kick = edge;
+  pulse(run, 0.5 + 0.5 * edge);
   const n = 4 + Math.round(8 * edge);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283;
@@ -164,6 +172,7 @@ export function scrape(run) {
 export function tumble(run, lost) {
   shake = 14;
   punch = 0;
+  goOut(0.5 + 0.5 * lost);
   for (let i = 0; i < 20 + 30 * lost; i++) throwBit(run.x, run.y, run.vx * (0.4 + 1.3 * Math.random()), 2600 * Math.random() - 300, i % 4 > 0);
 }
 
@@ -228,27 +237,9 @@ export function draw(run, x, y, dt, state, best) {
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
 
-  setLook(course, x + 500);
   g.setTransform(detail, 0, 0, detail, 0, 0);
-  g.fillStyle = sky;
-  g.fillRect(0, 0, w, h);
-  if (stars > 0) {
-    g.fillStyle = WHITE;
-    g.globalAlpha = stars * 0.7;
-    for (let i = 0; i < 26; i++) {
-      const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
-      g.fillRect(px, hash(i + 40) * h * 0.5, 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
-    }
-    g.globalAlpha = 1;
-  }
-  g.fillStyle = color[2];
-  const size = Math.min(w, h);
-  dot(w * sun[0], h * sun[1] + lift * k * 0.1, size * sun[2]);
-
-  g.fillStyle = color[3];
-  ridge(left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
-  g.fillStyle = color[4];
-  ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
+  if (look) paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
+  else drawBack(course, x, left, k);
 
   // Past full pace the world goes dark and the edge of the land lights up.
   if (over > 0.02) {
@@ -268,14 +259,17 @@ export function draw(run, x, y, dt, state, best) {
   g.setLineDash([]);
   g.globalAlpha = 1;
 
-  drawLand(course, run.speed, left, right, k, sx, sy);
+  if (look) paintLand(g, look);
+  else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
   if (state === 'play') drawSkip(run, course, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
   const by = sy(y);
-  drawTrail(run, x, y, dt, state, k, sx, sy);
+  remember(x, y, dt, state);
+  if (look) paintTrail(g, look);
+  else drawTrail(run, x, y, k, sx, sy);
   drawFire(run, x, y, k, sx, sy);
   drawBits(run, dt, state, k, sx, sy);
 
@@ -293,6 +287,29 @@ export function draw(run, x, y, dt, state, best) {
   g.fill();
 
   drawText(run, state, best);
+}
+
+function drawBack(course, x, left, k) {
+  setColors(course, x + 500);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  if (stars > 0) {
+    g.fillStyle = WHITE;
+    g.globalAlpha = stars * 0.7;
+    for (let i = 0; i < 26; i++) {
+      const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
+      g.fillRect(px, hash(i + 40) * h * 0.5, 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+    }
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = color[2];
+  const size = Math.min(w, h);
+  dot(w * sun[0], h * sun[1] + lift * k * 0.1, size * sun[2]);
+
+  g.fillStyle = color[3];
+  ridge(left * 0.02, 170, h * 0.66 + lift * k * 0.2, h * 0.17);
+  g.fillStyle = color[4];
+  ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
 }
 
 function drawRope(run, bx, by, state, k, sx, sy, pull) {
@@ -472,7 +489,8 @@ function drawWind(run, k, left) {
   g.globalAlpha = 1;
 }
 
-function drawTrail(run, x, y, dt, state, k, sx, sy) {
+// Where the ball came from. The fire follows it in every look.
+function remember(x, y, dt, state) {
   trailWait += dt;
   if (state === 'play' && trailWait > 0.016) {
     trailWait = 0;
@@ -480,6 +498,9 @@ function drawTrail(run, x, y, dt, state, k, sx, sy) {
     trailY[trailAt] = y;
     trailAt = (trailAt + 1) % TRAIL;
   }
+}
+
+function drawTrail(run, x, y, k, sx, sy) {
   // Longer, wider and brighter with every clean catch in a row.
   const heat = Math.min(1, run.pace);
   const from = Math.floor((1 - heat) * 12);

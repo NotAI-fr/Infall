@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 - 2026-12-26
+
+- Five looks to earn, worn between runs: Echo, Storm, Exposure, Grid and Invert. Dusk, the plain one, is on from the start
+- None of them blinds: large areas stay dark, only thin things are bright, and nothing flashes over the whole screen
+- The world shows how fast you are: it takes the colour of the fire, and each stage sends a wave through it. Losing pace puts it out
+- The rope, the line ahead, the lit ground, the fire and the ball are the same in every look
+
 ## 0.15.0 - 2026-12-26
 
 - Fire is back, as what being fast looks like. No heat, streak or timer of its own: it follows the pace you built
