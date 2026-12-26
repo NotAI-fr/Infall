@@ -9,8 +9,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Rush'; // and which version
-const bare = ['Rush', 'Break', 'Low'].includes(version); // no looks, skips or fire
+const version = process.env.VERSION || 'Glide'; // and which version
+const bare = ['Glide', 'Rush', 'Break', 'Low'].includes(version); // no looks, skips or fire
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -83,7 +83,7 @@ try {
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
       const want = r.held
-        ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
+        ? r.gliding || r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
@@ -92,14 +92,14 @@ try {
     }, 8);
   });
   await startBot();
-  if (version === 'Rush') { // real taps near the land lift the ball
+  if (['Glide', 'Rush'].includes(version)) { // real taps near the land lift the ball
     const taps = await page.evaluate(async () => {
       const c = document.getElementById('game'), send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
       clearInterval(window.bot);
       const { run } = window.swing;
       const start = performance.now();
-      while (performance.now() - start < 6000 && run.taps < 3 && !run.dead) {
-        if (!run.held && run.falling && run.height < 330 && !run.opening) {
+      while (performance.now() - start < 6000 && run.taps < 5 && !run.dead) {
+        if (!run.held && (run.gliding ? run.climb < 0 && run.height < 240 : run.falling && run.height < 330) && !run.opening) {
           send('pointerdown');
           await new Promise((ok) => setTimeout(ok, 70));
           send('pointerup');
@@ -140,7 +140,7 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > ({ Rush: 0.11, Break: 0.11, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it, and David chose the close view of Rush
+  assert.ok(result.flight.secondsAhead > ({ Glide: 0.11, Rush: 0.11, Break: 0.11, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it, and David chose the close view of Rush
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
@@ -149,7 +149,7 @@ try {
   await page.waitForTimeout(600);
   if (bare) {
     assert.equal(await page.evaluate(() => document.getElementById('look').inert), true, 'the bare view has no looks');
-    await page.locator('#choose-Drops').tap();
+    await page.locator('#choose-Fire').tap();
   }
   // An earned look can be put on, and is still on after a reload (checked at the end).
   await page.evaluate(() => { const { wardrobe, run } = window.swing; wardrobe.check(Object.create(run, { skips: { value: 6 } })); });

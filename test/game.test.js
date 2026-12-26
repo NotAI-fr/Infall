@@ -114,7 +114,7 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
-    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe > hurried, // in Core the fall pays, not the edge
+    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.glide ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide; in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
 });
@@ -579,4 +579,53 @@ test('Break: the light is far off long before the bowl, and there is time to swi
     const { bowl } = r.land;
     if (bowl.to) assert.ok((bowl.to - bowl.from) / (r.topSpeed * r.longest) > 1.5);
   } });
+});
+
+const GLIDE = { ...FEEL, ...VERSIONS.Glide };
+// Swings until there is some pace, then glides on taps at this height, or at this beat.
+const glider = (when, length = 0.1) => {
+  let on = false;
+  return {
+    hold: (r, off, free) => { if (r.pace > 0.6) on = true; return on && r.gliding ? when(r, free) : timed(0.12).hold(r, off, free); },
+    go: (r, held) => (on ? held > length : r.lowest >= 0 && r.angle > 0.12),
+  };
+};
+const low = (r) => r.climb < 0 && r.height < BALL + 130;
+// The hardest vertical pull after 6 seconds, as a multiple of gravity.
+const pulls = (feel, thumb) => {
+  const list = [];
+  let before = 0;
+  play(feel, 2, thumb, { maxTime: 25, watch: (r) => { if (r.time > 6) list.push(Math.abs(r.climb - before) * 240 / r.pull); before = r.climb; } });
+  return Math.max(...list);
+};
+test('Glide: taps in time ride low over the land, softly and for as long as you like', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const heights = [], sinks = [];
+    const run = play(GLIDE, seed, glider(low), { maxTime: 40, watch: (r) => { if (r.gliding && r.taps > 2) { heights.push(r.height - BALL); sinks.push(Math.abs(r.climb)); } } });
+    assert.ok(!run.dead && run.pace > 0.5 && heights.length > 5000, `${seed}: ${run.time} ${run.pace}`);
+    assert.ok(Math.max(...heights) < 480 && Math.max(...sinks) < 700, `${Math.max(...heights)} ${Math.max(...sinks)}`);
+  }
+  assert.ok(pulls(GLIDE, glider(low)) < pulls(RUSH, glider(low)));
+});
+test('Glide: timing matters: hurried or missing taps let the ball sink onto the land', () => {
+  for (const thumb of [glider((r, free) => free > 0.06, 0.05), glider(() => false)]) {
+    let scrapes = 0;
+    const run = play(GLIDE, 2, thumb, { maxTime: 40, watch: (r) => { r.tell ||= (event) => { if (event === 'scrape') scrapes++; }; } });
+    assert.ok(scrapes > 0 && run.pace < 0.6);
+  }
+});
+test('Glide: no jerk at a good release and no yank down at an early hold', () => {
+  const early = { hold: (r) => r.vy < 0, go: (r) => r.lowest >= 0 && r.angle > 0.12 };
+  for (const thumb of [timed(0.24), early]) assert.ok(pulls(GLIDE, thumb) < 8 && pulls(GLIDE, thumb) < pulls(RUSH, thumb) * 0.7, `${pulls(GLIDE, thumb)} ${pulls(RUSH, thumb)}`);
+});
+test('Glide: a longer hold is a swing, only swings build speed, and sloppy thumbs never stall', () => {
+  const run = play(GLIDE, 1, glider(low), { maxTime: 12 });
+  if (!run.gliding) until(run, (r) => r.gliding);
+  run.release();
+  run.press();
+  until(run, (r) => r.hooked);
+  assert.ok(run.hooked && !run.gliding);
+  const score = (thumb) => total(GLIDE, thumb, { maxTime: 30 }, (r) => r.score);
+  assert.ok(score(glider(low)) < score(timed(0.12)) * 0.8);
+  for (const name of Object.keys(SLOPPY)) play(GLIDE, 3, SLOPPY[name], { maxTime: 20, watch: (r) => { assert.ok(r.vx > 1000 && Number.isFinite(r.y), name); } });
 });

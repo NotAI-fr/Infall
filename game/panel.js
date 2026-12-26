@@ -1,7 +1,37 @@
 // The sliders. They work while the game runs, and are remembered on this device.
 import { FEEL, SLIDERS, VERSIONS, tune } from './feel.js';
+import { VOLUMES, setVolume } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
+
+function slider(box, name, range) {
+  const label = document.createElement('label'), value = document.createElement('output'), input = document.createElement('input');
+  Object.assign(input, { type: 'range', step: 5, ...range });
+  label.append(name, value, input);
+  $(box).append(label);
+  return { label, value, input };
+}
+
+// Volume is the same in every version, so Reset and Copy leave it alone.
+function setupVolume() {
+  const key = 'swing.volume';
+  let set = {};
+  try { set = JSON.parse(localStorage.getItem(key)) || {}; } catch { /* nothing saved */ }
+  for (const { id, name, start } of VOLUMES) {
+    const { value, input } = slider('volumes', name, { id, min: 0, max: 100 });
+    const use = (level) => {
+      value.textContent = level;
+      setVolume(id, level);
+    };
+    input.value = Number.isFinite(set[id]) ? set[id] : start;
+    use(Number(input.value));
+    input.addEventListener('input', () => {
+      set[id] = Number(input.value);
+      use(set[id]);
+      try { localStorage.setItem(key, JSON.stringify(set)); } catch { /* storage is off */ }
+    });
+  }
+}
 
 // resized() is called when the panel has taken or given back its part of the
 // screen. Returns use(name), which loads a version with its sliders into feel.
@@ -12,10 +42,7 @@ export function setupPanel(feel, resized) {
   let version = '';
   const key = () => `swing.tune.25.${version}`;
   const rows = SLIDERS.map(({ id, name, min, max, needs }) => {
-    const label = document.createElement('label'), value = document.createElement('output'), input = document.createElement('input');
-    Object.assign(input, { type: 'range', id, min, max, step: 5 });
-    label.append(name, value, input);
-    $('sliders').append(label);
+    const { label, value, input } = slider('sliders', name, { id, min, max });
     input.addEventListener('input', () => {
       set[id] = Number(input.value);
       undo = null;
@@ -23,6 +50,7 @@ export function setupPanel(feel, resized) {
     });
     return { id, name, input, value, label, needs };
   });
+  setupVolume();
   const at = (id) => set[id] ?? 100;
 
   function apply() {

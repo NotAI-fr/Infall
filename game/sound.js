@@ -1,11 +1,40 @@
 // Simple sounds made in code (no audio files) and vibration.
-let ctx, out, wind, windTone;
+let ctx, out, effects, air, wind, windTone;
+
+// The volume sliders, 0 to 100. Volume is for everything, the others only turn
+// their own part down.
+export const VOLUMES = [
+  { id: 'volume', name: 'Volume', start: 50 },
+  { id: 'effects', name: 'Effects', start: 100 },
+  { id: 'wind', name: 'Wind', start: 100 },
+];
+const volume = Object.fromEntries(VOLUMES.map(({ id, start }) => [id, start]));
+const LOUDEST = 0.6;
+const gainOf = (id) => (volume[id] / 100) ** 2; // squared, because that is how ears hear it
+function mix() {
+  if (!ctx) return;
+  for (const [node, level] of [[out, LOUDEST * gainOf('volume')], [effects, gainOf('effects')], [air, gainOf('wind')]]) node.gain.setTargetAtTime(level, ctx.currentTime, 0.02);
+}
+export function setVolume(id, level) {
+  volume[id] = level;
+  mix();
+}
 
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   out = ctx.createGain();
-  out.gain.value = 0.5;
-  out.connect(ctx.destination);
+  out.gain.value = LOUDEST * gainOf('volume');
+  const limit = ctx.createDynamicsCompressor(); // several sounds at once stay about as loud as one
+  limit.threshold.value = -12;
+  limit.ratio.value = 8;
+  limit.attack.value = 0.002;
+  limit.connect(out).connect(ctx.destination);
+  effects = ctx.createGain();
+  effects.gain.value = gainOf('effects');
+  effects.connect(limit);
+  air = ctx.createGain();
+  air.gain.value = gainOf('wind');
+  air.connect(limit);
 
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = noise.getChannelData(0);
@@ -18,7 +47,7 @@ function build() {
   windTone.frequency.value = 200;
   wind = ctx.createGain();
   wind.gain.value = 0;
-  source.connect(windTone).connect(wind).connect(out);
+  source.connect(windTone).connect(wind).connect(air);
   source.start();
 }
 
@@ -40,7 +69,7 @@ function tone(type, from, to, length, volume) {
   osc.frequency.exponentialRampToValueAtTime(to, t + length);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.001, t + length);
-  osc.connect(gain).connect(out);
+  osc.connect(gain).connect(effects);
   osc.start(t);
   osc.stop(t + length);
 }
