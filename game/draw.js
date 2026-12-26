@@ -24,7 +24,6 @@ const LOOK = {
 };
 const SUN = { dunes: [0.7, 0.42, 0.17], canyon: [0.3, 0.2, 0.09], peaks: [0.62, 0.5, 0.22], descent: [0.75, 0.16, 0.07] };
 const WHITE = '#fff';
-const BALL_AT = 0.18; // where the ball sits, as a share of the width
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
@@ -43,7 +42,9 @@ let kick = 0; // the same for its release
 let cruise = 0; // the speed the camera has got used to
 let ahead = 0; // how far the ball has run ahead of the camera
 let catchUp = 0; // how far the camera has made up for that
-let ripple = 9; // seconds since the last skip,
+let ripple = 9;
+// seconds since the last skip,
+let rippleSize = 1; // how far its wave runs,
 let rippleX = 0; // and where it was
 let burn = 0; // the stage of the fire, eased
 let over = 0; // pace past full, eased
@@ -147,6 +148,7 @@ export function skip(run, chain) {
   punch = 0.8 + 0.6 * chain;
   shake = 9;
   ripple = 0;
+  rippleSize = 1;
   rippleX = run.x;
   for (let i = 0; i < 24; i++) {
     const back = i % 2 ? 1 : 0.35;
@@ -155,6 +157,7 @@ export function skip(run, chain) {
 }
 // A skip out of a throw: more earth, and the ball flares.
 export function blow(run, hard) {
+  rippleSize = 1.8 + hard;
   shake = 9 + 6 * hard;
   punch = 1.2 + 0.6 * hard;
   for (let i = 0; i < 24 * hard; i++) throwBit(run.x, run.y - BALL, run.vx * (0.3 + 0.6 * Math.random()), 900 + 2800 * Math.random(), i % 3 > 0);
@@ -237,10 +240,10 @@ export function draw(run, x, y, dt, state, best) {
   // The view breathes with every swing. In flight it opens, so you see where
   // you come down. On the rope it dives in at the land, and the ground tears past.
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
-  const wide = Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.vx * f.ahead * (1 - 0.15 * over)) / (0.96 - BALL_AT));
+  const wide = Math.min(f.viewMost, Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.dash * f.ahead * (1 - 0.15 * over)) / (0.96 - f.ballAt)));
   // A drop ahead: the view opens and looks down before the ball gets there.
   const drop = course.falls.at(-1);
-  const soon = drop && x < drop.to && drop.from - x < run.vx * 1.3 ? 1 : 0;
+  const soon = drop && x < drop.to && drop.from - x < run.dash * 1.3 ? 1 : 0;
   brink += (soon - brink) * ease(3);
   const wider = 1 + 0.18 * brink + (course.drops ? 0.5 * Math.min(1, Math.max(0, run.height - 2700) / 3300) : 0);
   zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 9 : 2.5);
@@ -261,8 +264,8 @@ export function draw(run, x, y, dt, state, best) {
 
   // The camera is slow to follow a change of speed, so a surge carries the
   // ball across the screen before the view catches up.
-  cruise += (run.vx - cruise) * ease(1.1);
-  ahead += (Math.max(-0.05, Math.min(0.2, (run.vx - cruise) / 7000)) - ahead) * ease(9);
+  cruise += (run.dash - cruise) * ease(1.1);
+  ahead += (Math.max(-0.05, Math.min(0.2, (run.dash - cruise) / 7000)) - ahead) * ease(9);
 
   const k = Math.min(w / zoom, h / 2500) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
   fear += (run.danger - fear) * ease(4);
@@ -270,13 +273,13 @@ export function draw(run, x, y, dt, state, best) {
   // The ball moves over a little to show what is behind it.
   // A burst throws the ball forward on screen, away from the camera. Once the rope
   // lets go, the camera gets in front again, so the next touch is never a surprise.
-  const lunge = BALL_AT + 0.07 * fear + ahead * (1 - 0.5 * near);
-  const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.vx * k) / w;
+  const lunge = f.ballAt + 0.07 * fear + ahead * (1 - 0.5 * near);
+  const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
   catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) - catchUp) * ease(10);
   const left = x - (w / k) * (lunge - catchUp);
   const right = left + w / k;
   seen.wide = w / k;
-  seen.ahead = (right - x) / Math.max(300, run.vx);
+  seen.ahead = (right - x) / Math.max(300, run.dash);
   const base = h * (0.74 - 0.14 * brink) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
@@ -305,16 +308,19 @@ export function draw(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
 
+  if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
+  if (f.posts) drawMarks(run, left, right, k, sx, sy);
   drawScorch(g, k, sx, sy, (wx) => course.ground(wx));
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
   const coming = !(run.held || run.skid > 0 || run.vy > 300);
   const spot = state === 'play' && coming ? run.landing(f.steep ? 1.1 : 0.7) : null;
-  if (state === 'play') drawSkip(run, spot, course, k, sx, sy);
+  if (state === 'play') drawSkip(run, f.spot ? null : spot, course, k, sx, sy);
+  if (f.spot && state !== 'dead') drawShadow(run, x, y, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
@@ -418,11 +424,65 @@ function drawChaser(run, bx) {
   g.stroke();
 }
 
+// Posts behind the land and bold marks in it. They stand still in the world,
+// so they pass exactly as fast as the ball goes.
+function drawPosts(run, left, right, k, sx, sy) {
+  const gap = 1500, smear = run.dash * 0.012;
+  g.fillStyle = color[6];
+  g.globalAlpha = 0.55; // behind the ball, not in its way
+  for (let n = Math.floor(left / gap); n * gap < right; n++) {
+    const at = (n + 0.5 * hash(n)) * gap, y = run.land.ground(at) - 30, tall = 330 + 330 * hash(n + 0.4);
+    g.fillRect(sx(at), sy(y + tall), (26 + smear) * k, tall * k);
+  }
+  g.globalAlpha = 1;
+}
+function drawMarks(run, left, right, k, sx, sy) {
+  const gap = 520;
+  g.fillStyle = color[6];
+  g.beginPath();
+  for (let n = Math.floor(left / gap); n * gap < right; n++) {
+    const at = (n + 0.6 * hash(n + 0.2)) * gap, long = 130 + 260 * hash(n + 0.6), deep = 70 + 60 * hash(n + 0.9);
+    const a = run.land.ground(at), b = run.land.ground(at + long);
+    g.moveTo(sx(at), sy(a - 6));
+    g.lineTo(sx(at + long), sy(b - 6));
+    g.lineTo(sx(at + long - 90), sy(b - deep));
+    g.lineTo(sx(at - 60), sy(a - deep));
+  }
+  g.fill();
+}
+// Always straight under the ball: wide and faint from high up, small and dense
+// near the land. White while a tap skips.
+function drawShadow(run, x, y, k, sx, sy) {
+  const up = Math.max(0, y - run.land.ground(x) - BALL), near = Math.exp(-up / 700);
+  const now = run.skid > 0 || run.armed || (!run.hooked && run.vy < 0 && up < 1600 && run.landing(run.window.early));
+  const half = (now ? 1.5 : 1.3 + 3 * (1 - near)) * BALL;
+  g.strokeStyle = now ? WHITE : color[7];
+  g.globalAlpha = now ? 1 : 0.25 + 0.6 * near;
+  g.lineWidth = now ? 7 : 3 + 3 * near;
+  surface(run.land, x - half, x + half, k, sx, sy);
+  g.globalAlpha = 1;
+}
+// Heavy: it drops, and no rope holds it yet.
+function drawDrop(run, bx, by, k) {
+  const s = run.speed, dx = run.dash / s, dy = -run.vy / s;
+  g.strokeStyle = WHITE;
+  g.lineWidth = 2;
+  g.globalAlpha = 0.75;
+  g.beginPath();
+  for (const side of [-1.5, -0.5, 0.5, 1.5]) {
+    const off = side * BALL * 0.8 * k, long = (side % 1 ? 300 - 70 * Math.abs(side) : 0) * k, from = 95 * k;
+    g.moveTo(bx - dx * from - dy * off, by - dy * from + dx * off);
+    g.lineTo(bx - dx * (from + long) - dy * off, by - dy * (from + long) + dx * off);
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+}
 function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const f = run.feel;
-  if (run.hooked || run.armed) {
+  if (f.signs && run.diving) return drawDrop(run, bx, by, k);
+  if (run.hooked || (run.armed && !f.signs)) {
     // The rope lights up while letting go would cut the upward arc.
-    const land = Math.atan(run.land.slopeAt(run.x + run.vx * 0.15));
+    const land = Math.atan(run.land.slopeAt(run.x + run.dash * 0.15));
     const cut = run.lowest >= 0 && ((run.angle - land) * 180) / Math.PI < f.cutWindow;
     g.strokeStyle = cut ? color[7] : WHITE;
     g.lineWidth = 2 + pull * 0.7 + (cut ? 2 : 0);
@@ -505,11 +565,12 @@ function drawEdge(course, left, right, k, sx, sy) {
 // From the last skip, a wave runs along the land to both sides.
 function drawSkip(run, spot, course, k, sx, sy) {
   if (ripple < 0.5) {
-    const t = ripple / 0.5;
-    g.strokeStyle = WHITE;
-    g.lineWidth = 5 * (1 - t);
+    const t = ripple / 0.5, big = run.feel.signs ? rippleSize : 1;
+    g.strokeStyle = big > 1 ? HEAT[Math.max(0, run.stage - 1)] : WHITE; // a throw that paid runs further, in the colour of the fire
+    g.lineWidth = 5 * big * (1 - t);
     for (const side of [-1, 1]) {
-      const at = rippleX + side * 1400 * t;
+      // Ahead it runs away from the ball, or a fast one would outrun it.
+      const at = rippleX + (side > 0 && run.feel.signs ? run.dash * ripple : 0) + side * 1400 * big * t;
       surface(course, at - 260, at + 260, k, sx, sy, 60 * (1 - t) * k);
     }
   }

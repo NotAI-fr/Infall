@@ -9,14 +9,14 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Fire'; // and which version
-const bare = version !== 'Fire'; // no looks, and a view that never changes scale
+const version = process.env.VERSION || 'Swing'; // and which version
+const bare = !['Swing', 'Fire'].includes(version); // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
     const name = q.url === '/' ? 'index.html' : q.url.slice(1);
     let body = await readFile(new URL(name, root), 'utf8');
-    if (name === 'game/feel.js') body = body.replace(/SHOWN = \[.*?\]/, "SHOWN = ['Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // also those off the page
+    if (name === 'game/feel.js') body = body.replace(/SHOWN = \[.*?\]/, "SHOWN = ['Swing', 'Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // also those off the page
     a.writeHead(200, { 'content-type': types[name.split('.').pop()] }).end(body);
   } catch { a.writeHead(404).end(); }
 }).listen(0);
@@ -32,7 +32,7 @@ try {
   const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.34')) localStorage.setItem('swing.choice.34', name);
+    if (!localStorage.getItem('swing.choice.35')) localStorage.setItem('swing.choice.35', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -91,12 +91,12 @@ try {
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
-      if (r.time > 3) ((r.feel.heavy ? r.height < 250 : r.hooked && r.lowest >= 0) ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.vx / wide]);
+      if (r.time > 3) ((r.feel.heavy ? r.height < 250 : r.hooked && r.lowest >= 0) ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.dash / wide]);
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
   await startBot();
-  if (shots && ['Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
+  if (shots && ['Swing', 'Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
     await page.evaluate(() => { const r = window.swing.run; if (!r.spied) { r.spied = true; const { tell } = r; r.last = {}; r.tell = (e, v) => { r.last[e] = performance.now(); tell(e, v); }; } });
     if (what === 'miss') await page.evaluate(() => { const r = window.swing.run; r.pace = 1; if (r.skid <= 0) r.tumble(); });
     const seen = await page.waitForFunction((w) => {
