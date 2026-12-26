@@ -113,6 +113,9 @@ try {
   await page.waitForTimeout(600);
   // An earned look can be put on, and is still on after a reload (checked at the end).
   await page.evaluate(() => { const { wardrobe, run } = window.swing; wardrobe.check(Object.create(run, { skips: { value: 9 } })); });
+  await page.touchscreen.tap(180, 600); // the list is brought up to date when a run ends
+  await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 8000 });
+  await page.waitForTimeout(600);
   await page.locator('#look').tap();
   await page.waitForTimeout(300);
   await page.locator('#look-invert').tap();
