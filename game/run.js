@@ -78,6 +78,7 @@ export class Run {
     this.dazed = false; // missed: light until it lands again
     this.apart = [9, 9]; // times between the last three holds
     this.slung = false; // let go on the way down: the next press skips
+    this.threw = false; // the same, but only to know that a skip came out of a throw
     this.pressed = [-9, -18]; // when the last two holds began
     this.quiet = 9; // the longer pause between the last three
     this.dead = false;
@@ -448,10 +449,10 @@ export class Run {
     this.skid = 0;
     this.edge = 1;
     this.skipped = true;
-    const faster = 1 + (f.skipKick + f.throwKick * blow) / this.speed;
+    const faster = 1 + (f.skipKick + (f.throwPay ? f.throwKick * blow : 0)) / this.speed;
     this.vx *= faster;
     this.vy *= faster;
-    if (blow) this.boost = Math.max(this.boost, f.throwBoost * blow);
+    if (blow && f.throwPay) this.boost = Math.max(this.boost, f.throwBoost * blow);
     this.judge(true, blow ? Infinity : Math.max(this.pace, f.plainPace)); // the hottest fire takes throws
     this.skipped = false;
     // All of it goes forward: the rise is the same at any speed, and off a
@@ -469,14 +470,14 @@ export class Run {
     this.pay();
     // Thrown or swung down into the land: it pays on top, more the harder it hits.
     let blow = 0;
-    if (this.feel.throwPay && this.slung) {
+    if ((this.feel.throwPay || this.feel.signs) && (this.slung || this.threw)) {
       const [soft, hard] = this.feel.throwHit, hit = this.speed * Math.sin(Math.max(0, this.into) / DEG);
       // A tap on the touch gets it all, one that is off little or none: [this many seconds, to that many].
       const off = this.armed ? this.time - this.armedAt : this.skid > 0 ? this.window.late - this.skid : 0, [all, none] = this.feel.throwSharp;
-      const sharp = Math.min(1, Math.max(0, (none - off) / (none - all)));
+      const sharp = this.feel.throwPay ? Math.min(1, Math.max(0, (none - off) / (none - all))) : 1;
       blow = sharp * (0.3 + 0.7 * Math.min(1, Math.max(0, (hit - soft) / (hard - soft))));
     }
-    this.slung = false;
+    this.slung = this.threw = false;
     const f = this.feel;
     if (f.steep) {
       if (this.tooSteep(this.into)) return this.dig();
@@ -489,11 +490,13 @@ export class Run {
     this.mostSkips = Math.max(this.mostSkips, this.skips);
     if (f.throwPay) this.kick = 1 + f.throwPay * blow;
     if (f.clean) return this.bounce(blow);
-    this.along(this.speed + f.skipKick * this.kick);
+    this.along(this.speed + f.skipKick * (f.throwPay ? 1 : this.kick) + (f.throwPay ? f.throwKick * blow : 0));
+    if (blow && f.throwPay) this.boost = Math.max(this.boost, f.throwBoost * blow);
     this.peak = this.y;
     this.skipped = true;
     this.edge = 1;
     this.tell?.('skip', Math.min(1, this.skips / 6));
+    if (blow) this.tell?.('blow', blow);
     if (!this.held) this.release(); // a tap is enough
   }
 
@@ -587,7 +590,7 @@ export class Run {
     this.land.stretch = 1 + (f.paceSpeed * this.pace) / f.topSpeed;
     const s = Math.max(2300, Math.min(3600, this.speed * f.hitSpeed)), up = land + 0.5;
     this.dazed = true;
-    this.slung = false;
+    this.slung = this.threw = false;
     this.soft = true;
     const go = (angle) => {
       this.vx = Math.cos(angle) * s;
@@ -599,7 +602,7 @@ export class Run {
 
   hook() {
     this.pay();
-    this.slung = false;
+    this.slung = this.threw = false;
     this.skipped = this.scraped = this.lifting = false;
     this.hooked = true;
     this.lowest = -1;
@@ -635,7 +638,7 @@ export class Run {
     const f = this.feel;
     const was = this.speed, y = this.y;
     const weight = f.glide ? f.fallWeight + (f.diveWeight - f.fallWeight) * Math.min(1, (this.time - this.heldAt) / 0.15) : f.diveWeight;
-    const steepest = f.spot ? Math.min(this.vy, -1.3 * this.vx) : -1.3 * this.vx; // a steeper fall goes on as it is
+    const steepest = f.steepThrow ? Math.min(this.vy, -1.3 * this.vx) : -1.3 * this.vx; // a steeper fall goes on as it is
     this.vy = Math.max(this.vy - this.pull * weight * dt, steepest);
     this.x += this.dash * dt;
     this.y += this.vy * dt;
@@ -705,7 +708,8 @@ export class Run {
     } else if (this.hooked) {
       this.bend(Math.max(this.angle, f.spill / DEG));
       this.fumbled = f.oneGrab;
-      this.slung = f.slingEarly > 0 && !this.opening && this.angle < 0 && Math.max(...this.apart) > f.slingRest && this.time - this.heldAt > 0.06;
+      this.threw = !this.opening && this.angle < 0 && Math.max(...this.apart) > f.slingRest && this.time - this.heldAt > 0.06;
+      this.slung = this.threw && f.slingEarly > 0;
     }
     this.held = this.hooked = this.diving = false;
     if (this.slung && this.skid > 0) this.skip(); // let go as it hits

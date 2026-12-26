@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Fixed'; // and which version
+const version = process.env.VERSION || 'Mix'; // and which version
 const bare = version !== 'Fire'; // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
@@ -31,7 +31,7 @@ try {
   const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.31')) localStorage.setItem('swing.choice.31', name);
+    if (!localStorage.getItem('swing.choice.32')) localStorage.setItem('swing.choice.32', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -85,7 +85,7 @@ try {
       const now = r.landing(0.12)?.time < 0.05;
       const swings = r.moves % 3 === 0; // where it is clean: a swing, then throws into skips
       const clean = r.held ? r.hooked && (swings ? r.lowest < 0 || r.angle < 0.12 : r.lowest < 0 && r.time - r.heldAt < 0.15) : r.skid > 0 || now || (!r.slung && r.vy < 0 && r.height > 300);
-      const want = r.feel.clean ? clean : r.feel.heavy ? (r.held ? r.armed : r.skid > 0 || r.landing(0.12)?.time < 0.05) : r.held
+      const want = r.feel.signs ? clean : r.feel.heavy ? (r.held ? r.armed : r.skid > 0 || r.landing(0.12)?.time < 0.05) : r.held
         ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
@@ -95,7 +95,7 @@ try {
     }, 8);
   });
   await startBot();
-  if (shots && version === 'Fixed') for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
+  if (shots && ['Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
     await page.evaluate(() => { const r = window.swing.run; if (!r.spied) { r.spied = true; const { tell } = r; r.last = {}; r.tell = (e, v) => { r.last[e] = performance.now(); tell(e, v); }; } });
     if (what === 'miss') await page.evaluate(() => { const r = window.swing.run; r.pace = 1; if (r.skid <= 0) r.tumble(); });
     const seen = await page.waitForFunction((w) => {
@@ -141,6 +141,27 @@ try {
   await page.waitForTimeout(600);
   if (bare) {
     assert.equal(await page.evaluate(() => document.getElementById('look').inert), true, 'the bare view has no looks');
+    if (version === 'Mix') { // each switch acts at once, also on the view, and Copy names them all
+      const feel = (key) => page.evaluate((k) => window.swing.run.feel[k], key);
+      await page.locator('#tune').tap();
+      await page.waitForTimeout(300);
+      await snap('switches');
+      assert.equal(await feel('plain'), true);
+      await page.locator('#switch-steady').tap();
+      assert.equal(await feel('plain'), false);
+      await page.waitForTimeout(300);
+      await snap('old-view');
+      await page.locator('#switch-rope').tap();
+      assert.equal(await feel('ropeMax'), 4600);
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.locator('#copy').tap();
+      const text = await page.evaluate(() => navigator.clipboard.readText());
+      assert.ok(text.startsWith('Fire: Weight 100') && text.includes('Steady camera off') && text.includes('Long rope on'), text);
+      await page.locator('#reset').tap();
+      assert.ok(await feel('plain') && await feel('ropeMax') === 2400);
+      await page.locator('#done').tap();
+      await page.waitForTimeout(300);
+    }
     await page.locator('#choose-Fire').tap();
   }
   // An earned look can be put on, and is still on after a reload (checked at the end).

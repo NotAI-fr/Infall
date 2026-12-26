@@ -1,7 +1,7 @@
 // Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
-import { drawBall, drawScorch, resetBall } from './ball.js';
+import { drawBall, drawScorch, resetBall, flare } from './ball.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -152,6 +152,13 @@ export function skip(run, chain) {
     const back = i % 2 ? 1 : 0.35;
     throwBit(run.x, run.y - BALL, run.vx * (back + 0.35 * Math.random()), 500 + 2200 * Math.random(), i % 3 > 0);
   }
+}
+// A skip out of a throw: more earth, and the ball flares.
+export function blow(run, hard) {
+  shake = 9 + 6 * hard;
+  punch = 1.2 + 0.6 * hard;
+  for (let i = 0; i < 24 * hard; i++) throwBit(run.x, run.y - BALL, run.vx * (0.3 + 0.6 * Math.random()), 900 + 2800 * Math.random(), i % 3 > 0);
+  flare();
 }
 // The fire reaches a new stage: it blows out behind the ball, never ahead of it.
 export function ignite(run, level) {
