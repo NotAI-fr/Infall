@@ -6,7 +6,7 @@ import { TAU, clamp, hash, mix, mod, hsl, fireColor, fillDisc, surface, ground, 
 
 const INK = '#0a0a0c';
 const PAPER = '#efeadf';
-const EMBER = ['#5c1c10', '#6e300c', '#103a5e'];
+const EMBER = ['#4c1512', '#3e1a14', '#0b2054']; // darker with every stage
 const cool = (hue) => hsl(hue, 0.3, 0.25);
 const tone = (v) => mix(cool(v.hue), cool(v.hueNext), v.blend);
 const ember = (v) => (v.hot < 2 ? mix(EMBER[0], EMBER[1], v.hot - 1) : mix(EMBER[1], EMBER[2], v.hot - 2));
@@ -30,10 +30,10 @@ function burning(g, v, size) {
   g.closePath();
 }
 
-const COLS = 26;
-const up = new Float32Array(COLS * 2 + 2);
+const MOST = 26; // points along a line; soft shapes need fewer
+const up = new Float32Array(MOST * 2 + 2);
 function lines(g, v) { // the sky: lines that thin out towards the land and part for the ball
-  const { w, h, kind, grown, bx, by } = v, dx = (w + 40) / COLS, drift = v.travel * 0.08, gap = 24;
+  const { w, h, kind, grown, bx, by } = v, COLS = kind === 2 ? MOST : 17, dx = (w + 40) / COLS, drift = v.travel * 0.08, gap = 30;
   for (let i = kind === 1 ? -4 : 0; i * gap < h * 0.7; i++) {
     for (let n = 0; n <= COLS; n++) {
       const x = n * dx - 20, u = x + drift;
@@ -43,7 +43,7 @@ function lines(g, v) { // the sky: lines that thin out towards the land and part
       else y += (Math.abs(mod(u / 78 + (i % 2) * 0.12, 1) * 2 - 1) - 0.5) * 34 * grown;
       const ax = x - bx, ay = y - by, near = ax * ax * (ax < 0 ? 0.25 : 1) + ay * ay;
       if (near < 9000) y += (ay < 0 ? -1 : 1) * 17 * Math.exp(-near / 1700);
-      const thick = Math.max(0.6, 7 * (1.05 - 0.75 * clamp(y / (h * 0.62))));
+      const thick = Math.max(0.7, 8.6 * (1.05 - 0.75 * clamp(y / (h * 0.62))));
       up[n * 2] = x; up[n * 2 + 1] = y + thick;
       if (n) g.lineTo(x, y - thick); else g.moveTo(x, y - thick);
     }
@@ -55,15 +55,18 @@ function lines(g, v) { // the sky: lines that thin out towards the land and part
 export const storm = {
   id: 'storm',
   name: 'Storm',
+  dims: true, // its sky darkens by itself
 
   back(g, v) {
     const { w, h, kind, grown } = v;
-    g.fillStyle = tone(v);
+    const size = 26 * v.heat + 34 * v.heat * v.heat;
+    const all = size * 0.72 > Math.hypot(w - v.bx, Math.max(v.by, h * 0.76 - v.by)); // it burns to the corners
+    g.fillStyle = all ? ember(v) : tone(v);
     g.fillRect(0, 0, w, h);
-    if (v.heat > 0.3) {
+    if (v.heat > 0.3 && !all) {
       g.fillStyle = ember(v);
       g.beginPath();
-      burning(g, v, 26 * v.heat + 34 * v.heat * v.heat);
+      burning(g, v, size);
       g.fill();
     }
     g.fillStyle = INK;
@@ -107,7 +110,7 @@ export const storm = {
       }
     };
     g.strokeStyle = own;
-    cut(-99, v.w + 99, 4 + Math.round(v.heat));
+    cut(-99, v.w + 99, 4 + Math.round(v.heat / 2));
     const lit = v.hooked ? Math.exp(-v.held * 7) : 0;
     if (lit > 0.05) {
       g.strokeStyle = PAPER;
@@ -147,11 +150,11 @@ export const storm = {
   },
 
   edge(g, v) {
-    g.lineJoin = 'round';
+    g.lineJoin = 'bevel';
     g.beginPath();
     surface(g, v);
     g.strokeStyle = INK; g.lineWidth = 9; g.stroke();
-    g.strokeStyle = PAPER; g.lineWidth = 3; g.stroke();
+    if (v.burn < 0.95) { g.strokeStyle = PAPER; g.lineWidth = 3; g.stroke(); } // on fire, ball.js lights it
   },
 
   colors: (v) => [mix(tone(v), PAPER, 0.35), INK, v.hot >= 1 ? mix(fireColor(v.hot), PAPER, 0.3) : PAPER],

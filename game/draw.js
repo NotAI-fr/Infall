@@ -290,7 +290,7 @@ export function draw(run, x, y, dt, state, best) {
   else drawBack(course, x, left, k);
 
   wake(run, x, y, dt, state === 'play');
-  drawDim(g, w, h, sx(x), sy(y));
+  if (!look?.dims) drawDim(g, w, h, sx(x), sy(y));
 
   // High line, following the land.
   if (!course.ceiling) {
