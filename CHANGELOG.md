@@ -9,11 +9,8 @@
 - A miss has no hit in it: the pulse slows, sinks and goes dark, and then it is almost silent for a moment
 - A fourth speed stage has its sound ready
 - The volume sliders work as before. Wind is the sound of speed
-- Nothing about movement, timing or the camera changed
-
-## Unreleased
-
 - In the stage beyond blue the view opens up a little, so the next touch stays in sight. The camera is unchanged in every other stage
+- Nothing about movement or timing changed
 
 ## 0.38.2 - 2026-12-26
 
