@@ -2,38 +2,31 @@
 // passes exactly as fast as the ball flies and arrives when it looks like it will.
 import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
+import { drawBall, drawScorch, resetBall } from './ball.js';
 
 const TALL = 0.88; // units that fit down a screen on its side, as a share of those across an upright one
 const BALL_AT = 0.17; // place of the ball, as a share of the width
 const BAND = 1100; // width of a light and a dark band in the land
-const TAIL = 0.3; // seconds of path the trail shows
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-// Sky, distant hills, trail, land, bands in the land, stones at the camera.
+// Sky, distant hills, land, bands in the land, stones at the camera.
 const COLORS = {
-  dunes: ['#e2734f', '#c65a45', '#f6b184', '#3a1426', '#56213a', '#1c0812'],
-  canyon: ['#2f7f86', '#256a72', '#86bcb9', '#33140f', '#522319', '#190806'],
-  peaks: ['#7a4a86', '#653a74', '#b893c0', '#1d1033', '#33204f', '#0c0619'],
-  descent: ['#1b4f68', '#153f56', '#6f9db2', '#040c1a', '#10263c', '#010409'],
+  dunes: ['#e2734f', '#c65a45', '#3a1426', '#56213a', '#1c0812'],
+  canyon: ['#2f7f86', '#256a72', '#33140f', '#522319', '#190806'],
+  peaks: ['#7a4a86', '#653a74', '#1d1033', '#33204f', '#0c0619'],
+  descent: ['#1b4f68', '#153f56', '#040c1a', '#10263c', '#010409'],
 };
 for (const name in COLORS) COLORS[name] = COLORS[name].map(rgb);
-const WHITE = '#fff', FAST = '#ffe08a';
+const WHITE = '#fff';
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
 let w = 0, h = 0, k = 1; // size in CSS pixels, and pixels per world unit
 let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
-let clock = 0;
 let key = '';
 let color = [];
 export const seen = { wide: 0, ahead: 0 };
-
-// Where the ball was in the last frames, with the time of each.
-const PAST = 64;
-const pastX = new Float64Array(PAST), pastY = new Float64Array(PAST), pastT = new Float64Array(PAST);
-let last = 0, known = 0;
-const midX = new Float64Array(PAST), midY = new Float64Array(PAST), sideX = new Float64Array(PAST), sideY = new Float64Array(PAST); // the ribbon through them
 
 // Earth thrown up by a close swing, reused so nothing is created during play.
 const bits = Array.from({ length: 70 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
@@ -52,7 +45,8 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  glow = known = 0;
+  glow = 0;
+  resetBall();
   for (const b of bits) b.life = 0;
 }
 export function jolt() { /* the view stands still */ }
@@ -61,7 +55,7 @@ function throwEarth(run, count, up) {
   for (let i = 0; i < count; i++) {
     const b = bits[bitAt];
     bitAt = (bitAt + 1) % bits.length;
-    Object.assign(b, { x: run.x, y: run.y - run.height + 10, vx: run.vx * (0.2 + 0.6 * Math.random()), vy: 300 + up * Math.random(), life: 0.5 });
+    Object.assign(b, { x: run.x, y: run.y - run.height + 10, vx: run.dash * (0.2 + 0.6 * Math.random()), vy: 300 + up * Math.random(), life: 0.5 });
   }
 }
 export function razor(run, edge) { throwEarth(run, 8 + 10 * edge, 1300 * edge); }
@@ -73,8 +67,8 @@ const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Mat
 const EXPOSURE = 0.012; // seconds
 const NEAR = 2.1; // how much faster than the land the shapes right at the camera pass
 function posts(run, left, right, sx, sy) {
-  const gap = 2300, smear = run.vx * EXPOSURE;
-  g.fillStyle = color[3];
+  const gap = 3700, smear = run.dash * EXPOSURE;
+  g.fillStyle = color[2];
   g.globalAlpha = 0.4; // behind the ball, not in its way
   for (let n = Math.ceil((left - 300) / gap); n * gap < right; n++) {
     const x = n * gap, tall = 520 + 260 * hash(n), y = run.land.ground(x) - 30;
@@ -83,9 +77,9 @@ function posts(run, left, right, sx, sy) {
   g.globalAlpha = 1;
 }
 function air(run, left, right, level, sx, sy) {
-  const much = Math.min(1, Math.max(0, (run.speed - 5000) / 7500)); // none until you are fast
+  const much = Math.min(1, Math.max(0, (run.dash - 6500) / 8000)); // none until you are fast
   if (!much) return;
-  const cell = 420, long = run.vx * 0.035;
+  const cell = 420, long = run.dash * 0.035;
   g.strokeStyle = WHITE;
   g.lineWidth = 1 + much;
   g.globalAlpha = 0.18 + 0.35 * much;
@@ -101,8 +95,8 @@ function air(run, left, right, level, sx, sy) {
 }
 // Dark stones along the lower edge, closer than the land.
 function closeBy(run, left) {
-  const gap = 620, shift = left * k * NEAR, smear = run.vx * k * NEAR * EXPOSURE;
-  g.fillStyle = color[5];
+  const gap = 620, shift = left * k * NEAR, smear = run.dash * k * NEAR * EXPOSURE;
+  g.fillStyle = color[4];
   for (let n = Math.floor((shift - 200) / gap); n * gap - shift < w; n++) {
     const x = (n + 0.5 * hash(n)) * gap - shift, tall = h * (0.05 + 0.07 * hash(n + 0.4)), wide = 50 + 60 * hash(n + 0.8);
     g.beginPath();
@@ -127,7 +121,6 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 
 export function draw(run, x, y, dt, state, best) {
   const { land } = run;
-  clock += dt;
   glow *= Math.exp(-dt * 2.5);
   setColors(land, x + 500);
   k = Math.min(w, h / TALL) / run.feel.viewWide;
@@ -139,7 +132,7 @@ export function draw(run, x, y, dt, state, best) {
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base + down - (wy - level) * k;
   seen.wide = w / k;
-  seen.ahead = (right - x) / Math.max(300, run.vx);
+  seen.ahead = (right - x) / Math.max(300, run.dash);
   g.setTransform(detail, 0, 0, detail, 0, 0);
 
   g.fillStyle = color[0];
@@ -173,12 +166,14 @@ export function draw(run, x, y, dt, state, best) {
     g.lineTo(sx(to), h);
     g.fill();
   };
-  g.fillStyle = color[3];
+  g.fillStyle = color[2];
   strip(left, right + step, 0);
-  g.fillStyle = color[4];
+  g.fillStyle = color[3];
   const band = rush ? 1.7 * BAND : BAND;
   for (let n = Math.floor(left / (2 * band)); n * 2 * band < right; n++) strip(n * 2 * band, (n * 2 + 1) * band, 70);
   if (rush) closeBy(run, left);
+
+  drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
 
   // The shadow says how far the land is.
   const bx = sx(x), by = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
@@ -190,11 +185,9 @@ export function draw(run, x, y, dt, state, best) {
   g.fill();
   g.globalAlpha = 1;
 
-  trail(bx, by, r, sx, sy, x, y, state === 'play');
-
   // Skimming tears up the land, more the closer and faster you are.
-  if (rush && state === 'play' && gap < 160) throwEarth(run, 1 + Math.round((run.speed / 5000) * (1 - gap / 160)), 200 + run.speed * 0.12);
-  g.fillStyle = color[4];
+  if (rush && state === 'play' && gap < 160) throwEarth(run, 1 + Math.round((run.dash / 5000) * (1 - gap / 160)), 200 + run.dash * 0.12);
+  g.fillStyle = color[3];
   for (const b of bits) {
     if (b.life <= 0) continue;
     b.life -= dt;
@@ -213,48 +206,8 @@ export function draw(run, x, y, dt, state, best) {
     g.lineTo(sx(run.cx + x - run.x), sy(run.cy + y - run.y));
     g.stroke();
   }
-  g.fillStyle = WHITE;
-  dot(bx, by, r);
+  drawBall(g, { run, x, y, bx, by, r, dt, playing: state === 'play', sx, sy, flash: glow });
   text(run, state, best);
-}
-
-// One smooth ribbon, narrowing to nothing. Each point carries its time, so
-// uneven frames cannot make it jump or change length.
-function trail(bx, by, r, sx, sy, x, y, playing) {
-  if (playing) {
-    last = (last + 1) % PAST;
-    pastX[last] = x;
-    pastY[last] = y;
-    pastT[last] = clock;
-    known = Math.min(PAST, known + 1);
-  }
-  const wide = r * (0.6 + 0.4 * Math.min(1, glow));
-  let n = 0, wasX = bx, wasY = by;
-  // Down one side of the path, then back up the other.
-  for (let i = 1; i < known; i++) {
-    const at = (last - i + PAST) % PAST, was = (at + 1) % PAST;
-    const age = clock - pastT[at], young = clock - pastT[was];
-    if (young >= TAIL) break;
-    const part = Math.min(1, (TAIL - young) / (age - young || 1)); // the last piece ends where the tail does
-    const px = sx(pastX[was] + (pastX[at] - pastX[was]) * part), py = sy(pastY[was] + (pastY[at] - pastY[was]) * part);
-    const long = Math.hypot(px - wasX, py - wasY);
-    if (long < 0.5) continue;
-    const half = wide * (1 - Math.min(TAIL, age) / TAIL);
-    sideX[n] = ((py - wasY) / long) * half;
-    sideY[n] = (-(px - wasX) / long) * half;
-    midX[n] = px;
-    midY[n++] = py;
-    wasX = px;
-    wasY = py;
-  }
-  if (!n) return;
-  g.fillStyle = glow > 0.12 ? FAST : color[2];
-  g.beginPath();
-  g.moveTo(bx + sideX[0], by + sideY[0]);
-  for (let i = 0; i < n; i++) g.lineTo(midX[i] + sideX[i], midY[i] + sideY[i]);
-  for (let i = n - 1; i >= 0; i--) g.lineTo(midX[i] - sideX[i], midY[i] - sideY[i]);
-  g.lineTo(bx - sideX[0], by - sideY[0]);
-  g.fill();
 }
 
 function text(run, state, best) {

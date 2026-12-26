@@ -1,13 +1,20 @@
 # Changelog
 
+## 0.24.0 - 2026-12-26
+
+- Low now has the numbers David tuned himself, saved in `versions/0.22.0-low.js`. They are the new 100 of the sliders
+- Rush, the new default: the same bounce as Low, with the same height and beat at every pace. The faster you are, the more land each swing covers, up to about 4.5 screens a second. Late, low holds are what gets you there
+- In Rush a hold that comes too late scrapes along the land and costs half the pace. It ends the run only when there is little pace left
+- Rush shows its speed: faint posts, dark stones at the camera, wind lines and spray that come with speed, and wind that is louder near the land
+- Fixed in Low: at high speed the rope was measured too coarsely, so well-timed holds could hit the land
+- Core is off the page and stays in the code
+
 ## 0.23.0 - 2026-12-26
 
-- Rush, the new default: Low that starts calm and builds to about one and a half times the old top speed. Late, low holds are what gets you there
-- A hold that comes too late scrapes along the land and costs half the pace. It ends the run only when there is little pace left
-- Speed you can see and hear: posts behind the ball, dark stones at the camera, wind lines and spray that come with speed, and wind that is louder near the land
-- Fixed: at high speed the rope was measured too coarsely, so good holds could hit the land. Also in Low, where the speed slider made it worse
-- The speed slider goes up to 250
-- Core is off the page and stays in the code
+- A new ball: a dark disc with a rim of light. The rim is dragged into the trail like in a long exposure, and a tilted ring of dust around it fills up as you get faster
+- The fire is now light that wakes up inside the ball: orange, gold, then blue. Each stage bursts, dying light sputters, and land you skim while awake is left charred
+- Low shows the same stages from its pace. It is only a picture: the swing, the rules and the sliders are unchanged
+- One ball and one trail in every look
 
 ## 0.22.0 - 2026-12-26
 

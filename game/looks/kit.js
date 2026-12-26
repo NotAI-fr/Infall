@@ -2,7 +2,8 @@
 //
 // A look draws the world: back, land, edge and trail, in that order, each given
 // the canvas and the frame `v` from stage.js. The rope, the line ahead of the
-// ball, dust, sparks and the ball itself are always drawn by draw.js, on top and in
+// ball, dust, sparks and the ball with its own trail (ball.js) are always drawn on
+// top, so a look's trail is only what its world does around the ball. They take
 // the look's colours, so what tells you when to hold is the same everywhere.
 // colors gives those: dust, dark and accent.
 //

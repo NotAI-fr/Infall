@@ -10,7 +10,7 @@ export function setupPanel(feel, resized) {
   let undo = null; // the same from before a reset
   let base = FEEL; // the numbers of this version, unchanged
   let version = '';
-  const key = () => `swing.tune.22.${version}`;
+  const key = () => `swing.tune.24.${version}`;
   const rows = SLIDERS.map(({ id, name, min, max }) => {
     const label = document.createElement('label'), value = document.createElement('output'), input = document.createElement('input');
     Object.assign(input, { type: 'range', id, min, max, step: 5 });

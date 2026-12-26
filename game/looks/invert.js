@@ -4,7 +4,7 @@
 // The lighter tone is deep, never white: it covers half the screen. Only the
 // edge of the land is bright. Pace shows in that tone, which heats up, and in the
 // number of stripes in the land.
-import { clamp, hash, mix, hsl, fireColor, disc, fillDisc, bar, ground, surface, wake } from './kit.js';
+import { clamp, hash, mix, hsl, fireColor, disc, fillDisc, bar, ground, surface } from './kit.js';
 
 const BLACK = '#0b0b0d';
 const PAPER = '#ece7dc';
@@ -68,10 +68,6 @@ export const invert = {
   },
 
   trail(g, v) {
-    g.fillStyle = v.hot >= 1 ? fireColor(v.hot) : PAPER;
-    g.beginPath();
-    wake(g, v, v.r * (0.8 + 0.25 * v.heat), 12 + 9 * v.heat);
-    g.fill();
     fillDisc(g, v.bx, v.by, v.r * 1.6, BLACK); // dark around the ball, so it stands out from anything
   },
 

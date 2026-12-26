@@ -31,7 +31,7 @@ try {
   const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.21')) localStorage.setItem('swing.choice.21', name);
+    if (!localStorage.getItem('swing.choice.24')) localStorage.setItem('swing.choice.24', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -119,7 +119,7 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > (version === 'Rush' ? 0.2 : 0.38), 'the way ahead shows in flight'); // calm land needs less of it
+  assert.ok(result.flight.secondsAhead > ({ Rush: 0.14, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 

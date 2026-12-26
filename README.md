@@ -13,8 +13,8 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - During a run nothing is written on the screen. The score shows between runs.
 - The view closes in at the bottom of every swing and opens in flight.
 - A run opens in a dive, and one tap is enough: the first rope holds itself to the bottom. One tap restarts.
-- Rush, the version being tuned: Low that starts calm and ends up more than twice as fast. The later you hold, the more pace you build, far past full on the very edge. Holding too late scrapes the land and costs half the pace; it ends the run only when there is little left. Posts, stones at the camera, wind lines and spray show the true speed, and none of them are there until you are fast or close.
-- Low: only the swing. Hold on the way down, let go at the bottom. Gravity is strong and grows with your speed, so every flight is short and the beat stays the same. The land is low and even. The view (`game/plain.js`) never changes scale or moves the ball, so speed on screen is real speed. No skips, fire or looks, and a grab let go early earns nothing. Touching the land ends the run.
+- Rush, the version being tuned: the bounce of Low, unchanged in height and beat, but the faster you are the more land each swing covers (`stride`). The later you hold, the more pace you build, far past full on the very edge. Holding too late scrapes the land and costs half the pace; it ends the run only when there is little left. Posts, stones at the camera, wind lines and spray come with speed.
+- Low, with the numbers David tuned himself: only the swing. Hold on the way down, let go at the bottom. Gravity is strong and grows with your speed, so every flight is short and the beat stays the same. The land is low and even. The view (`game/plain.js`) never changes scale or moves the ball, so speed on screen is real speed. No skips, fire or looks, and a grab let go early earns nothing. Touching the land ends the run.
 - Core: the way you come in decides the move. On grass you come in shallow, and a tap as you touch skips you on, harder the shallower you land. At a drop you come in steep onto bare rock, and only a swing turns the fall into speed, more the deeper you fell. A tap there digs in and costs speed, never the run. The sign is always the move: a lit tuft for a tap, the line of a swing for a hold. The land is made of flats, long slopes onto a shelf, and drops, and they stretch with your speed.
 - Four versions, at the top between runs: Rush, Low, Drops (Fire with big drops in the land) and Fire. Core, Floors and Chase are off the page and still in `game/feel.js`.
 - Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
@@ -36,7 +36,8 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/draw.js`, `game/sound.js`: screen and camera, sound and vibration
 - `game/shatter.js`: the ceiling breaking
 - `game/looks/`: the looks, how each is earned, and the picker
-- `game/heat.js`: the colours of the fire
+- `game/ball.js`: the ball, its trail and the land it chars, in every view and look
+- `game/heat.js`: the colours of its light, stage by stage
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
 - `sim/`: simulated thumbs, from exact to sloppy
 

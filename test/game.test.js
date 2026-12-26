@@ -464,3 +464,22 @@ test('Rush: a good hold never hits the land, one that is too late costs pace bef
   until(run, (r) => r.scraped);
   assert.ok(run.scraped && !run.dead && run.pace < 0.6);
 });
+test('Rush: the same bounce as Low at every pace, only longer', () => {
+  const feel = (version, thumb) => {
+    const gaps = [], heights = [];
+    for (let seed = 1; seed <= 5; seed++) {
+      let last = 0;
+      play(version, seed, thumb, { maxTime: 30, watch: (r) => {
+        heights.push(r.height);
+        r.tell ||= (event) => { if (event === 'bottom') { if (last) gaps.push(r.time - last); last = r.time; } };
+      } });
+    }
+    const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+    return [middle(gaps), middle(heights)];
+  };
+  const [beat, height] = feel(LOW, timed(0.26));
+  for (const thumb of [timed(0.26), eye(0.4)]) {
+    const [b, h] = feel(RUSH, thumb);
+    assert.ok(Math.abs(b / beat - 1) < 0.2 && Math.abs(h / height - 1) < 0.25, `${b} ${beat} ${h} ${height}`);
+  }
+});

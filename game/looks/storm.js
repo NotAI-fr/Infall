@@ -2,7 +2,7 @@
 // thinner. The rope strikes like lightning, and for a moment the cuts in the land
 // near it catch the light. Only those thin cuts do, so nothing flashes.
 // Pace shows as a ragged ember that spreads from the ball until it fills the sky.
-import { TAU, FIRE, clamp, hash, mix, mod, hsl, fireColor, fillDisc, surface, ground, wake } from './kit.js';
+import { TAU, clamp, hash, mix, mod, hsl, fireColor, fillDisc, surface, ground, wake } from './kit.js';
 
 const INK = '#0a0a0c';
 const PAPER = '#efeadf';
@@ -142,10 +142,6 @@ export const storm = {
     g.fillStyle = INK;
     g.beginPath();
     wake(g, v, v.r * (2.4 + 0.5 * v.heat), 16 + 9 * v.heat);
-    g.fill();
-    g.fillStyle = v.hot >= 1 ? fireColor(v.hot) : mix(PAPER, FIRE[0], clamp(v.heat));
-    g.beginPath();
-    wake(g, v, v.r * (1.1 + 0.35 * v.heat), 14 + 8 * v.heat);
     g.fill();
     fillDisc(g, v.bx, v.by, v.r * 1.6, INK); // dark around the ball, so it stands out from anything
   },

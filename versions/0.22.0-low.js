@@ -1,0 +1,135 @@
+// Saved feel: Low from 0.22.0 with David's own slider settings, 2026-12-26.
+// David: "pretty cool it has that bounce and I could stay very low and kinda bounce and flow".
+// Low: Weight 95, Rope pull 120, Speed 160, Bounce height 85, Burst 250, Zoom out 120. Full code: commit 6368515.
+// Distances are in world units.
+
+export const FEEL = {
+  // Gravity
+  gravity: 2400, // downward pull, units per second squared
+  fallWeight: 1.8, // gravity multiplier on the way down
+  heavier: 0, // 1: gravity grows with your cruising speed, so flights never get longer
+
+  // Rope
+  ropeGrip: 7000, // how hard the rope turns you; higher gives tighter swings
+  ropeLoad: 0.2, // seconds the rope takes to load up before it pulls fully
+  ropeMin: 420, // shortest and longest rope
+  ropeMax: 2400,
+  ropeTight: 0.3, // a late hook may tighten the rope to this share to skim the land
+  letGoAngle: 33, // degrees upward where the rope lets go by itself (fix, was 65)
+  diveTo: 230, // fix: a hold that would swing higher than this over the land dives first
+  diveWeight: 4, // how sharply it dives, as a multiple of gravity; it adds no extra speed
+  payOut: 0.28, // fix: past the bottom the rope pays out, so the cut window lasts this many seconds at any speed
+  cutWindow: 26, // degrees past the bottom where letting go still cuts the upward arc
+  cutAngle: 15, // the low forward angle, over the land, that a cut sends you off at
+  bend: 1.3, // fix: letting go bends the path at this multiple of the turn the rope had, never at once
+  spill: -15, // fix: letting go before the bottom levels the path to this many degrees, so a tap is no nosedive
+  lift: [120, 900], // fix: a late release rises about this far at most, at no pace and at full pace
+  close: 500, // the bottom of a swing must be this near the land to add speed
+
+  // Speed
+  startSpeed: 3500, // every run opens in a dive at this speed,
+  startAngle: 42, // this many degrees down
+  topSpeed: 2200, // cruising speed at no pace; anything above it fades, except in a dive
+  paceSpeed: 2800, // full pace adds this much cruising speed
+  fade: 1.5, // share of the extra speed that fades per second
+  surge: 600, // burst of speed from a good cut, which then fades
+  edgeSurge: 1700, // extra burst from a swing on the very edge
+
+  // Edge: 0 for a swing that only just counts as low, 0.4 for one that skims
+  // the land on a full rope, up to 1 for the latest hold that still saves you
+  paceSafe: 0.4, // the pace that cuts with no edge can build up to; edge 1 leads to full pace
+  paceStep: 0.3, // share of the way there that one good cut takes you
+  paceHigh: 0.05, // pace lost by a swing that does not count as low
+  paceBad: 0.5, // share of the pace lost by hanging on too long
+  rest: 1.1, // seconds between two cuts for the full reward; faster ones earn a smaller share
+  razor: 0.6, // from this much edge on, the game reacts: sparks, a hit, a sound of its own
+
+  // Skipping: hold as the ball touches the land and it skips off like a stone.
+  skip: 1, // 0 turns off skipping and hits, so touching the land ends the run
+  skipEarly: 0.08, // a hold counts from this many seconds before the touch
+  skipLate: 0.05, // to this many after it, while the ball skids
+  skipTight: 0.88, // every skip in a row shrinks that window to this share
+  skipLeast: 0.4, // but never below this share
+  skipRest: 0.3, // seconds since you last let go before a hold can skip, so tapping wildly does not
+  skipPause: 0, // seconds between two skips for the full reward; 0 takes that of rest
+  skipKick: 700, // speed at once from a skip
+  skipSurge: 500, // extra burst when you let go of one, on top of a full edge
+  skipPace: 0.24, // pace from a skip; only skips take it past full
+  mostPace: 1.8, // the most pace, 1 being full
+  skipPoints: [0.5, 5], // points multiplier added per skip in a row, and the most it reaches
+  cool: 0.09, // pace above full lost per second
+
+  // Fire is what being fast looks like. It follows pace and has no meter of its own.
+  fire: [0.6, 1, 1.4], // pace at which it lights, burns hotter, and hottest
+  fireHold: 0.12, // pace must fall this far below a stage before that stage is lost
+  fireBoost: 0.6, // seconds of thrust when a stage is reached, in which no speed fades
+  fireThrust: 3200, // how hard it pushes, units per second squared
+
+  // Hits take the pace you built. A hit with nothing left to take ends the run.
+  hitPace: 0.2, // this much pace, from a good cut or two, is enough to survive the next hit
+  scrape: 0.5, // share of the pace kept when a hold comes too late to swing or skip
+  hitSpeed: 0.7, // share of the speed kept in a hit; without a hold it takes all pace
+
+  tumbleKeeps: 0, // unless this is set
+
+  // Drops: now and then the land falls away, and a swing is the fast way down
+  drops: null, // [height, height added as the land stretches with speed, length]
+  swingKeeps: false, // a good low swing keeps the skips in a row and the pace past full
+
+  // Core: the angle between your path and the land decides which move pays.
+  // Shallower than this, a tap skips. Steeper, only a swing gets you through.
+  steep: 0, // degrees; 0 lets every landing skip
+  steepGrass: 55, // the same where grass grows, which is everywhere but at drops: there a tap nearly always works
+  flattest: 14, // a landing this shallow gives the hardest kick,
+  flatPay: [1.5, 1], // this share of a normal skip; at the limit, the second share
+  digPace: 0.3, // share of the pace kept by a tap on a steep landing
+  digSpeed: 0.55, // and of the speed
+  hop: 26, // it hops out at this many degrees, high enough to get ready again
+  fall: [900, 2800], // a good swing out of a fall this deep starts to pay more, and pays the most
+  fallSurge: 1500, // extra burst then
+  fallPace: 0.25, // and extra pace, also past full
+
+  // Land made of shapes that each ask for a move: flats, a slope onto a shelf,
+  // and drops. They stretch with your speed, so they take the same time.
+  shapes: false,
+  dropAngle: 41, // degrees you come in at, at the bottom of a drop
+
+  // Floors: holding on to the end of a swing throws you up. High enough, and you
+  // break through the ceiling into the next floor.
+  ceiling: null, // [height over the valleys, added per floor, the most]
+  launchPush: 0, // speed added by a launch at full pace
+  launchCost: 0.35, // pace that a launch costs when it falls short of the ceiling
+  floorPace: 0.15, // pace from breaking through
+  floorRise: 2600, // upward speed, at the least, coming out of the new floor's ground
+  floorSpeed: 120, // cruising speed added per floor
+
+  // Chase: a front follows and ends the run when it reaches you.
+  chase: null, // [its speed at the start, added per second, the most]
+  chaseStart: 7000, // how far behind it begins
+  chaseLag: 9000, // and the furthest it ever falls behind
+
+  // Low: one move over calm land, with a view that never changes scale
+  plain: false, // drawn by plain.js
+  viewWide: 3300, // world units across an upright screen, always
+  oneGrab: false, // letting go before the bottom costs the edge of the next swing, so tapping does not pay
+  calm: false, // low, even hills instead of the usual ones
+
+  gameSpeed: 1, // speed of time itself
+
+  // Sky
+  highLine: 1300, // height of the high line above the valleys
+
+  // View
+  viewLow: 1950, // world units across the screen, at the least, in flight
+  viewHigh: 4200, // and high up
+  ahead: 0.45, // seconds of travel that always show in front of the ball in flight
+  leadTime: 0.5, // the same right after a burst, which the camera makes good by moving, not by zooming out
+  dive: 0.7, // the view closes in to this share of that at the bottom of a swing
+};
+
+// What Low changes in the numbers above.
+export const LOW = { // hold and let go, nothing else
+  skip: 0, fire: [], plain: true, calm: 1.15, oneGrab: true, highLine: 1e9, viewWide: 3960,
+  startSpeed: 5600, topSpeed: 3520, paceSpeed: 3840, gravity: 4864, fallWeight: 2, heavier: 1, diveWeight: 5,
+  ropeGrip: 13440, ropeMax: 3200, cutAngle: 17, surge: 1500, edgeSurge: 3250, rest: 0.9,
+};
