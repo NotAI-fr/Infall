@@ -9,13 +9,14 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Mix'; // and which version
+const version = process.env.VERSION || 'Wave'; // and which version
 const bare = version !== 'Fire'; // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
     const name = q.url === '/' ? 'index.html' : q.url.slice(1);
-    const body = await readFile(new URL(name, root));
+    let body = await readFile(new URL(name, root), 'utf8');
+    if (version !== 'Wave' && name === 'game/feel.js') body = body.replace("SHOWN = ['Wave']", "SHOWN = ['Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // saved versions
     a.writeHead(200, { 'content-type': types[name.split('.').pop()] }).end(body);
   } catch { a.writeHead(404).end(); }
 }).listen(0);
@@ -31,7 +32,7 @@ try {
   const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.32')) localStorage.setItem('swing.choice.32', name);
+    if (!localStorage.getItem('swing.choice.33')) localStorage.setItem('swing.choice.33', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -60,6 +61,10 @@ try {
 
   await page.touchscreen.tap(180, 600);
   assert.equal(await state(), 'play');
+  if (version === 'Wave') { // left alone it can roll on for a minute; how runs end is in the unit tests
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => window.swing.run.end());
+  }
   await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 8000 });
   await page.waitForTimeout(600);
   await snap('dead');
@@ -94,8 +99,24 @@ try {
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
-  await startBot();
-  if (shots && ['Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
+  if (version === 'Wave') await page.evaluate(async () => {
+    const { surfing } = await import('/sim/player.js'), c = document.getElementById('game'), thumb = surfing();
+    const send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
+    window.work.length = 0;
+    window.bottoms = [];
+    window.flights = [];
+    window.stages = new Set();
+    window.bot = setInterval(() => {
+      const r = window.swing.run;
+      if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
+      const want = thumb(r), { wide, ahead } = window.swing.seen;
+      window.stages.add(r.stage);
+      if (r.time > 1) (r.riding ? window.bottoms : window.flights).push([wide, ahead, r.vx / wide]);
+      if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
+    }, 8);
+  });
+  else await startBot();
+  if (version === 'Wave') { /* only the stills below */ } else if (shots && ['Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
     await page.evaluate(() => { const r = window.swing.run; if (!r.spied) { r.spied = true; const { tell } = r; r.last = {}; r.tell = (e, v) => { r.last[e] = performance.now(); tell(e, v); }; } });
     if (what === 'miss') await page.evaluate(() => { const r = window.swing.run; r.pace = 1; if (r.skid <= 0) r.tumble(); });
     const seen = await page.waitForFunction((w) => {
@@ -133,9 +154,24 @@ try {
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   assert.ok(result.flight.secondsAhead > 0.34, 'the way ahead shows in flight');
-  if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
+  if (version === 'Wave') {
+    assert.ok(result.flight.unitsAcross < 2900, 'the view stays close');
+    assert.ok(result.stages.length > 3, `the fire changes with the speed: ${result.stages}`);
+  } else if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
+  if (version === 'Wave') { // one version: no choice, no switches, only the volume
+    if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
+    assert.equal(await page.locator('#choice').isVisible(), false);
+    await page.locator('#tune').tap();
+    await page.waitForTimeout(300);
+    await snap('panel');
+    assert.equal(await page.locator('#volume').isVisible(), true);
+    for (const id of ['switches', 'weight', 'reset', 'copy']) assert.equal(await page.locator(`#${id}`).isVisible(), false, id);
+    await page.locator('#done').tap();
+    assert.deepEqual(errors, []);
+    console.log('Browser check passed');
+  } else {
   // A tap between runs switches the version, and never starts a run.
   if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
   await page.waitForTimeout(600);
@@ -206,6 +242,7 @@ try {
 
   assert.deepEqual(errors, []);
   console.log('Browser check passed');
+  }
 } finally {
   await browser.close();
   server.close();

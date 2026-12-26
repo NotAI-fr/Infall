@@ -72,9 +72,11 @@ export function setupPanel(feel, resized, changed) {
     base = numbers(version, on);
     tune(feel, base, set);
     $('switches').hidden = version !== 'Mix';
+    $('reset').hidden = $('copy').hidden = Boolean(base.waves); // one feel, nothing to tune: only the volume is left
+    $('tune').textContent = base.waves ? 'Sound' : 'Tune';
     for (const box of boxes) box.input.checked = isOn(box);
     for (const { id, input, value, label, needs, not } of rows) {
-      label.hidden = Boolean(needs && !base[needs]) || not.some((key) => base[key]);
+      label.hidden = Boolean(base.waves) || Boolean(needs && !base[needs]) || not.some((key) => base[key]);
       input.value = at(id);
       value.textContent = at(id);
     }

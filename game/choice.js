@@ -16,5 +16,6 @@ export function setupChoice(names, labels, chosen) {
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', names[i] === name));
     chosen(name);
   }
+  row.hidden = names.length < 2; // nothing to choose
   return { choose, show(yes) { row.inert = !yes; } };
 }

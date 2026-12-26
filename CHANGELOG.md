@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.0 - 2026-12-26
+
+- New base with the movement of Tiny Wings, taken from a published rebuild of it: sliding, diving, flying, hills and zoom together. Sources are in the README
+- Speed rises and falls all the time, and a run opens with a long slope and a launch
+- The view is about half as wide as before and opens only for speed and height
+- Nothing holds the ball to the land any more. In 0.32.0 a skip or a miss pinned it there for up to 0.12 seconds
+- A tap at the touch still skips, harder the harder it lands. A rope swings a held ball onto the land when it would hit hard
+- One version on the page, with no choice and no feel switches, only the volume. Fire and Old Fire are saved in the code
+
 ## 0.32.0 - 2026-12-26
 
 - Fire has the physics of Old Fire again. The even gravity of 0.31.0 had cut the time in the air after a skip by about a third
