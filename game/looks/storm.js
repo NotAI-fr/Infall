@@ -2,14 +2,14 @@
 // thinner. The rope strikes like lightning, and for a moment the cuts in the land
 // near it catch the light. Only those thin cuts do, so nothing flashes.
 // Pace shows as a ragged ember that spreads from the ball until it fills the sky.
-import { TAU, clamp, hash, mix, mod, hsl, fireColor, fillDisc, surface, ground, wake } from './kit.js';
+import { TAU, clamp, hash, mix, mod, hsl, fireColor, between, fillDisc, surface, ground, wake } from './kit.js';
 
 const INK = '#0a0a0c';
 const PAPER = '#efeadf';
-const EMBER = ['#4c1512', '#3e1a14', '#0b2054']; // darker with every stage
+const EMBER = ['#4c1512', '#3e1a14', '#0b2054', '#2a0a45']; // darker with every stage
 const cool = (hue) => hsl(hue, 0.3, 0.25);
 const tone = (v) => mix(cool(v.hue), cool(v.hueNext), v.blend);
-const ember = (v) => (v.hot < 2 ? mix(EMBER[0], EMBER[1], v.hot - 1) : mix(EMBER[1], EMBER[2], v.hot - 2));
+const ember = (v) => between(EMBER, v.hot);
 
 const HILLS = [
   (p) => Math.sqrt(Math.abs(Math.sin(Math.PI * p))),
