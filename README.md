@@ -13,11 +13,13 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - During a run nothing is written on the screen. The score shows between runs.
 - The view closes in at the bottom of every swing and opens in flight.
 - A run opens in a dive, and one tap is enough: the first rope holds itself to the bottom. One tap restarts.
-- Fire, Drops and Razor, at the top between runs. Drops is Fire with big drops in the land, where a swing gets you down faster than waiting for the ground, and a good low swing keeps your skips in a row. Razor has no skipping or fire, and there touching the land ends the run.
+- Four versions, at the top between runs. Drops is Fire with big drops in the land, where a swing gets you down faster than waiting for the ground, and a good low swing keeps your skips in a row. Floors and Chase add one thing each to Drops.
+- Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
+- Chase: a dark front follows, faster as the run goes on, and ends the run when it reaches you. It comes in from the left edge with a heartbeat that quickens.
 
-Status: tuning the feel of the plain swing. Floors and the first kind of fire are left out until it is right; they are, with the older looks, in commit `33b01fe`. No music or APK yet.
+Status: trying out what gives the loop more depth, Floors or Chase. No music or APK yet.
 
-Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
+Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Razor, playable on the page, is commit `b913d1f`; the first kind of fire is commit `33b01fe`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
 
 ## Hidden tuning panel
 
@@ -25,10 +27,11 @@ Tap the top of the screen during a run. Changes apply at once and stay on that p
 
 ## Files
 
-- `game/feel.js`: every feel number, and what sets Fire, Drops and Razor apart
+- `game/feel.js`: every feel number, and what sets the versions apart
 - `game/run.js`: the rules
 - `game/land.js`: generates the land
 - `game/draw.js`, `game/sound.js`: screen and camera, sound and vibration
+- `game/shatter.js`: the ceiling breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/heat.js`: the colours of the fire
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, tuning panel, choice between runs
@@ -39,5 +42,5 @@ There are no libraries in the game. It uses what the browser has built in: Canva
 ## Commands (Node 22)
 
 - `npm test`: the automatic tests
-- `npm run simulate`: 40 runs for each kind of thumb, for both versions
+- `npm run simulate`: 40 runs for each kind of thumb, for every version
 - `node test/browser.mjs`: plays the real page in a browser (needs Playwright). `LOOK=storm` in front plays it in that look

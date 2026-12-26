@@ -19,6 +19,14 @@ const SET = 5; // hills in a row that are nearly alike, so a rhythm can settle
 const HARD_AT = 500000; // distance over which most of the difficulty arrives
 export const difficulty = (x) => 1 - Math.exp((-2 * Math.max(0, x)) / HARD_AT);
 
+// What sets the floors apart. every: hills between two big drops.
+export const KINDS = [
+  { name: 'mixed', wave: 1, tall: 1, every: SET },
+  { name: 'quick', wave: 0.7, tall: 0.75, every: 0 }, // short even hills, made for skipping
+  { name: 'falls', wave: 0.9, tall: 0.9, every: 2 }, // one drop after another
+  { name: 'long', wave: 1.7, tall: 1.9, every: 0 }, // long heavy hills, made for swinging
+];
+
 export class Land {
   constructor(seed) {
     this.state = seed >>> 0;
@@ -31,12 +39,45 @@ export class Land {
     this.zoneEnd = 60000;
     this.slope = ZONES[zone].slope;
     this.stretch = 1;
+    this.kind = KINDS[0];
+    this.ceiling = 0; // height of the next floor over the valleys, 0 for none
+    this.roof = []; // height of that floor at every GRID
     this.count = 0; // hills so far
     this.drops = null; // big drops between the sets: [height at no stretch, added per stretch, length]
     this.fall = null; // the one being built
     this.falls = []; // all so far, { from, to, tall }
     this.part = 0; // progress through the current hill, 0 to 1
     this.newHill(this.from);
+  }
+
+  // The land of the next floor, with its surface at (x, y).
+  static above(old, x, y, kind) {
+    const land = new Land(Math.floor(old.random() * 2 ** 32));
+    land.from = x - 40 * GRID;
+    land.kind = kind;
+    land.stretch = old.stretch;
+    // Its colours grow out of those of the old place.
+    const was = old.zoneAt(x).zone;
+    let { zone } = land.zones[0];
+    if (zone === was) zone = (was + 1) % ZONES.length;
+    land.zones = [{ x: land.from, zone: was }, { x: x + 500, zone }];
+    land.zoneEnd = x + 65000;
+    land.wave = land.tall = land.count = 0;
+    land.slope = ZONES[zone].slope;
+    land.newHill(land.from);
+    const lift = y - land.ground(x);
+    land.level = land.level.map((v) => v + lift);
+    return land;
+  }
+
+  // The ceiling follows the valleys slowly, so it stays far up over a big drop.
+  roofAt(x) {
+    this.locate(x);
+    while (this.roof.length < this.level.length) {
+      const i = this.roof.length, goal = this.level[i] + this.ceiling;
+      this.roof.push(i ? this.roof[i - 1] + (this.level[i] - this.level[i - 1]) * 0.1 + (goal - this.roof[i - 1]) * 0.006 : goal);
+    }
+    return this.roof[this.i] + (this.roof[this.i + 1] - this.roof[this.i]) * this.t;
   }
 
   random() { // mulberry32
@@ -61,8 +102,8 @@ export class Land {
     this.count++;
     const { wave, tall } = ZONES[this.zones.at(-1).zone];
     const near = (now, goal) => (now ? now + (goal - now) * 0.25 : goal); // no sudden jumps
-    this.wave = near(this.wave, wave * this.size * this.stretch);
-    this.tall = near(this.tall, tall * this.size);
+    this.wave = near(this.wave, wave * this.kind.wave * this.size * this.stretch);
+    this.tall = near(this.tall, tall * this.kind.tall * this.size);
   }
 
   build(x) {
@@ -82,7 +123,7 @@ export class Land {
         const over = (this.part - 1) * this.wave;
         this.newHill(at);
         this.part = over / this.wave;
-        if (this.drops && this.count % SET === 1) { // before every new set
+        if (this.drops && this.kind.every && this.count % this.kind.every === 1 % this.kind.every) { // before every new set
           this.part = 0;
           this.fall = { at: 0, tall: this.drops[0] + this.drops[1] * (this.stretch - 1), long: this.drops[2] * Math.sqrt(this.stretch) };
           this.falls.push({ from: at, to: at + this.fall.long, tall: this.fall.tall });

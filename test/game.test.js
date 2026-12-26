@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEEL, VERSIONS } from '../game/feel.js';
 import { Run, BALL } from '../game/run.js';
-import { Land } from '../game/land.js';
+import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, SLOPPY } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).map((v) => ({ ...FEEL, ...v }));
@@ -78,14 +78,15 @@ test('without skipping, too late is the end, and the line warns before it', () =
 
 test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   for (const feel of feels) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
-    let last = null;
+    let last = null, floor = 1;
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
       assert.ok(r.height < (feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      if (last !== null && r.floor === floor && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
+      floor = r.floor;
     } });
   }
 });
@@ -281,4 +282,62 @@ test('with drops, a low swing keeps the skips in a row and the pace past full', 
     run.judge(null);
     assert.equal(run.skips, 0);
   }
+});
+
+const floors = { ...FEEL, ...VERSIONS.Floors }, chase = { ...FEEL, ...VERSIONS.Chase };
+// Thrown up at the end of a swing with this much pace. Returns what happened until it came down.
+const thrown = (pace, seed) => {
+  const run = new Run(floors, seed), told = [];
+  run.tell = (event) => told.push(event);
+  Object.assign(run, { opening: false, pace, x: 20000, y: run.land.ground(20000) + 700, vx: 1.1 * (FEEL.topSpeed + FEEL.paceSpeed * pace) });
+  until(run, (r) => { r.pace = pace; return r.vy < 0 && untilLand(r) < 0.24; });
+  run.press();
+  until(run, () => told.includes('launch'));
+  run.release();
+  until(run, (r) => r.floor > 1 || r.vy < 0);
+  return { run, told };
+};
+
+test('holding on to the end throws you up: slow falls short, fast breaks the ceiling', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    assert.equal(thrown(0.2, seed).run.floor, 1);
+    const { run, told } = thrown(1.4, seed);
+    assert.equal(run.floor, 2);
+    assert.ok(told.includes('burst') && run.vy > 0 && run.height > 0 && run.pace >= 1.4 && !run.owed);
+  }
+});
+
+test('a launch that falls short costs pace, once', () => {
+  const { run, told } = thrown(0.4, 1);
+  const { pace } = run;
+  run.press();
+  until(run, (r) => r.hooked);
+  assert.ok(run.pace < pace && told.filter((e) => e === 'short').length === 1);
+});
+
+test('every floor is whole land with a ceiling far above it, also over drops', () => {
+  let land = new Land(3);
+  land.drops = floors.drops;
+  land.ceiling = 3000;
+  for (let floor = 1; floor <= 8; floor++) {
+    const from = land.from + 41 * 60;
+    for (let x = from; x < from + 60000; x += 60) {
+      land.build(x + 9000);
+      assert.ok(Math.abs(land.ground(x + 60) - land.ground(x)) < 90);
+      assert.ok(land.roofAt(x) - land.ground(x) > 1500, `floor ${floor}`);
+    }
+    const x = from + 60000, y = land.roofAt(x);
+    land = Land.above(land, x, y, KINDS[floor % KINDS.length]);
+    Object.assign(land, { drops: floors.drops, ceiling: 3000 + 250 * floor });
+    assert.ok(Math.abs(land.ground(x) - y) < 1);
+  }
+});
+
+test('the chaser catches whoever stops, one mistake at good pace is survivable', () => {
+  const still = new Run(chase, 1);
+  still.opening = false;
+  for (let i = 0; i < 240 * 20 && !still.dead; i++) { still.step(); still.vx = 300; still.vy = 0; still.y = still.land.ground(still.x) + 500; }
+  assert.ok(still.dead && still.danger > 0.9);
+  const fast = total(chase, timed(0.2), { maxTime: 30 }, (r) => (r.dead ? 0 : 1));
+  assert.ok(fast > 0.9, `alive after 30 s: ${fast}`);
 });

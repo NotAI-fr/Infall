@@ -1,6 +1,6 @@
 // The rules of the game with no drawing or sound, so the simulator and
 // the phone run exactly the same code.
-import { Land } from './land.js';
+import { Land, KINDS } from './land.js';
 
 export const STEP = 1 / 240;
 export const BALL = 62;
@@ -11,6 +11,10 @@ export class Run {
     this.feel = feel;
     this.land = new Land(seed);
     this.land.drops = feel.drops;
+    this.floor = 1;
+    if (feel.ceiling) this.land.ceiling = feel.ceiling[0];
+    this.owed = 0; // pace a launch costs if it does not break through
+    this.front = -feel.chaseStart; // how far the chaser has come
     this.x = 0;
     this.y = Math.max(this.land.ground(0), this.land.ground(700)) + 1150;
     this.vx = feel.startSpeed * Math.cos(feel.startAngle / DEG);
@@ -54,7 +58,9 @@ export class Run {
 
   get score() { return Math.floor(this.miles + this.skyPoints + this.bonus); }
   get speed() { return Math.hypot(this.vx, this.vy); }
-  get topSpeed() { return this.feel.topSpeed + this.feel.paceSpeed * this.pace; }
+  get topSpeed() { return this.feel.topSpeed + this.feel.paceSpeed * this.pace + this.feel.floorSpeed * (this.floor - 1); }
+  // How close the chaser is: 0 out of sight, 1 at your heels.
+  get danger() { return this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }
   get over() { return Math.max(0, this.pace - 1); } // pace past full, which only skips give
   get height() { return this.y - this.land.ground(this.x); }
   get high() { return this.y > this.land.levelAt(this.x) + this.feel.highLine; }
@@ -127,6 +133,12 @@ export class Run {
     }
     if (f.drops) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     this.move(dt);
+    if (f.ceiling && !this.dead && this.y + BALL > this.land.roofAt(this.x)) this.breakThrough();
+    if (f.chase && !this.dead) {
+      const [slow, more, most] = f.chase;
+      this.front = Math.max(this.front + Math.min(most, slow + more * this.time) * dt, this.x - f.chaseLag);
+      if (this.front > this.x - BALL) this.end();
+    }
     if (this.x > this.far) { // distance pays by pace
       this.miles += ((this.x - this.far) / 100) * (0.25 + this.pace);
       this.far = this.x;
@@ -206,14 +218,14 @@ export class Run {
   // Gives the stretch of land over which a hold makes a skip, or null.
   landing(within) {
     if (!this.feel.skip || this.opening || this.hooked) return null;
-    const o = Object.assign(Object.create(Run.prototype), this, { tell: null, held: false, touch() { this.dead = true; } });
+    const o = Object.assign(Object.create(Run.prototype), this, { tell: null, held: false, touch() { this.dead = true; }, breakThrough() { this.dead = this.through = true; }, end() { this.dead = true; } });
     const { early, late } = this.window, dt = STEP * 2;
     const past = [];
     for (let t = 0; t <= within && !o.dead; t += dt) {
       past.push(o.x);
       o.step(dt);
     }
-    if (!o.dead) return null;
+    if (!o.dead || o.through) return null;
     return { from: past[Math.max(0, past.length - Math.round(early / dt))], to: o.x + o.vx * late, time: past.length * dt };
   }
 
@@ -229,6 +241,7 @@ export class Run {
 
   // From here it is a swing on the tightest rope that has just passed its bottom.
   skip() {
+    this.pay();
     const f = this.feel;
     this.skips++;
     this.mostSkips = Math.max(this.mostSkips, this.skips);
@@ -298,6 +311,7 @@ export class Run {
   }
 
   hook() {
+    this.pay();
     this.skipped = this.scraped = false;
     this.hooked = true;
     this.lowest = -1;
@@ -376,9 +390,46 @@ export class Run {
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null);
         this.tell?.(low ? 'good' : 'cut', this.edge);
-      } else this.rise(null);
+      } else if (f.ceiling) this.launch();
+      else this.rise(null);
     } else if (this.hooked) this.bend(Math.max(this.angle, f.spill / DEG));
     this.held = this.hooked = this.diving = false;
+  }
+
+  // Holding on to the end: the rope throws you up, higher the faster you are.
+  launch() {
+    const f = this.feel, k = 1 + (f.launchPush * Math.min(1, this.pace)) / this.speed;
+    this.vx *= k;
+    this.vy *= k;
+    this.bending = 0;
+    this.owed = Math.min(f.launchCost, this.pace / 2);
+    this.moves++;
+    this.tell?.('launch', Math.min(1, this.pace));
+  }
+
+  // Back down without having broken through.
+  pay() {
+    if (!this.owed) return;
+    this.pace -= this.owed;
+    this.owed = 0;
+    this.tell?.('short', 0.5);
+  }
+
+  breakThrough() {
+    const f = this.feel, [first, more, most] = f.ceiling;
+    const y = this.land.roofAt(this.x);
+    this.floor++;
+    this.tell?.('burst', Math.min(1, this.floor / 6)); // while the old floor is still there to be seen
+    this.land = Land.above(this.land, this.x, y, KINDS[(this.floor - 1) % KINDS.length]);
+    this.land.drops = f.drops;
+    this.land.ceiling = Math.min(most, first + more * (this.floor - 1));
+    this.y = this.land.ground(this.x) + BALL + 30;
+    this.vy = Math.max(this.vy, f.floorRise);
+    this.hooked = this.diving = this.armed = false;
+    this.bending = this.owed = 0;
+    this.pace = Math.min(f.mostPace, this.pace + f.floorPace);
+    this.boost = f.fireBoost;
+    this.bonus += Math.round(300 * this.floor * (1 + this.pace));
   }
 
   // Up, but never far, and always onward: the speed that would have gone into
@@ -427,8 +478,11 @@ export class Run {
       if (this.lowest < 0 && this.angle >= 0) this.bottom(o.speed);
       if (this.hooked && this.angle * DEG > f.letGoAngle) {
         this.hooked = false;
-        this.rise(false);
-        this.tell?.('slip', 0.5);
+        if (f.ceiling) this.launch();
+        else {
+          this.rise(false);
+          this.tell?.('slip', 0.5);
+        }
       }
     } else {
       if (this.bending) {

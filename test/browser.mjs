@@ -89,6 +89,15 @@ try {
   if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && r.landing(0.3); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
   if (shots) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
+  // Through the ceiling, the heaviest moment to draw.
+  const breaking = await page.evaluate(async () => {
+    const { run } = window.swing, before = window.work.length, { floor } = run;
+    run.y = run.land.roofAt(run.x);
+    await new Promise((ok) => setTimeout(ok, 1000));
+    return { floors: run.floor - floor, worst: Math.max(...window.work.slice(before)) };
+  });
+  assert.equal(breaking.floors, 1);
+  assert.ok(breaking.worst < 50, `the break is one short hitch at most: ${breaking.worst} ms`);
   await page.waitForTimeout(500);
   const result = await page.evaluate(() => {
     clearInterval(window.bot);
@@ -100,7 +109,7 @@ try {
     return { score, good, pace, mostSkips, stage, stages: [...window.stages].join(), bottom: view(window.bottoms), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  console.log(`${look}. Script time per frame at 6x slowdown, ms:`, result);
+  console.log(`${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
   assert.ok(result.frames > 300 && result.mostSkips > 0 && result.stages.includes('1') && result.buzzes > 0);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   assert.ok(result.flight.secondsAhead > 0.38, 'the way ahead shows in flight');
@@ -122,9 +131,9 @@ try {
   await snap('earned');
   await page.locator('#look').tap();
   await page.waitForTimeout(300);
-  await page.locator('#choose-Razor').tap();
+  await page.locator('#choose-Fire').tap();
   assert.equal(await state(), 'ready');
-  assert.equal(await page.evaluate(() => window.swing.run.feel.skip), 0);
+  assert.equal(await page.evaluate(() => window.swing.run.feel.ceiling), null);
   await page.touchscreen.tap(180, 600);
 
   // Hidden panel: opens from the top of the screen in a run, changes the feel, is remembered.
@@ -141,7 +150,7 @@ try {
   await page.locator('#done').tap();
   await page.reload();
   assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
-  assert.equal(await page.evaluate(() => window.swing.run.feel.skip), 0, 'the choice is remembered');
+  assert.equal(await page.evaluate(() => window.swing.run.feel.ceiling), null, 'the choice is remembered');
   assert.equal(await wearing(), 'invert', 'and so is the look');
 
   assert.deepEqual(errors, []);
