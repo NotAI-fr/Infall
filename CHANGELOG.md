@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0 - 2026-12-26
+
+- A new ball: a dark disc with a rim of light. The rim is dragged into the trail like in a long exposure, and a tilted ring of dust around it fills up as you get faster
+- The fire is now light that wakes up inside the ball: orange, gold, then blue. Each stage bursts, dying light sputters, and land you skim while awake is left charred
+- Low shows the same stages from its pace. It is only a picture: the swing, the rules and the sliders are unchanged
+- One ball and one trail in every look
+
 ## 0.22.0 - 2026-12-26
 
 - Six sliders under Tune: weight, rope pull, speed, bounce height, burst and zoom. They act at once while the run goes on, are remembered per version, and can be copied or reset

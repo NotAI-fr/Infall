@@ -99,10 +99,6 @@ export const grid = {
     g.beginPath();
     wake(g, v, v.r * (2.2 + 0.4 * v.heat), 16 + 9 * v.heat);
     g.fill();
-    g.fillStyle = v.hot >= 1 ? fireColor(v.hot) : mix(PAPER, FIRE[0], v.heat);
-    g.beginPath();
-    wake(g, v, v.r * (1.1 + 0.3 * v.heat), 14 + 8 * v.heat);
-    g.fill();
     fillDisc(g, v.bx, v.by, v.r * 1.7, c.back); // dark around the ball, so it stands out from anything
   },
 
