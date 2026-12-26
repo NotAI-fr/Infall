@@ -129,7 +129,7 @@ const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
 const picker = setupPicker(wardrobe, () => { view.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
 const choice = setupChoice(Object.keys(VERSIONS), (name) => {
-  store('swing.choice', name);
+  store('swing.choice.17', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
@@ -175,7 +175,7 @@ window.addEventListener('resize', redraw);
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice'));
+choice.choose(load('swing.choice.17'));
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, seen: view.seen, wardrobe };

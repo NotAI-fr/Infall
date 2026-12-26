@@ -60,10 +60,21 @@ export function good(pace, edge) { // the note climbs with the pace
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
   buzz(15);
 }
-export function skip(chain, skips) { // a stone off water: a hard slap, then a ring that climbs with every skip
-  const f = 330 * 2 ** (NOTES[Math.min(skips - 1, NOTES.length - 1)] / 12);
+export function skip(chain, skips) { // a stone off water: a hard slap, then a ring
+  slap();
+  ring(chain, skips);
+}
+export function slap() {
   tone('square', 900, 120, 0.06, 0.35);
   tone('sine', 95, 30, 0.35, 1);
+  buzz(30);
+}
+export function full() { // the rope is fully loaded: a creak and a tick
+  tone('sawtooth', 140, 210, 0.09, 0.2);
+  buzz(10);
+}
+export function ring(chain, skips) { // climbs with every good move in a row
+  const f = 330 * 2 ** (NOTES[Math.min(skips - 1, NOTES.length - 1)] / 12);
   tone('triangle', f, f * 2, 0.5, 0.45);
   tone('sine', f * 3, f * 3, 0.6, 0.1 + 0.15 * chain);
   buzz([35, 20, 20 + 30 * chain]);

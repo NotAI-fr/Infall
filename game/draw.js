@@ -164,6 +164,7 @@ export function ignite(run, level) {
 export function cool(run) { // smoke
   for (let i = 0; i < 14; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.5 * Math.random()), 900 * Math.random(), false);
 }
+export const slap = (run) => skip(run, 0.2);
 export function scrape(run) {
   shake = 9;
   for (let i = 0; i < 12; i++) throwBit(run.x, run.y - BALL, run.vx * Math.random(), 900 * Math.random(), false);
@@ -262,7 +263,7 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
-  if (state === 'play') drawSkip(run, course, k, sx, sy);
+  if (state === 'play') drawSkip(run, course, dt, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
@@ -318,8 +319,10 @@ function drawRope(run, bx, by, state, k, sx, sy, pull) {
     // The rope lights up while letting go would cut the upward arc.
     const land = Math.atan(run.land.slopeAt(run.x + run.vx * 0.15));
     const cut = run.lowest >= 0 && ((run.angle - land) * 180) / Math.PI < f.cutWindow;
-    g.strokeStyle = cut ? color[7] : WHITE;
-    g.lineWidth = 2 + pull * 0.7 + (cut ? 2 : 0);
+    // After a skip it thickens as it loads, and is thickest while it pays in full.
+    const flow = run.skipped && f.load.length > 0, loaded = flow && cut ? run.loaded : 0;
+    g.strokeStyle = (flow ? loaded > 0 : cut) ? color[7] : WHITE;
+    g.lineWidth = 2 + pull * 0.7 + (flow ? 7 * loaded * loaded : cut ? 2 : 0);
     // It bows while it loads, then snaps straight.
     const slack = run.diving ? 1 : 1 - Math.min(1, run.swing.since / run.swing.load);
     const tx = sx(run.cx);
@@ -393,9 +396,22 @@ function drawEdge(course, left, right, k, sx, sy) {
   g.globalAlpha = 1;
 }
 
-// The land lights up exactly where a hold makes a skip. It shrinks with every
-// skip in a row. From the last skip, a wave runs along the land to both sides.
-function drawSkip(run, course, k, sx, sy) {
+// Light in the land: thickest in the middle, nothing at both ends.
+function swell(course, from, to, up, down, k, sx, sy, paint, alpha) {
+  g.fillStyle = paint;
+  g.globalAlpha = alpha;
+  g.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const t = i <= 12 ? i / 12 : (24 - i) / 12, at = from + (to - from) * t;
+    const bulge = Math.sin(Math.PI * t) ** 1.6 * (i <= 12 ? up : -down);
+    g.lineTo(sx(at), sy(course.ground(at) + bulge));
+  }
+  g.fill();
+  g.globalAlpha = 1;
+}
+// Where a hold makes a skip. The stretch shrinks with every skip since the last
+// swing. From the last skip, a wave runs along the land to both sides.
+function drawSkip(run, course, dt, k, sx, sy) {
   if (ripple < 0.5) {
     const t = ripple / 0.5;
     g.strokeStyle = WHITE;
@@ -407,14 +423,19 @@ function drawSkip(run, course, k, sx, sy) {
   }
   const spot = run.held || run.skid > 0 || run.vy > 300 ? null : run.landing(0.7);
   if (!spot) return;
-  const now = run.x >= spot.from;
-  g.strokeStyle = now ? WHITE : color[7];
-  g.lineCap = 'round';
-  g.lineWidth = now ? 9 : 6;
-  g.globalAlpha = now ? 1 : Math.min(1, (0.7 - spot.time) * 3);
-  surface(course, spot.from, spot.to, k, sx, sy, 1);
-  g.lineCap = 'butt';
-  g.globalAlpha = 1;
+  const near = Math.min(1, (0.7 - spot.time) / 0.5), now = run.x >= spot.from;
+  // The light of the ball on the land, gathering as it comes down.
+  const drop = Math.max(0, run.height - BALL), half = 150 + drop * 0.55;
+  swell(course, run.x - half, run.x + half, 16, 34, k, sx, sy, WHITE, 0.7 * near * Math.max(0.4, 1 - drop / 2500));
+  // The land answers where it will touch, and is brightest while a hold works.
+  const size = near * (now ? 1.5 : 1);
+  swell(course, spot.from - 520, spot.to + 520, 16 * size, 90 * size, k, sx, sy, color[7], 0.32 * near);
+  swell(course, spot.from - 60, spot.to + 60, 34 * size, 60 * size, k, sx, sy, color[7], 0.9 * near);
+  swell(course, spot.from, spot.to, 26 * size, 26 * size, k, sx, sy, WHITE, now ? 1 : 0.6 * near);
+  if (spot.time < 0.3 && Math.random() < dt * 40) { // grit starts to jump there
+    const at = spot.from + (spot.to - spot.from) * Math.random();
+    throwBit(at, course.ground(at) + 10, 200, 300 + 700 * Math.random(), false);
+  }
 }
 
 function drawLand(course, speed, left, right, k, sx, sy) {
@@ -600,7 +621,7 @@ function drawText(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   const row = h * 0.88;
   if (state === 'ready') {
-    const tip = run.feel.skip ? 'Hold as you touch the lit ground to skip off it' : 'The later you hold, the faster you get';
+    const tip = run.feel.skip ? run.feel.load.length ? 'Hold as you touch the ground, let go when the rope is tight' : 'Hold as you touch the ground to skip off it' : 'The later you hold, the faster you get';
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(tip, w / 2, row + 12);
@@ -608,7 +629,7 @@ function drawText(run, state, best) {
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') {
     g.fillText('Tap to go again', w / 2, row);
-    if (run.mostSkips > 1) g.fillText(`${run.mostSkips} skips in a row`, w / 2, row - 28);
+    if (run.mostSkips > 1) g.fillText(`${run.mostSkips} in a row`, w / 2, row - 28);
   }
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
 }
