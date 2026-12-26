@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0 - 2026-12-26
+
+- Rush, the new default: Low that starts calm and builds to about one and a half times the old top speed. Late, low holds are what gets you there
+- A hold that comes too late scrapes along the land and costs half the pace. It ends the run only when there is little pace left
+- Speed you can see and hear: posts behind the ball, dark stones at the camera, wind lines and spray that come with speed, and wind that is louder near the land
+- Fixed: at high speed the rope was measured too coarsely, so good holds could hit the land. Also in Low, where the speed slider made it worse
+- The speed slider goes up to 250
+- Core is off the page and stays in the code
+
 ## 0.22.0 - 2026-12-26
 
 - Six sliders under Tune: weight, rope pull, speed, bounce height, burst and zoom. They act at once while the run goes on, are remembered per version, and can be copied or reset

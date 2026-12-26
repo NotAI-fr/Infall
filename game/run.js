@@ -12,7 +12,7 @@ export class Run {
     this.land = new Land(seed);
     this.land.drops = feel.drops;
     this.land.shapes = feel.shapes;
-    if (feel.calm) this.land.calm();
+    if (feel.calm) this.land.calm(feel.calm);
     this.land.dropAngle = feel.dropAngle;
     this.into = 0; // degrees between the path and the land at the last touch
     this.soft = false; // just hit
@@ -88,7 +88,7 @@ export class Run {
       // How close you dare to go decides how fast you can get.
       const share = Math.min(1, (this.time - this.cutAt) / (this.skipped && f.skipPause ? f.skipPause : f.rest)) ** 2 * (this.skipped ? this.kick : 1);
       this.cutAt = this.time;
-      const to = f.paceSafe + (1 - f.paceSafe) * this.edge;
+      const to = f.paceSafe + (f.paceEdge - f.paceSafe) * this.edge ** f.paceCurve;
       if (this.skipped) this.pace = Math.min(f.mostPace, this.pace + f.skipPace * share);
       else if (to > this.pace || !f.swingKeeps) this.pace += (to - this.pace) * (to > this.pace ? f.paceStep * share : 0.1);
       if (!this.skipped && this.fell) this.pace = Math.min(f.mostPace, this.pace + f.fallPace * this.fell);
@@ -193,10 +193,10 @@ export class Run {
   // Follows a swing that starts now. Returns its lowest gap to the land, and
   // hands every point of it to see(x, y).
   trace(rope, see) {
-    const o = this.begin(rope);
+    const o = this.begin(rope), rate = this.feel.traceRate;
     let gap = Infinity;
-    for (let i = 0; i < 100 && o.angle < 0.6; i++) {
-      this.turn(o, rope, 1 / 50);
+    for (let i = 0; i < 2 * rate && o.angle < 0.6; i++) {
+      this.turn(o, rope, 1 / rate);
       gap = Math.min(gap, o.y - this.land.ground(o.x));
       if (o.angle < 0.35) see?.(o.x, o.y);
     }
@@ -329,7 +329,7 @@ export class Run {
     const { feel: f, swing } = this;
     this.into = this.incidence;
     this.y = this.land.ground(this.x) + BALL;
-    if (!f.skip || this.opening) return this.end();
+    if (this.opening || !(f.skip || (f.graze && this.hooked))) return this.end();
     if (this.armed) return this.skip();
     const land = Math.atan(this.land.slopeAt(this.x)), s = this.speed;
     if (this.hooked && this.time < this.sure) {

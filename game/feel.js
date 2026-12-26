@@ -38,6 +38,8 @@ export const FEEL = {
   // Edge: 0 for a swing that only just counts as low, 0.4 for one that skims
   // the land on a full rope, up to 1 for the latest hold that still saves you
   paceSafe: 0.4, // the pace that cuts with no edge can build up to; edge 1 leads to full pace
+  paceEdge: 1, // the pace that the riskiest swings can build up to
+  paceCurve: 1, // above 1, more of that way is kept for the very edge
   paceStep: 0.3, // share of the way there that one good cut takes you
   paceHigh: 0.05, // pace lost by a swing that does not count as low
   paceBad: 0.5, // share of the pace lost by hanging on too long
@@ -110,9 +112,12 @@ export const FEEL = {
 
   // Low: one move over calm land, with a view that never changes scale
   plain: false, // drawn by plain.js
+  rush: false, // with posts, wind and spray that show the speed
   viewWide: 3300, // world units across an upright screen, always
   oneGrab: false, // letting go before the bottom costs the edge of the next swing, so tapping does not pay
-  calm: false, // low, even hills instead of the usual ones
+  traceRate: 50, // steps per second when a swing is worked out ahead; fast ones need more
+  graze: false, // a hold that comes too late scrapes along the land for a share of the pace, and ends the run only with little pace left
+  calm: 0, // low, even hills instead of the usual ones, this many times as long
 
   gameSpeed: 1, // speed of time itself
 
@@ -129,11 +134,19 @@ export const FEEL = {
 
 // The same swing and skip, to play next to each other.
 const DROPS = { drops: [2000, 700, 5500], swingKeeps: true };
+const LOW = { // hold and let go, nothing else
+  skip: 0, fire: [], plain: true, traceRate: 200, calm: 1.15, oneGrab: true, highLine: 1e9,
+  gravity: 3200, fallWeight: 2, heavier: 1, diveWeight: 5, cutAngle: 20, paceSpeed: 2400, edgeSurge: 1300, rest: 0.9,
+};
 export const VERSIONS = {
-  Low: { // hold and let go, nothing else
-    skip: 0, fire: [], plain: true, calm: true, oneGrab: true, highLine: 1e9,
-    gravity: 3200, fallWeight: 2, heavier: 1, diveWeight: 5, cutAngle: 20, paceSpeed: 2400, edgeSurge: 1300, rest: 0.9,
+  // Low that starts calm and ends up more than twice as fast. Only late holds
+  // lead past full pace, and the swings follow each other quicker the faster you are.
+  Rush: {
+    ...LOW, rush: true, calm: 1.6, startSpeed: 3700, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35,
+    graze: true, topSpeed: 3000, paceSpeed: 5200, heavier: 1.1, ropeGrip: 11000, ropeMax: 4200, ropeTight: 0.16, ropeLoad: 0.13,
+    edgeSurge: 2200, cool: 0.03,
   },
+  Low: LOW,
   Core: { // shallow, tap; steep, swing
     swingKeeps: true, shapes: true, steep: 34, rest: 2, skipPause: 0.6, tumbleKeeps: 0.4,
     skipEarly: 0.11, skipLate: 0.09, skipTight: 0.97, skipLeast: 0.8,
@@ -144,7 +157,7 @@ export const VERSIONS = {
   Fire: {}, // exactly 0.15.0
 };
 
-export const SHOWN = ['Low', 'Core', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Rush', 'Low', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
@@ -152,7 +165,7 @@ export const SHOWN = ['Low', 'Core', 'Drops', 'Fire']; // the buttons between ru
 export const SLIDERS = [
   { id: 'weight', name: 'Weight', min: 50, max: 200, scale: { gravity: 1 } },
   { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 } },
-  { id: 'speed', name: 'Speed', min: 60, max: 160, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1 } },
+  { id: 'speed', name: 'Speed', min: 60, max: 250, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1 } },
   { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 } },
   { id: 'burst', name: 'Burst', min: 0, max: 250, scale: { surge: 1, edgeSurge: 1 } },
   { id: 'camera', name: 'Zoom out', min: 60, max: 150, scale: { viewWide: 1, viewLow: 1, viewHigh: 1, ahead: 1 } },

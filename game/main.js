@@ -71,6 +71,7 @@ function tick(now) {
     }
     if (!feel.plain) wardrobe.check(run);
     if (run.dead) crashed();
+    else if (feel.rush) sound.setWind(Math.min(1, run.speed / 12000) ** 0.7 * (1 + 0.35 * Math.max(0, 1 - run.height / 500)), run.over); // louder close to the land
     else sound.setWind(Math.min(1, run.speed / 6500), run.over);
 
     frames++;

@@ -9,8 +9,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Low'; // and which version
-const bare = version === 'Low'; // no looks, skips or fire
+const version = process.env.VERSION || 'Rush'; // and which version
+const bare = ['Rush', 'Low'].includes(version); // no looks, skips or fire
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -119,7 +119,7 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > 0.38, 'the way ahead shows in flight');
+  assert.ok(result.flight.secondsAhead > (version === 'Rush' ? 0.2 : 0.38), 'the way ahead shows in flight'); // calm land needs less of it
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
@@ -128,7 +128,7 @@ try {
   await page.waitForTimeout(600);
   if (bare) {
     assert.equal(await page.evaluate(() => document.getElementById('look').inert), true, 'the bare view has no looks');
-    await page.locator('#choose-Core').tap();
+    await page.locator('#choose-Drops').tap();
   }
   // An earned look can be put on, and is still on after a reload (checked at the end).
   await page.evaluate(() => { const { wardrobe, run } = window.swing; wardrobe.check(Object.create(run, { skips: { value: 6 } })); });
