@@ -78,7 +78,7 @@ try {
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
       const want = r.held
-        ? r.hooked && (r.skipped && r.feel.load.length ? !r.full && r.lowest >= 0 : r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
+        ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.bare && r.vy < 0 && r.late > 0.1); // skips off the land
       window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
@@ -88,8 +88,6 @@ try {
   });
   if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && r.landing(0.3); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
-  if (shots) for (const [name, t] of [['far', 0.35], ['near', 0.12], ['now', 0.03]]) { await page.waitForFunction((t) => { const s = !window.swing.run.held && window.swing.run.landing(t); return s && s.time > t - 0.06; }, t, { polling: 'raf' }).catch(() => {}); await snap(`land-${name}`); }
-  if (shots) { await page.waitForFunction(() => window.swing.run.skipped && window.swing.run.hooked && window.swing.run.loaded > 0.5, null, { polling: 'raf' }).catch(() => {}); await snap('land-rope'); }
   if (shots) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
   await page.waitForTimeout(500);
   const result = await page.evaluate(() => {
@@ -112,7 +110,7 @@ try {
   if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
   await page.waitForTimeout(600);
   // An earned look can be put on, and is still on after a reload (checked at the end).
-  await page.evaluate(() => { const { wardrobe, run } = window.swing; wardrobe.check(Object.create(run, { skips: { value: 9 } })); });
+  await page.evaluate(() => { const { wardrobe, run } = window.swing; wardrobe.check(Object.create(run, { skips: { value: 6 } })); });
   await page.touchscreen.tap(180, 600); // the list is brought up to date when a run ends
   await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 8000 });
   await page.waitForTimeout(600);

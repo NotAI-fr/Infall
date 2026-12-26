@@ -50,15 +50,9 @@ export const FEEL = {
   skipTight: 0.88, // every skip in a row shrinks that window to this share
   skipLeast: 0.4, // but never below this share
   skipRest: 0.3, // seconds since you last let go before a hold can skip, so tapping wildly does not
-  // The touch loads the rope and the swing after it pays out. Letting go this many
-  // degrees past the land pays nothing, a mere hop, and from the second on everything.
-  load: [9, 17], // empty: a skip pays in full however short the hold
-  loadTime: 0.45, // seconds from the touch until it is too late to let go well
-  skipTouch: 200, // speed at once from the touch itself
-  skimPace: 0.18, // pace from a normal swing on the edge, which also opens the skip window again
   skipKick: 700, // speed at once from a skip
   skipSurge: 500, // extra burst when you let go of one, on top of a full edge
-  skipPace: 0.32, // pace from a skip; only skips take it past full
+  skipPace: 0.24, // pace from a skip; only skips take it past full
   mostPace: 1.8, // the most pace, 1 being full
   skipPoints: [0.5, 5], // points multiplier added per skip in a row, and the most it reaches
   cool: 0.09, // pace above full lost per second
@@ -74,6 +68,10 @@ export const FEEL = {
   scrape: 0.5, // share of the pace kept when a hold comes too late to swing or skip
   hitSpeed: 0.7, // share of the speed kept in a hit; without a hold it takes all pace
 
+  // Drops: now and then the land falls away, and a swing is the fast way down
+  drops: null, // [height, height added as the land stretches with speed, length]
+  swingKeeps: false, // a good low swing keeps the skips in a row and the pace past full
+
   gameSpeed: 1, // speed of time itself
 
   // Sky
@@ -86,12 +84,11 @@ export const FEEL = {
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
 };
 
-// The same swing, to play next to each other: skips that need a swing, skips by
-// tapping, and no skips.
+// The same swing with skipping and fire added one by one, to play next to each other.
 export const VERSIONS = {
-  Flow: {},
-  Fire: { load: [], skipPace: 0.24 }, // exactly 0.15.0
-  Razor: { skip: 0, fire: [], load: [] }, // exactly 0.13.0
+  Fire: {},
+  Drops: { drops: [2000, 700, 5500], swingKeeps: true },
+  Razor: { skip: 0, fire: [] }, // exactly 0.13.0
 };
 
 // The numbers shown as sliders in the hidden panel.

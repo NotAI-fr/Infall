@@ -10,6 +10,7 @@ export class Run {
   constructor(feel, seed) {
     this.feel = feel;
     this.land = new Land(seed);
+    this.land.drops = feel.drops;
     this.x = 0;
     this.y = Math.max(this.land.ground(0), this.land.ground(700)) + 1150;
     this.vx = feel.startSpeed * Math.cos(feel.startAngle / DEG);
@@ -36,10 +37,8 @@ export class Run {
     this.stage = 0; // of the fire, 0 to 3
     this.boost = 0; // seconds of its thrust left
     this.freeAt = 0; // when you last let go
-    this.skips = 0; // skips in a row, and with a loaded rope also swings on the edge between them
-    this.narrow = 0; // skips since the last normal swing
+    this.skips = 0; // skips in a row
     this.mostSkips = 0;
-    this.full = false; // the rope of this skip is fully loaded
     this.skipped = false; // this swing began as a skip,
     this.scraped = false; // or hit the land
     this.bare = false; // just hit: another hit now ends the run
@@ -60,14 +59,6 @@ export class Run {
   get height() { return this.y - this.land.ground(this.x); }
   get high() { return this.y > this.land.levelAt(this.x) + this.feel.highLine; }
 
-  // How much of a skip the swing after it has earned, 0 to 1.
-  get loaded() {
-    const { load } = this.feel;
-    if (!load.length || !this.skipped) return 1;
-    const past = (this.angle - Math.atan(this.land.slopeAt(this.x + this.vx * 0.15))) * DEG;
-    return Math.max(0, Math.min(1, (past - load[0]) / (load[1] - load[0])));
-  }
-
   // good: true builds pace, more so on the edge. false loses a lot of it, null a little.
   judge(good) {
     const f = this.feel;
@@ -76,30 +67,20 @@ export class Run {
       this.good++;
       this.streak++;
       // How close you dare to go decides how fast you can get.
-      const { loaded } = this, flow = f.load.length > 0, skim = !this.skipped && this.edge >= f.razor;
-      const share = loaded * Math.min(1, (this.time - this.cutAt) / f.rest) ** 2;
+      const share = Math.min(1, (this.time - this.cutAt) / f.rest) ** 2;
       this.cutAt = this.time;
       const to = f.paceSafe + (1 - f.paceSafe) * this.edge;
-      const was = this.pace;
       if (this.skipped) this.pace = Math.min(f.mostPace, this.pace + f.skipPace * share);
-      else this.pace += (to - this.pace) * (to > this.pace ? f.paceStep * share : 0.1);
-      if (flow) {
-        if (!this.skipped) { // swings and skips build on each other
-          this.narrow = 0;
-          this.pace = Math.max(was, this.pace, skim ? Math.min(f.mostPace, was + f.skimPace * share) : 0);
-        }
-        if (skim ? share > 0.5 : this.skipped && loaded > 0.5) this.chain();
-        if (this.skipped && loaded > 0.5) this.narrow++;
-      }
-      this.bonus += Math.round(share * (2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped || (flow && skim) ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
-      const kick = 1 + (share * (f.surge + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge + (flow ? f.skipKick : 0) : 0))) / this.speed;
+      else if (to > this.pace || !f.swingKeeps) this.pace += (to - this.pace) * (to > this.pace ? f.paceStep * share : 0.1);
+      this.bonus += Math.round(share * (2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
+      const kick = 1 + (share * (f.surge + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge : 0))) / this.speed;
       this.vx *= kick;
       this.vy *= kick;
     } else {
       this.streak = 0;
       this.pace = good === false ? this.pace * (1 - f.paceBad) : Math.max(0, this.pace - f.paceHigh);
     }
-    if (!good || !(this.skipped || f.load.length)) this.skips = 0;
+    if (!good || !(this.skipped || f.swingKeeps)) this.skips = 0;
     if (this.pace >= (f.fire[this.stage] ?? Infinity)) { // one stage at a time, each with its own burst
       this.stage++;
       this.boost = f.fireBoost;
@@ -144,6 +125,7 @@ export class Run {
       this.vx *= k;
       this.vy *= k;
     }
+    if (f.drops) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     this.move(dt);
     if (this.x > this.far) { // distance pays by pace
       this.miles += ((this.x - this.far) / 100) * (0.25 + this.pace);
@@ -216,7 +198,7 @@ export class Run {
 
   // Seconds before and after the touch in which a hold makes a skip.
   get window() {
-    const f = this.feel, share = Math.max(f.skipLeast, f.skipTight ** (f.load.length ? this.narrow : this.skips));
+    const f = this.feel, share = Math.max(f.skipLeast, f.skipTight ** this.skips);
     return { early: f.skipEarly * share, late: f.skipLate * share };
   }
 
@@ -248,31 +230,19 @@ export class Run {
   // From here it is a swing on the tightest rope that has just passed its bottom.
   skip() {
     const f = this.feel;
-    const flow = f.load.length > 0;
-    if (!flow) this.chain();
-    this.along(this.speed + (flow ? f.skipTouch : f.skipKick));
-    this.skipped = true;
-    if (flow) { // a long rope, so the ball stays low while it strains
-      this.rope = (this.speed * f.loadTime) / (f.cutWindow / DEG);
-      this.sure = this.time + f.loadTime;
-      this.anchor();
-    }
-    this.edge = 1;
-    this.tell?.(flow ? 'slap' : 'skip', Math.min(1, this.skips / 6));
-    if (!this.held) this.release(); // a tap is enough
-  }
-
-  chain() {
     this.skips++;
     this.mostSkips = Math.max(this.mostSkips, this.skips);
-    if (this.feel.load.length) this.tell?.('ring', Math.min(1, this.skips / 6));
+    this.along(this.speed + f.skipKick);
+    this.skipped = true;
+    this.edge = 1;
+    this.tell?.('skip', Math.min(1, this.skips / 6));
+    if (!this.held) this.release(); // a tap is enough
   }
 
   // On the rope, moving along the land, at this speed.
   along(speed) {
     this.armed = this.diving = this.scraped = this.skipped = false;
     this.skid = this.bending = 0;
-    this.full = false;
     this.hooked = true;
     this.tight = 1;
     this.rope = this.reach * this.feel.ropeTight;
@@ -404,9 +374,8 @@ export class Run {
       if (past < f.cutWindow) {
         this.bend(land + f.cutAngle / DEG);
         const low = this.lowest < f.close && !this.scraped;
-        const pays = low && this.loaded > 0.2;
         this.judge(low ? true : null);
-        this.tell?.(pays ? 'good' : 'cut', this.edge);
+        this.tell?.(low ? 'good' : 'cut', this.edge);
       } else this.rise(null);
     } else if (this.hooked) this.bend(Math.max(this.angle, f.spill / DEG));
     this.held = this.hooked = this.diving = false;
@@ -446,7 +415,7 @@ export class Run {
       const o = this.swing;
       Object.assign(o, { x: this.x, y: this.y, speed: this.speed });
       if (this.lowest >= 0) { // the rope pays out, so even a hard yank ends in a calm rise
-        const long = (o.speed * (this.skipped && f.load.length ? f.loadTime : f.payOut)) / (f.cutWindow / DEG);
+        const long = (o.speed * f.payOut) / (f.cutWindow / DEG);
         if (long > this.rope) this.rope += (long - this.rope) * Math.min(1, dt * 16);
       }
       this.turn(o, this.rope, dt);
@@ -456,10 +425,6 @@ export class Run {
       this.vy = Math.sin(o.angle) * o.speed;
       this.anchor();
       if (this.lowest < 0 && this.angle >= 0) this.bottom(o.speed);
-      if (this.skipped && !this.full && f.load.length && this.loaded === 1) {
-        this.full = true;
-        this.tell?.('full', 1);
-      }
       if (this.hooked && this.angle * DEG > f.letGoAngle) {
         this.hooked = false;
         this.rise(false);

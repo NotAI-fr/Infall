@@ -32,6 +32,9 @@ export class Land {
     this.slope = ZONES[zone].slope;
     this.stretch = 1;
     this.count = 0; // hills so far
+    this.drops = null; // big drops between the sets: [height at no stretch, added per stretch, length]
+    this.fall = null; // the one being built
+    this.falls = []; // all so far, { from, to, tall }
     this.part = 0; // progress through the current hill, 0 to 1
     this.newHill(this.from);
   }
@@ -64,12 +67,26 @@ export class Land {
 
   build(x) {
     while (this.from + (this.level.length - 3) * GRID < x) {
+      if (this.fall) { // from one valley straight down to the next, flat at both ends
+        const { long, tall } = this.fall, was = this.fall.at / long;
+        this.fall.at += GRID;
+        const now = Math.min(1, this.fall.at / long), ease = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
+        this.level.push(this.level.at(-1) + this.slope * GRID - tall * (ease(now) - ease(was)));
+        this.hills.push(0);
+        if (now === 1) this.fall = null;
+        continue;
+      }
       this.part += GRID / this.wave;
       const at = this.from + this.level.length * GRID;
       if (this.part >= 1) {
         const over = (this.part - 1) * this.wave;
         this.newHill(at);
         this.part = over / this.wave;
+        if (this.drops && this.count % SET === 1) { // before every new set
+          this.part = 0;
+          this.fall = { at: 0, tall: this.drops[0] + this.drops[1] * (this.stretch - 1), long: this.drops[2] * Math.sqrt(this.stretch) };
+          this.falls.push({ from: at, to: at + this.fall.long, tall: this.fall.tall });
+        }
       }
       this.slope += (ZONES[this.zones.at(-1).zone].slope - this.slope) * 0.01;
       this.level.push(this.level.at(-1) + this.slope * GRID);
