@@ -6,6 +6,8 @@
 // top, so a look's trail is only what its world does around the ball. They take
 // the look's colours, so what tells you when to hold is the same everywhere.
 // colors gives those: dust, dark and accent.
+// dims: true for a look that darkens with every stage by itself; for the others
+// ball.js lays the dark over the background.
 //
 // No look may blind. Large areas stay dark, and only thin things (the edge of
 // the land, the ball, sparks) are bright. Large areas never swap light for dark, and

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.1 - 2026-12-26
+
+- The Storm look is about a fifth lighter to draw at full speed. Its sky now darkens by itself with every stage, and its lines are a little further apart
+
 ## 0.35.0 - 2026-12-26
 
 - New version `Swing`, built on Fire and the only one on the page: low swing, skip and throw each leave the ball where another move is best
