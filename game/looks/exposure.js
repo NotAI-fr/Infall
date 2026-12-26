@@ -1,8 +1,8 @@
 // Exposure: a photo with the shutter left open. Things only leave light behind.
 // Soft lights are pictures made once and stretched, never blurred while
 // playing, which is what keeps this look possible on a weak phone.
-// The fire is read from the amount of light: more lines run along the land and
-// your trail splits into more strands, the faster the pace.
+// The fire is read from the amount of light: more lines run along the land,
+// the faster the pace.
 import { FIRE, clamp, hash, mix, mod, hsl, fireColor, line, surface, ground, wake } from './kit.js';
 
 const made = new Map();
@@ -111,16 +111,6 @@ export const exposure = {
     g.beginPath();
     wake(g, v, r * (2.2 + 0.4 * heat), 34 + 7 * heat);
     g.fill();
-    // Strands lie next to each other. Where they met they used to add up to white.
-    const strands = 1 + Math.floor(heat * 1.2);
-    g.globalAlpha = 0.6;
-    for (let i = 0; i < strands; i++) {
-      const off = i - (strands - 1) / 2;
-      g.fillStyle = v.hot >= 1 ? FIRE[i % Math.floor(v.hot)] : own;
-      g.beginPath();
-      wake(g, v, r * 0.6, 40 + 6 * heat - Math.abs(off) * 5, off * 15);
-      g.fill();
-    }
     smear(g, own, bx, by, r * (2.8 + 0.5 * heat), r * (2.8 + 0.5 * heat), 0.55);
     // A good release is one flat streak of light, wide but thin, so it covers nothing.
     for (const p of v.pulses) { const t = 1 - p.age / 0.8; smear(g, c.a, p.sx, p.sy, 90 + 260 * p.size * (1 - t * t), 2 + 3 * t, 0.6 * t); }

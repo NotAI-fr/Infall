@@ -1,6 +1,7 @@
 // Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
-import { HEAT, CORE } from './heat.js';
+import { HEAT } from './heat.js';
+import { drawBall, drawScorch, resetBall } from './ball.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -45,7 +46,6 @@ let catchUp = 0; // how far the camera has made up for that
 let ripple = 9; // seconds since the last skip,
 let rippleX = 0; // and where it was
 let burn = 0; // the stage of the fire, eased
-let gust = 0; // 1 when a stage is reached, then fading
 let over = 0; // pace past full, eased
 let punch = 0; // sudden widening of the view by a surge
 let brink = 0; // 1 when a drop is close
@@ -84,12 +84,6 @@ function setColors(course, x) {
   sky.addColorStop(1, color[1]);
 }
 
-const TRAIL = 26;
-const trailX = new Float32Array(TRAIL);
-const trailY = new Float32Array(TRAIL);
-let trailAt = 0;
-let trailWait = 0;
-
 const BITS = 60; // dust and sparks, reused so nothing is created during play
 const bits = Array.from({ length: BITS }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, spark: false }));
 let bitAt = 0;
@@ -116,15 +110,14 @@ export function lowerDetail() {
 }
 
 export function resetView(run) {
-  trailX.fill(run.x);
-  trailY.fill(run.y);
+  resetBall();
   for (const b of bits) b.life = 0;
   shake = lift = dip = brink = fear = 0;
   clear();
   zoom = 2400;
   near = hit = kick = 0;
   cruise = run.vx;
-  ahead = catchUp = punch = over = burn = gust = 0;
+  ahead = catchUp = punch = over = burn = 0;
   ripple = 9;
   clearStage();
 }
@@ -162,7 +155,6 @@ export function skip(run, chain) {
 }
 // The fire reaches a new stage: it blows out behind the ball, never ahead of it.
 export function ignite(run, level) {
-  gust = 1;
   punch = 0.9 + 0.7 * level;
   shake = 6 + 6 * level;
   for (let i = 0; i < 26; i++) throwBit(run.x, run.y, run.vx * (0.1 + 0.6 * Math.random()), run.vy + 1800 * (Math.random() - 0.5), i % 4 > 0);
@@ -234,7 +226,6 @@ export function draw(run, x, y, dt, state, best) {
   const f = run.feel;
   const course = run.land;
   clock += dt;
-  const speed = Math.min(1, run.speed / 6000);
   const ease = (rate) => 1 - Math.exp(-dt * rate);
   // The view breathes with every swing. In flight it opens, so you see where
   // you come down. On the rope it dives in at the land, and the ground tears past.
@@ -252,7 +243,6 @@ export function draw(run, x, y, dt, state, best) {
   ripple += dt;
   over += (run.over - over) * ease(run.over > over ? 6 : 3);
   burn += (run.stage - burn) * ease(run.stage > burn ? 14 : 5);
-  gust *= Math.exp(-dt * 2.2);
   hit *= Math.exp(-dt * 5);
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
@@ -311,6 +301,7 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
+  drawScorch(g, k, sx, sy, (wx) => course.ground(wx));
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
@@ -321,10 +312,7 @@ export function draw(run, x, y, dt, state, best) {
 
   const bx = sx(x);
   const by = sy(y);
-  remember(x, y, dt, state);
   if (look) paintTrail(g, look);
-  else drawTrail(run, x, y, k, sx, sy);
-  drawFire(run, x, y, k, sx, sy);
   drawBits(run, dt, state, k, sx, sy);
 
   ballX = bx;
@@ -334,15 +322,7 @@ export function draw(run, x, y, dt, state, best) {
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k);
 
-  // The ball stretches along its path as it speeds up.
-  const stretch = 1 + 0.7 * speed * speed;
-  // Small and flickering after a hit: another one now ends the run.
-  const weak = run.bare && state === 'play';
-  const round = BALL * k * (weak ? 0.7 : 1);
-  g.fillStyle = weak && Math.sin(clock * 45) > 0.2 ? color[7] : WHITE;
-  g.beginPath();
-  g.ellipse(bx, by, round * stretch, round / Math.sqrt(stretch), -Math.atan2(run.vy, run.vx), 0, 6.2832);
-  g.fill();
+  drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
 
   drawText(run, state, best);
 }
@@ -613,85 +593,7 @@ function drawWind(run, k, left) {
   g.globalAlpha = 1;
 }
 
-// Where the ball came from. The fire follows it in every look.
-function remember(x, y, dt, state) {
-  trailWait += dt;
-  if (state === 'play' && trailWait > 0.016) {
-    trailWait = 0;
-    trailX[trailAt] = x;
-    trailY[trailAt] = y;
-    trailAt = (trailAt + 1) % TRAIL;
-  }
-}
-
-function drawTrail(run, x, y, k, sx, sy) {
-  // Longer, wider and brighter with every clean catch in a row.
-  const heat = Math.min(1, run.pace);
-  const from = Math.floor((1 - heat) * 12);
-  const wide = BALL * (0.55 + 0.45 * heat + 0.9 * over) * k;
-  g.fillStyle = heat > 0.25 ? color[7] : WHITE;
-  g.globalAlpha = 0.35 + 0.5 * heat;
-  g.beginPath();
-  for (let side = -1; side <= 1; side += 2) {
-    for (let n = from; n <= TRAIL; n++) {
-      const i = side < 0 ? n : TRAIL + from - n;
-      const j = (trailAt + Math.min(i, TRAIL - 1)) % TRAIL;
-      const j0 = (trailAt + Math.max(from, i - 1)) % TRAIL;
-      const wx = i === TRAIL ? x : trailX[j];
-      const wy = i === TRAIL ? y : trailY[j];
-      const dx = wx - trailX[j0];
-      const dy = wy - trailY[j0];
-      const d = Math.hypot(dx, dy) || 1;
-      const s = (side * wide * (i - from)) / (TRAIL - from);
-      const px = sx(wx) + (dy / d) * s;
-      const py = sy(wy) + (dx / d) * s;
-      if (side < 0 && n === from) g.moveTo(px, py); else g.lineTo(px, py);
-    }
-  }
-  g.fill();
-  g.globalAlpha = 1;
-}
-
 const heatColor = () => (burn > 0.5 ? HEAT[Math.min(3, Math.round(burn)) - 1] : color[7]);
-
-// The fire: a flame along the way the ball came, longer and wider with every
-// stage, with a hotter core. Before it lights, the ball only glows.
-function drawFire(run, x, y, k, sx, sy) {
-  if (!run.feel.fire.length) return;
-  const bx = sx(x), by = sy(y), r = BALL * k;
-  const hot = Math.max(0, Math.min(2, Math.round(burn) - 1)), flame = HEAT[hot], core = CORE[hot];
-  const glow = burn > 0.5 ? 0.14 : 0.2 * Math.min(1, run.pace / run.feel.fire[0]) ** 2;
-  g.fillStyle = flame;
-  g.globalAlpha = glow;
-  dot(bx, by, r * (1.7 + 0.35 * burn + 0.8 * gust));
-  if (burn > 0.05) {
-    const size = Math.min(1, burn);
-    tongue(flame, 0.85, Math.round(7 + 5 * burn + 5 * gust), r * size * (0.9 + 0.35 * burn + 0.9 * gust), 1);
-    tongue(core, 0.95, Math.round(4 + 3 * burn + 3 * gust), r * size * (0.55 + 0.15 * burn + 0.4 * gust), 0.5);
-  }
-  g.globalAlpha = 1;
-
-  function tongue(paint, alpha, long, wide, wild) {
-    const n = Math.min(TRAIL - 1, long);
-    g.fillStyle = paint;
-    g.globalAlpha = alpha;
-    g.beginPath();
-    for (const side of [1, -1]) {
-      for (let c = 0; c <= n; c++) {
-        const i = side > 0 ? c : n - c; // 0 at the ball, n at the tip
-        const at = (trailAt - 1 - i + 2 * TRAIL) % TRAIL, next = (at + 1) % TRAIL;
-        const wx = i ? trailX[at] : x, wy = i ? trailY[at] : y;
-        const dx = (i ? trailX[next] : run.vx) - (i ? wx : 0), dy = (i ? trailY[next] : run.vy) - (i ? wy : 0);
-        const d = Math.hypot(dx, dy) || 1, t = i / n;
-        const lick = 1 + wild * 0.45 * t * Math.sin(clock * 38 + i * 1.9 + side);
-        const s = side * wide * (1 - t) ** 0.7 * (1 + 0.5 * Math.sin(Math.PI * t)) * lick;
-        const px = sx(wx) - (dy / d) * s, py = sy(wy) - (dx / d) * s;
-        if (side > 0 && !c) g.moveTo(px, py); else g.lineTo(px, py);
-      }
-    }
-    g.fill();
-  }
-}
 
 let dustWait = 0;
 function drawBits(run, dt, state, k, sx, sy) {

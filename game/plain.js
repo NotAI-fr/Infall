@@ -2,38 +2,31 @@
 // passes exactly as fast as the ball flies and arrives when it looks like it will.
 import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
+import { drawBall, drawScorch, resetBall } from './ball.js';
 
 const TALL = 0.88; // units that fit down a screen on its side, as a share of those across an upright one
 const BALL_AT = 0.17; // place of the ball, as a share of the width
 const BAND = 1100; // width of a light and a dark band in the land
-const TAIL = 0.3; // seconds of path the trail shows
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-// Sky, distant hills, trail, land, bands in the land.
+// Sky, distant hills, land, bands in the land.
 const COLORS = {
-  dunes: ['#e2734f', '#c65a45', '#f6b184', '#3a1426', '#56213a'],
-  canyon: ['#2f7f86', '#256a72', '#86bcb9', '#33140f', '#522319'],
-  peaks: ['#7a4a86', '#653a74', '#b893c0', '#1d1033', '#33204f'],
-  descent: ['#1b4f68', '#153f56', '#6f9db2', '#040c1a', '#10263c'],
+  dunes: ['#e2734f', '#c65a45', '#3a1426', '#56213a'],
+  canyon: ['#2f7f86', '#256a72', '#33140f', '#522319'],
+  peaks: ['#7a4a86', '#653a74', '#1d1033', '#33204f'],
+  descent: ['#1b4f68', '#153f56', '#040c1a', '#10263c'],
 };
 for (const name in COLORS) COLORS[name] = COLORS[name].map(rgb);
-const WHITE = '#fff', FAST = '#ffe08a';
+const WHITE = '#fff';
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
 let w = 0, h = 0, k = 1; // size in CSS pixels, and pixels per world unit
 let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
-let clock = 0;
 let key = '';
 let color = [];
 export const seen = { wide: 0, ahead: 0 };
-
-// Where the ball was in the last frames, with the time of each.
-const PAST = 64;
-const pastX = new Float64Array(PAST), pastY = new Float64Array(PAST), pastT = new Float64Array(PAST);
-let last = 0, known = 0;
-const midX = new Float64Array(PAST), midY = new Float64Array(PAST), sideX = new Float64Array(PAST), sideY = new Float64Array(PAST); // the ribbon through them
 
 // Earth thrown up by a close swing, reused so nothing is created during play.
 const bits = Array.from({ length: 24 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
@@ -52,7 +45,8 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  glow = known = 0;
+  glow = 0;
+  resetBall();
   for (const b of bits) b.life = 0;
 }
 export function jolt() { /* the view stands still */ }
@@ -78,7 +72,6 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 
 export function draw(run, x, y, dt, state, best) {
   const { land } = run;
-  clock += dt;
   glow *= Math.exp(-dt * 2.5);
   setColors(land, x + 500);
   k = Math.min(w, h / TALL) / run.feel.viewWide;
@@ -118,10 +111,12 @@ export function draw(run, x, y, dt, state, best) {
     g.lineTo(sx(to), h);
     g.fill();
   };
-  g.fillStyle = color[3];
+  g.fillStyle = color[2];
   strip(left, right + step, 0);
-  g.fillStyle = color[4];
+  g.fillStyle = color[3];
   for (let n = Math.floor(left / (2 * BAND)); n * 2 * BAND < right; n++) strip(n * 2 * BAND, (n * 2 + 1) * BAND, 70);
+
+  drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
 
   // The shadow says how far the land is.
   const bx = sx(x), by = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
@@ -133,9 +128,7 @@ export function draw(run, x, y, dt, state, best) {
   g.fill();
   g.globalAlpha = 1;
 
-  trail(bx, by, r, sx, sy, x, y, state === 'play');
-
-  g.fillStyle = color[4];
+  g.fillStyle = color[3];
   for (const b of bits) {
     if (b.life <= 0) continue;
     b.life -= dt;
@@ -154,48 +147,8 @@ export function draw(run, x, y, dt, state, best) {
     g.lineTo(sx(run.cx + x - run.x), sy(run.cy + y - run.y));
     g.stroke();
   }
-  g.fillStyle = WHITE;
-  dot(bx, by, r);
+  drawBall(g, { run, x, y, bx, by, r, dt, playing: state === 'play', sx, sy, flash: glow });
   text(run, state, best);
-}
-
-// One smooth ribbon, narrowing to nothing. Each point carries its time, so
-// uneven frames cannot make it jump or change length.
-function trail(bx, by, r, sx, sy, x, y, playing) {
-  if (playing) {
-    last = (last + 1) % PAST;
-    pastX[last] = x;
-    pastY[last] = y;
-    pastT[last] = clock;
-    known = Math.min(PAST, known + 1);
-  }
-  const wide = r * (0.6 + 0.4 * Math.min(1, glow));
-  let n = 0, wasX = bx, wasY = by;
-  // Down one side of the path, then back up the other.
-  for (let i = 1; i < known; i++) {
-    const at = (last - i + PAST) % PAST, was = (at + 1) % PAST;
-    const age = clock - pastT[at], young = clock - pastT[was];
-    if (young >= TAIL) break;
-    const part = Math.min(1, (TAIL - young) / (age - young || 1)); // the last piece ends where the tail does
-    const px = sx(pastX[was] + (pastX[at] - pastX[was]) * part), py = sy(pastY[was] + (pastY[at] - pastY[was]) * part);
-    const long = Math.hypot(px - wasX, py - wasY);
-    if (long < 0.5) continue;
-    const half = wide * (1 - Math.min(TAIL, age) / TAIL);
-    sideX[n] = ((py - wasY) / long) * half;
-    sideY[n] = (-(px - wasX) / long) * half;
-    midX[n] = px;
-    midY[n++] = py;
-    wasX = px;
-    wasY = py;
-  }
-  if (!n) return;
-  g.fillStyle = glow > 0.12 ? FAST : color[2];
-  g.beginPath();
-  g.moveTo(bx + sideX[0], by + sideY[0]);
-  for (let i = 0; i < n; i++) g.lineTo(midX[i] + sideX[i], midY[i] + sideY[i]);
-  for (let i = n - 1; i >= 0; i--) g.lineTo(midX[i] - sideX[i], midY[i] - sideY[i]);
-  g.lineTo(bx - sideX[0], by - sideY[0]);
-  g.fill();
 }
 
 function text(run, state, best) {

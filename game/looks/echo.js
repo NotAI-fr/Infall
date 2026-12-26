@@ -92,16 +92,9 @@ export const echo = {
   },
 
   trail(g, v) {
-    const { r, heat } = v;
+    const { r } = v;
     if (v.hooked) for (let i = Math.min(5, Math.floor(v.held / 0.05)); i >= 1; i--) { // the rope where it was
       line(g, v.pastX(i * 3), v.pastY(i * 3), v.hookX, v.hookY, 2, mix(c.mid, c.dark, 0.4 + i * 0.1));
-    }
-    // Heat catches the copies nearest the ball first, and there are more of them.
-    const n = 7 + Math.round(heat * 2), step = 3;
-    for (let i = n; i >= 1; i--) {
-      if (i * step > v.past) continue;
-      const warm = clamp(heat * 6 - i + 1), hot = v.hot >= 1 ? fireColor(Math.max(1, v.hot - (i / n) * 0.9)) : FIRE[0];
-      fillDisc(g, v.pastX(i * step), v.pastY(i * step), r * (1.05 + 0.1 * heat) * (1 - (i / (n + 1)) * 0.75), mix(mix(c.mid, hot, warm), c.dark, 0.08 + (i / n) * 0.72));
     }
     fillDisc(g, v.bx, v.by, r * 1.6, c.dark); // dark around the ball, so it stands out from anything
   },
