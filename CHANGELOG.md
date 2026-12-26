@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.0 - 2026-12-26
+
+- Combo, first step: linking different moves builds it, and so do quick skips low over the land. The same move again builds it a little, plain tapping hardly at all. There is no timer, only a miss breaks it. The notes climb with it, big links strike harder, and it falls away on a break. It has no effect on speed, movement or points
+
 ## 0.35.2 - 2026-12-26
 
 - New charring: while the ball is awake, each skip, throw or late low swing cracks the ground open. The cracks shoot ahead under the surface, glow in the colour of the stage and burn out black

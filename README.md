@@ -10,6 +10,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - No single move reaches the hottest fire. A test compares simulated players that use one move with ones that mix.
 - Speed: low over the land the ball covers more of it, high up less. How high and how long it flies does not change with that.
 - A miss costs half the pace and leaves time for a tap. A miss with little pace left ends the run.
+- Combo (`game/combo.js`): linking different moves builds it, through five levels, and so do quick skips low over the land. The same move again builds it a little, plain tapping hardly at all. No timer: only a miss breaks it. It is heard and seen, and changes nothing about speed, movement or points.
 - Signs: the ball's shadow lies straight under it and turns white while a tap skips. A skip sends a short white light ahead along the land, a throw a longer one in the colour of the fire. After a miss the ball's light goes out. The rope shows only while it pulls; lines behind the ball show a drop.
 - Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
 - Looks: Dusk is on from the start, five more are earned and picked between runs. Echo: 3 skips in a row. Storm: reach a new place. Exposure: the hottest fire. Grid: 5000 points in one run. Invert: 6 skips in a row. A look only changes the picture. The rules for making one are at the top of `game/looks/kit.js`.
@@ -51,6 +52,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/weigh.js`: the physics of Weight: heavy, light and the skip
 - `game/fly.js`: the physics of Curve: weight, lift and air
 - `game/run.js`: the rules
+- `game/combo.js`: the combo, which only listens to a run
 - `game/land.js`: generates the land
 - `game/draw.js`, `game/sound.js`: screen and camera, sound and vibration
 - `game/shatter.js`: the ceiling breaking

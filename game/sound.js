@@ -82,20 +82,33 @@ export function razor(edge) { // steel over stone, at the bottom of a swing on t
   tone('sine', 70, 28, 0.45, 1);
   buzz([20, 15, 25 + 35 * edge]);
 }
-export function good(pace, edge) { // the note climbs with the pace
-  const f = 220 * 2 ** (NOTES[Math.min(Math.round(pace * 8), NOTES.length - 1)] / 12);
+export function good(pace, edge, note = NOTES[Math.min(Math.round(pace * 8), NOTES.length - 1)]) { // the note climbs with the combo, or else with the pace
+  const f = 220 * 2 ** (note / 12);
   if (edge > 0.5) tone('triangle', f * 1.5, f * 2, 0.4, 0.3 * edge);
   tone('triangle', f, f, 0.35, 0.45);
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
   buzz(15);
 }
-export function skip(chain, skips) { // a stone off water: a hard slap, then a ring that climbs with every skip
-  const f = 330 * 2 ** (NOTES[Math.min(skips - 1, NOTES.length - 1)] / 12);
+export function skip(chain, skips, note) { // a stone off water: a hard slap, then a ring that climbs with the combo, or else with every skip
+  const f = note === undefined ? 330 * 2 ** (NOTES[Math.min(skips - 1, NOTES.length - 1)] / 12) : 220 * 2 ** (note / 12);
   tone('square', 900, 120, 0.06, 0.35);
   tone('sine', 95, 30, 0.35, 1);
   tone('triangle', f, f * 2, 0.5, 0.45);
   tone('sine', f * 3, f * 3, 0.6, 0.1 + 0.15 * chain);
   buzz([35, 20, 20 + 30 * chain]);
+}
+// A link of the combo, on top of the sound of the move: barely there for a plain
+// tap, a bright strike for a big one, fuller with every level. A new level rings.
+export function link(hit, { note, level, rose }) {
+  const f = 440 * 2 ** (note / 12), loud = 0.4 * hit * hit;
+  if (hit > 0.15) tone('sine', f, f, 0.25 + 0.35 * hit, loud);
+  if (level > 1 && hit > 0.15) tone('triangle', f * 1.5, f * 1.5, 0.3 + 0.2 * hit, 0.5 * loud);
+  if (hit > 0.6) tone('sawtooth', f / 2, f, 0.18, 0.16 * hit);
+  if (!rose) return;
+  [0, 4, 7, 12, 16].slice(0, level).forEach((n, i) => { const g = 220 * 2 ** ((note % 12 + n) / 12); tone('triangle', g, g, 0.7 + 0.1 * i, 0.2); });
+}
+export function broke(lost) { // it falls back down, further the more there was
+  [0, 5, 9].forEach((n) => { const f = (300 + 500 * lost) * 2 ** (-n / 12); tone('triangle', f, f * 0.35, 0.4 + 0.5 * lost, 0.12 + 0.22 * lost); });
 }
 export function ignite(level) { // a whoosh with a chord, longer and higher with every stage
   const stage = Math.round(level * 3);
