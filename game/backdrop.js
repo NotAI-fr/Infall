@@ -1,11 +1,12 @@
 // The sky, the sun and the distant hills. They show the combo, so it can be
 // felt without looking away from the ball:
 //   lasting: with every level the hills stand taller, the sun swells, and one
-//   more line of light lies in the near hills. From the third level on, stones
-//   lift off the hills. The way to the next level shows in the newest line.
+//   more line of light lies in the near hills. The way to the next level shows in the newest line.
 //   passing: a link sends a jolt from the ball through the hills, harder for a
 //   bigger one, and the sun jumps.
-//   A miss drops all of it at once: the lines and stones fall, the hills sink.
+//   A new level is a moment of its own: a great slab slams down among the
+//   hills, shakes them all, and stays.
+//   A miss drops all of it at once: the lines and slabs fall, the hills sink.
 // The ball's own light means speed. This never takes its colours.
 import { dimming } from './ball.js';
 
@@ -31,8 +32,61 @@ function jolt(size) {
   joltAt = (joltAt + 1) % jolts.length;
 }
 
+// The slabs, one for each level: place across the screen, height and width, as shares of it.
+const SLABS = [[0.55, 0.17, 0.14], [0.83, 0.22, 0.17], [0.3, 0.25, 0.16], [1, 0.31, 0.22], [0.68, 0.38, 0.24]];
+const FALL = 0.08; // seconds
+const slabs = SLABS.map(() => ({ on: false, wait: 0, age: 0, fell: 9 }));
+let quake = 9; // seconds since the last one landed
+// Where the slab of a level comes from.
+export const slabAt = (level, w, h) => { const s = SLABS[Math.max(0, level - 1)]; return [s[0] * w, h * (0.62 - s[1])]; };
+export function drop(level, wait) {
+  for (let i = 0; i < level; i++) if (!slabs[i].on) Object.assign(slabs[i], { on: true, wait, age: 0, fell: 9 });
+}
+function landed(i) {
+  quake = 0;
+  heat = 1;
+  jolt(0.8 + 0.1 * i);
+  speed += 9;
+}
+function drawSlabs(g, w, h, lift, dt, color, edge) {
+  g.fillStyle = color;
+  g.strokeStyle = edge;
+  g.lineWidth = 2;
+  slabs.forEach((s, i) => {
+    if (s.on) {
+      const was = s.age;
+      if ((s.wait -= dt) > 0) return;
+      s.age += dt;
+      if (was < FALL && s.age >= FALL) landed(i);
+    } else if ((s.fell += dt) > 0.6) return;
+    const [px, tall, wide] = SLABS[i], half = (wide * w) / 2, foot = h * 0.9 + lift * 0.3, top = h * (0.62 - tall) - foot + lift * 0.3;
+    const above = s.on ? h * 0.7 * (1 - Math.min(1, s.age / FALL)) : 0, down = s.on ? 0 : s.fell, side = i % 2 ? 1 : -1;
+    g.save();
+    g.translate(px * w, foot - above + 260 * down + 1500 * down * down);
+    g.rotate(side * (0.05 + 0.02 * i + 0.9 * down) + 0.03 * Math.sin(quake * 60) * Math.exp(-quake * 9));
+    g.beginPath();
+    g.moveTo(-half * 1.25, 0);
+    g.lineTo(-half * 0.95, top * 0.6);
+    g.lineTo(-half * 0.8, top + half * 0.9);
+    g.lineTo(-half * 0.25, top + half * 0.55);
+    g.lineTo(half * 0.35, top);
+    g.lineTo(half * 0.9, top + half * 1.1);
+    g.lineTo(half * 0.85, top * 0.55);
+    g.lineTo(half * 1.2, 0);
+    g.fill();
+    g.beginPath(); // the side to the sun is lit
+    g.moveTo(-half * 0.25, top + half * 0.55);
+    g.lineTo(half * 0.35, top);
+    g.lineTo(half * 0.9, top + half * 1.1);
+    g.lineTo(half * 0.85, top * 0.55);
+    g.globalAlpha = 0.4 + 0.6 * Math.exp(-s.age * 3);
+    g.stroke();
+    g.restore();
+  });
+}
+
 export function link(run, hit) {
-  const big = hit * hit * 0.8 + hit * 0.2 + (run.combo.rose ? 0.35 : 0); // small ones barely show
+  const big = hit * hit * 0.8 + hit * 0.2; // small ones barely show
   jolt(big);
   speed += 9 * big;
   heat = Math.min(1, heat + big);
@@ -41,11 +95,13 @@ export function broke() {
   lost = combo;
   fallen = combo = heat = 0;
   jolt(-0.35 - 0.1 * lost);
+  for (const s of slabs) if (s.on) Object.assign(s, { on: false, fell: s.age > 0 ? 0 : 9 });
   speed -= 5;
 }
 export function resetBackdrop() {
   combo = jump = speed = heat = 0;
-  fallen = 9;
+  fallen = quake = 9;
+  for (const s of slabs) Object.assign(s, { on: false, fell: 9 });
   for (const j of jolts) j.age = 9;
 }
 
@@ -97,11 +153,13 @@ function mix(a, b, t) { // two colours as rgb(), t rounded and remembered
 
 // color, sun, hills, stars, sky: of this place. lift: how far the view has moved up.
 // dim: draws the dark of the ball's stage over what is there so far.
-export function drawBackdrop(g, { w, h, bx, left, lift, dt, clock, combo: now, color, sun, hills, stars, sky, dim }) {
+export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, sky, dim }) {
   const goal = now ? Math.min(TOP + 1, now.level + now.fill) : 0;
   combo += (goal - combo) * (1 - Math.exp(-dt * 7));
   heat *= Math.exp(-dt * 1.8);
   time += dt;
+  quake += dt;
+  lift += 13 * Math.sin(quake * 45) * Math.exp(-quake * 7); // only the background shakes
   fallen += dt;
   for (const j of jolts) j.age += dt;
   for (let i = 0; i < 2; i++) { // in two steps, so a slow frame cannot upset the spring
@@ -139,8 +197,7 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, clock, combo: now, c
     trace(g, many, 0);
     g.globalAlpha = 1;
   }
-  if (combo > 2) stones(g, w, left, clock, combo - 2, shade(color[4], 0.1), h, 0);
-  else if (fallen < 0.9 && lost > 2) stones(g, w, left, clock, lost - 2, shade(color[4], 0.1), h, 900 * fallen * fallen);
+  drawSlabs(g, w, h, lift, dt, shade(color[4], 0.04), color[2]);
   g.fillStyle = shade(color[4], 0.08 * high);
   many = ridge(g, place, left * 0.075, 260, h * 0.77 + lift * 0.45, h * 0.16 * (1 + 1.0 * high));
   lines(g, many, combo, 0, 1);
@@ -164,22 +221,4 @@ function lines(g, many, count, down, much) {
   if (whole) draw(0, whole, 1);
   if (part > 0.05) draw(whole, whole + 1, part);
   g.globalAlpha = 1;
-}
-
-// Stones that have lifted off the hills, more and higher with the level.
-function stones(g, w, left, clock, rise, color, h, down) {
-  const up = clamp(rise), span = w + 160;
-  g.fillStyle = color;
-  g.beginPath();
-  for (let i = 0; i < Math.round(3 + 3 * Math.min(3, rise)); i++) {
-    const px = ((((hash(i + 3) * span - left * (0.03 + 0.03 * hash(i))) % span) + span) % span) - 80;
-    const r = (9 + 15 * hash(i + 11)) * up, turn = clock * (hash(i + 5) - 0.5) * 1.4 + i;
-    const y = h * (0.62 - 0.32 * hash(i + 7) * up) - 70 * thrown(px, w * 0.25, w) + 5 * Math.sin(clock * 1.3 + i) + down * (0.8 + 0.5 * hash(i));
-    for (let n = 0; n < 5; n++) {
-      const a = turn + n * 1.2566, d = r * (0.7 + 0.5 * hash(i * 5 + n));
-      g[n ? 'lineTo' : 'moveTo'](px + Math.cos(a) * d * 1.25, y + Math.sin(a) * d);
-    }
-    g.closePath();
-  }
-  g.fill();
 }

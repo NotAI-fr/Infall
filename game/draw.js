@@ -2,7 +2,8 @@
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
-import { drawBackdrop, resetBackdrop, link, broke } from './backdrop.js';
+import { drawBackdrop } from './backdrop.js';
+import { drawStones, resetStones, link, broke } from './stones.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -108,7 +109,7 @@ export function lowerDetail() {
 
 export function resetView(run) {
   resetBall();
-  resetBackdrop();
+  resetStones();
   for (const b of bits) b.life = 0;
   shake = lift = dip = brink = fear = 0;
   clear();
@@ -278,7 +279,7 @@ export function draw(run, x, y, dt, state, best) {
     if (!look.dims) dim();
   } else {
     setColors(course, x + 500);
-    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, clock, combo: run.combo, color, sun, hills, stars, sky, dim });
+    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, sky, dim });
   }
 
   // High line, following the land.
@@ -314,6 +315,7 @@ export function draw(run, x, y, dt, state, best) {
   ballX = bx;
   ballY = by;
   drawShatter(g, dt);
+  if (!look) drawStones(g, { w, h, bx, by, dt, clock, color: color[5] });
   if (fear > 0.01) drawChaser(run, bx);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);

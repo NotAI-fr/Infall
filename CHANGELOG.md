@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.0 - 2026-12-26
+
+- The combo is now a streak you hold, in the default look. Each clean link tears a stone from the land, and it follows the ball. The same move again adds none
+- A new level is a moment of its own: the stones fly to the hills, and a great slab slams down there, shakes the hills and stays. There are five
+- A miss shatters every stone and brings the slabs down
+- The slabs take the place of the stones that floated over the hills
+- Nothing about movement, timing or the camera changed
+
 ## 0.36.1 - 2026-12-26
 
 - The background shows the combo in the default look. With each level the hills stand taller, the sun swells and one more line of light lies in the hills; from the third level on, stones lift off them. Each link sends a jolt from the ball through the hills, harder for a bigger one. A miss drops all of it at once

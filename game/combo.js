@@ -26,6 +26,7 @@ export class Combo {
     this.level = 0; // 0 to 5
     this.fill = 0; // 0 to 1, on the way to the next level
     this.rose = false; // the last link reached a new level
+    this.fresh = false; // the last link was another move, or a quick one, and not a plain repeat
     this.move = ''; // swing, skip or throw
     this.touched = -9; // when the last skip was
     this.quick = 0; // quick skips in a row
@@ -56,6 +57,7 @@ export class Combo {
   link(move, power, quick) {
     const fresh = this.move ? Math.max(move === this.move ? AGAIN[move] : 1, quick) : 0.5;
     const worth = fresh * (1 + power);
+    this.fresh = move !== this.move || quick > 0.4;
     this.move = move;
     this.links++;
     this.sum += worth;
