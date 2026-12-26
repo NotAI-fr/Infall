@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.39.0 - 2026-12-26
+
+- New sounds, made from recorded strings, piano, drums and impacts. They replace all the old ones
+- Speed is a driving pulse that quickens with you, with air tearing past on its beats, clear on a phone speaker from slow to top speed. Holding the rope makes it climb
+- A skip, a throw and a low swing are each one punch, and the pulse starts over on it. Letting go of a skip no longer plays the sound of a swing as well
+- Every combo link is a chime that climbs, and a new level rings out above the notes before it
+- A miss has no hit in it: the pulse slows, sinks and goes dark, and then it is almost silent for a moment
+- A fourth speed stage has its sound ready
+- The volume sliders work as before. Wind is the sound of speed
+- Nothing about movement, timing or the camera changed
+
 ## 0.38.1 - 2026-12-26
 
 - New skip indicator, the same in every look and without an outline. While the ball falls, the land under it warms up from high above, dull and wide first, then hotter and tighter. It flashes white-hot only while a tap skips, at the same moments as before. While the ball rises or swings the land stays cold

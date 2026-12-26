@@ -11,7 +11,7 @@ const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
 const version = process.env.VERSION || 'Swing'; // and which version
 const bare = !['Swing', 'Fire'].includes(version); // no looks, and a view that never changes scale
-const types = { html: 'text/html', js: 'text/javascript' };
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
   try {
     const name = q.url === '/' ? 'index.html' : q.url.slice(1);
@@ -40,6 +40,8 @@ try {
     window.work = [];
     window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.work.push(performance.now() - a); });
   }, [look, version]);
+  const outside = [];
+  page.on('request', (q) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(q.url())) outside.push(q.url()); });
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForTimeout(300);
   assert.equal(await state(), 'ready');
@@ -205,6 +207,7 @@ try {
   assert.equal(await page.evaluate(() => window.swing.run.feel.ceiling), null, 'the choice is remembered');
   assert.equal(await wearing(), 'invert', 'and so is the look');
 
+  assert.deepEqual(outside, [], 'the game asks the internet for nothing');
   assert.deepEqual(errors, []);
   console.log('Browser check passed');
 } finally {
