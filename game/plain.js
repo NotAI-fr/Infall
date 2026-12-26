@@ -2,6 +2,8 @@
 // passes exactly as fast as the ball flies and arrives when it looks like it will.
 import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
+import { shatter, clear, drawShatter } from './shatter.js';
+import { HEAT, CORE } from './heat.js';
 import { drawBall, drawScorch, resetBall } from './ball.js';
 
 const TALL = 0.88; // units that fit down a screen on its side, as a share of those across an upright one
@@ -24,6 +26,8 @@ const g = canvas.getContext('2d', { alpha: false });
 let w = 0, h = 0, k = 1; // size in CSS pixels, and pixels per world unit
 let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
+let climb = 0; // world units the view still has to catch up with after breaking through
+let ballX = 0, ballY = 0; // on screen
 let key = '';
 let color = [];
 export const seen = { wide: 0, ahead: 0 };
@@ -45,7 +49,8 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  glow = 0;
+  glow = climb = 0;
+  clear();
   resetBall();
   for (const b of bits) b.life = 0;
 }
@@ -61,6 +66,81 @@ function throwEarth(run, count, up) {
 export function razor(run, edge) { throwEarth(run, 8 + 10 * edge, 1300 * edge); }
 export function lift(run) { throwEarth(run, 6, 500); }
 export function scrape(run) { throwEarth(run, 40, 3200); }
+
+export function burst(run) { // the old picture flies apart, the new floor is behind it
+  shatter(canvas, w, h, ballX, ballY, HEAT[run.asks - 1]);
+  climb = -run.feel.breaks.roof;
+}
+export function dig(run) { // earth comes down from a ceiling that holds
+  for (let i = 0; i < 20; i++) {
+    const b = bits[bitAt];
+    bitAt = (bitAt + 1) % bits.length;
+    Object.assign(b, { x: run.x, y: run.y + BALL, vx: run.dash * (0.4 + 0.8 * Math.random()), vy: -600 * Math.random(), life: 0.5 });
+  }
+}
+
+// The way out. From far off it is a shaft of light on the horizon, in the
+// colour the ball must burn in to get through: faint until it does, then
+// bright. Over the bowl it is the cracks in the ceiling.
+const CRUST = 520, SIGHT = 7; // thickness of the ceiling, and seconds the light shows ahead
+function wayOut(run, x, bx, level, sx, sy) {
+  const { bowl } = run.land, far = bowl.from - x, { ready } = run;
+  const near = 1 - far / (SIGHT * Math.max(5000, run.dash));
+  if (near <= 0 || far < 0) return;
+  const at = bx + (w - bx) * 0.95 * (far / (far + 22000)), wide = 5 + 34 * near ** 3;
+  for (const [share, much, of] of [[2.4, 0.3, HEAT], [1, 1, HEAT], [0.3, 1, CORE]]) {
+    g.fillStyle = of[run.asks - 1];
+    g.globalAlpha = Math.min(1, near * 4) * much * (ready ? 0.75 : 0.22);
+    g.fillRect(at - (wide * share) / 2, 0, wide * share, sy(level));
+  }
+  g.globalAlpha = 1;
+}
+function ceiling(run, left, right, sx, sy) {
+  const { bowl } = run.land, { ready, dents, land } = run;
+  if (!bowl.to || bowl.from > right || bowl.to + 9000 < left) return;
+  const from = Math.max(left, bowl.from), to = Math.min(right, bowl.to + 9000), step = 180;
+  const under = (wx) => land.levelAt(wx) + run.feel.breaks.roof + 40 * Math.sin(wx / 210) + 25 * Math.sin(wx / 83);
+  g.fillStyle = color[2];
+  g.beginPath();
+  g.moveTo(sx(from), 0);
+  for (let wx = from; ; wx = Math.min(to, wx + step)) {
+    g.lineTo(sx(wx), sy(under(wx)));
+    if (wx >= to) break;
+  }
+  g.lineTo(sx(to), 0);
+  g.fill();
+  // Light in the cracks, and falling through them.
+  const gap = 760, cracks = [];
+  for (let n = Math.ceil(from / gap); n * gap < to; n++) cracks.push([n, n * gap + 300 * hash(n)]);
+  g.fillStyle = HEAT[run.asks - 1];
+  if (ready) {
+    g.globalAlpha = 0.16;
+    for (const [n, wx] of cracks) {
+      const wide = 60 + 90 * hash(n + 2), low = land.ground(wx);
+      g.beginPath();
+      g.moveTo(sx(wx - wide), sy(under(wx)));
+      g.lineTo(sx(wx + wide), sy(under(wx)));
+      g.lineTo(sx(wx + wide * 3), sy(low));
+      g.lineTo(sx(wx - wide * 3), sy(low));
+      g.fill();
+    }
+  }
+  g.strokeStyle = HEAT[run.asks - 1];
+  g.globalAlpha = ready ? 1 : 0.4;
+  g.lineWidth = (ready ? 3 : 1.5) + dents;
+  g.beginPath();
+  for (const [n, wx] of cracks) {
+    let cx = wx, cy = under(wx);
+    g.moveTo(sx(cx), sy(cy));
+    for (let i = 1; i <= 4; i++) {
+      cx += 190 * (hash(n + i * 0.31) - 0.5) * 2;
+      cy += CRUST * 0.5;
+      g.lineTo(sx(cx), sy(cy));
+    }
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+}
 
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 // Everything here stands still in the world and is drawn as long as it moves
@@ -131,7 +211,8 @@ export function draw(run, x, y, dt, state, best) {
   const level = land.levelAt(x), base = h * 0.72;
   const down = Math.max(0, (y - level) * k - (base - 110));
   const sx = (wx) => (wx - left) * k;
-  const sy = (wy) => base + down - (wy - level) * k;
+  climb *= Math.exp(-dt * 7);
+  const sy = (wy) => base + down - (wy - level - climb) * k;
   seen.wide = w / k;
   seen.ahead = (right - x) / Math.max(300, run.dash);
   g.setTransform(detail, 0, 0, detail, 0, 0);
@@ -153,6 +234,8 @@ export function draw(run, x, y, dt, state, best) {
     air(run, left, right, level, sx, sy);
     posts(run, left, right, sx, sy);
   }
+  const { breaks } = run.feel;
+  if (breaks) wayOut(run, x, w * BALL_AT, level, sx, sy);
 
   // The land: even bands that follow its surface show how fast it passes.
   land.build(right + 600);
@@ -174,10 +257,12 @@ export function draw(run, x, y, dt, state, best) {
   for (let n = Math.floor(left / (2 * band)); n * 2 * band < right; n++) strip(n * 2 * band, (n * 2 + 1) * band, 70);
   if (rush) closeBy(run, left);
 
+  if (breaks) ceiling(run, left, right, sx, sy);
+
   drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
 
   // The shadow says how far the land is.
-  const bx = sx(x), by = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
+  const bx = ballX = sx(x), by = ballY = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
   const gap = Math.max(0, y - land.ground(x) - BALL);
   g.fillStyle = WHITE;
   g.globalAlpha = 0.75 - 0.5 * Math.min(1, gap / 900);
@@ -208,6 +293,7 @@ export function draw(run, x, y, dt, state, best) {
     g.stroke();
   }
   drawBall(g, { run, x, y, bx, by, r, dt, playing: state === 'play', sx, sy, flash: glow });
+  if (breaks) drawShatter(g, dt);
   text(run, state, best);
 }
 
@@ -220,7 +306,8 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    g.fillText('Hold on the way down', w / 2, h * 0.88 - 12);
-    g.fillText('Let go at the bottom', w / 2, h * 0.88 + 12);
+    const lines = ['Hold on the way down', 'Let go at the bottom'];
+    if (run.feel.breaks) lines.push('Under the cracks, keep holding');
+    lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));
   } else g.fillText(state === 'dead' ? 'Tap to go again' : 'Hold to continue', w / 2, h * 0.88);
 }

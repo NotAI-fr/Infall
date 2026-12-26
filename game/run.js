@@ -13,6 +13,10 @@ export class Run {
     this.land.drops = feel.drops;
     this.land.shapes = feel.shapes;
     if (feel.calm) this.land.calm(feel.calm);
+    this.awake = 0; // the light in the ball, 0 to 3, where a ceiling asks for it
+    this.dents = 0; // throws this ceiling has taken
+    this.thrown = false; // on the way up to the ceiling,
+    this.through = false; // and fast enough to break it
     this.land.dropAngle = feel.dropAngle;
     this.into = 0; // degrees between the path and the land at the last touch
     this.soft = false; // just hit
@@ -32,6 +36,7 @@ export class Run {
     this.owed = 0; // pace a launch costs if it does not break through
     this.front = -feel.chaseStart; // how far the chaser has come
     this.x = 0;
+    if (feel.breaks) this.nextBowl(feel.breaks.first);
     this.y = Math.max(this.land.ground(0), this.land.ground(700)) + 1150;
     this.vx = feel.startSpeed * Math.cos(feel.startAngle / DEG);
     this.vy = -feel.startSpeed * Math.sin(feel.startAngle / DEG);
@@ -153,7 +158,7 @@ export class Run {
     if (f.stride) this.stride += (this.longest - this.stride) * Math.min(1, dt * (this.longest > this.stride ? 3.5 : 6));
     const s = this.speed;
     const top = this.topSpeed;
-    if (s > top && !(this.boost > 0) && !(this.held && this.vy < 0)) { // a dive keeps everything it gains
+    if (s > top && !(this.boost > 0) && !(this.thrown && this.vy > 0) && !(this.held && this.vy < 0)) { // a dive keeps everything it gains
       const k = 1 - (1 - top / s) * Math.min(1, f.fade * dt);
       this.vx *= k;
       this.vy *= k;
@@ -164,7 +169,12 @@ export class Run {
       this.peak = Math.max(this.peak, this.y);
     }
     if (f.drops) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
+    if (f.breaks) this.watchBowl();
+    if (this.thrown && !this.bending && this.vy < 0) this.fallShort();
     this.move(dt);
+    if (this.thrown && this.y + BALL > this.roof) {
+      if (this.through) this.breakUp(); else this.dent();
+    }
     if (f.ceiling && !this.dead && this.y + BALL > this.land.roofAt(this.x)) this.breakThrough();
     if (f.chase && !this.dead) {
       const [slow, more, most] = f.chase;
@@ -491,7 +501,8 @@ export class Run {
         this.judge(low ? true : null);
         this.tell?.(low ? 'good' : 'cut', this.edge);
         if (low && !this.skipped && this.fell > 0.25) this.tell?.('plunge', this.fell);
-      } else if (f.ceiling) this.launch();
+      } else if (this.inBowl) this.throwUp();
+      else if (f.ceiling) this.launch();
       else this.rise(null);
     } else if (this.hooked) {
       this.bend(Math.max(this.angle, f.spill / DEG));
@@ -509,6 +520,70 @@ export class Run {
     this.owed = Math.min(f.launchCost, this.pace / 2);
     this.moves++;
     this.tell?.('launch', Math.min(1, this.pace));
+  }
+
+  // Break: where the next bowl begins, seen from here.
+  nextBowl(far) {
+    const { deep } = this.feel.breaks;
+    this.land.bowl = { from: this.x + far, to: 0, deep, long: 60000 };
+  }
+  get inBowl() { const b = this.land.bowl; return Boolean(b && b.to && this.x > b.from && this.x < b.to); }
+  get roof() { return this.land.levelAt(this.x) + this.feel.breaks.roof; }
+  get asks() { const { stage } = this.feel.breaks; return Math.max(1, stage[Math.min(this.floor, stage.length) - 1] - this.dents); } // the light this floor's ceiling needs
+  get ready() { return this.awake >= this.asks; }
+  watchBowl() {
+    const f = this.feel, { bowl } = this.land;
+    while (this.awake < 3 && this.pace >= f.wakes[this.awake]) this.awake++;
+    while (this.awake && this.pace < f.wakes[this.awake - 1] - 0.08) this.awake--;
+    if (!bowl.to) bowl.long = f.breaks.bowl * this.topSpeed * this.longest;
+    else if (this.x > bowl.to && !this.thrown) this.nextBowl(f.breaks.again);
+  }
+
+  // Held on to the end of a swing in the bowl: up to the ceiling.
+  throwUp() {
+    this.through = this.ready;
+    this.thrown = true;
+    this.lifting = false;
+    const up = 1.25 * Math.sqrt(2 * this.pull * Math.max(300, this.roof - this.y)), s = Math.hypot(this.vx, up);
+    this.bendTo = Math.atan2(up, this.vx);
+    this.bending = Math.max(3, Math.abs(this.bendTo - this.angle) / 0.08);
+    this.vx = Math.cos(this.angle) * s;
+    this.vy = Math.sin(this.angle) * s;
+    this.moves++;
+    this.tell?.('launch', this.through ? 1 : 0.3);
+  }
+
+  // Not hot enough: it holds, but cracks.
+  dent() {
+    this.y = this.roof - BALL;
+    this.vy = -0.2 * Math.abs(this.vy);
+    this.bending = 0;
+    this.dents++;
+    this.tell?.('dig', 1);
+  }
+
+  fallShort() {
+    this.thrown = this.through = false;
+    this.pace *= 1 - this.feel.shortCost;
+    this.streak = 0;
+    this.tell?.('short', 0.5);
+  }
+
+  breakUp() {
+    const f = this.feel, b = f.breaks, { x, roof } = this;
+    this.tell?.('burst', Math.min(1, this.floor / 6)); // while the old floor is still there to be seen
+    this.floor++;
+    this.dents = 0;
+    const at = ([first, more, most]) => first + Math.sign(most - first) * Math.min(Math.abs(most - first), more * (this.floor - 1));
+    this.land = Land.above(this.land, x, roof, { name: 'calm', tall: at(b.tall), wave: at(b.wave), every: 0 });
+    this.nextBowl(b.floor);
+    this.land.stretch = (this.topSpeed / f.topSpeed) * this.longest;
+    this.y = this.land.ground(x) + BALL + 30;
+    this.vy = this.pull * 0.4;
+    this.vx = Math.max(this.vx, this.topSpeed * 0.9);
+    this.hooked = this.diving = this.thrown = this.through = this.bare = false;
+    this.bending = 0;
+    this.bonus += Math.round(300 * this.floor * (1 + this.pace));
   }
 
   // Back down without having broken through.
@@ -581,9 +656,10 @@ export class Run {
       this.anchor();
       if (this.lowest < 0 && this.angle >= 0) this.bottom(o.speed);
       if (this.hushed && this.time - this.heldAt >= f.tapTime) this.boom(this.hushed);
-      if (this.hooked && this.angle * DEG > f.letGoAngle) {
+      if (this.hooked && this.angle * DEG > (this.inBowl ? f.breaks.throwTo : f.letGoAngle)) {
         this.hooked = false;
-        if (f.ceiling) this.launch();
+        if (this.inBowl) this.throwUp();
+        else if (f.ceiling) this.launch();
         else {
           this.rise(false);
           this.tell?.('slip', 0.5);

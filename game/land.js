@@ -46,6 +46,7 @@ export class Land {
     this.drops = null; // big drops between the sets: [height at no stretch, added per stretch, length]
     this.fall = null; // the one being built
     this.falls = []; // all so far, { from, to, tall }
+    this.bowl = null; // the next one, or the one you are in: { from, to, deep, long }. It knows its end once built
     this.shapes = false; // built from shapes instead of hills
     this.speed = 4000; // of the ball, which the shapes stretch with
     this.dropAngle = 0;
@@ -183,7 +184,13 @@ export class Land {
       }
       this.slope += (ZONES[this.zones.at(-1).zone].slope - this.slope) * 0.01;
       this.level.push(this.level.at(-1) + this.slope * GRID);
-      this.hills.push(this.tall * (0.5 - 0.5 * Math.cos(2 * Math.PI * this.part)));
+      const hill = this.tall * (0.5 - 0.5 * Math.cos(2 * Math.PI * this.part)), { bowl } = this;
+      let down = 0; // 1 at the bottom of a bowl, where the hills are gone
+      if (bowl && at >= bowl.from) {
+        bowl.to ||= bowl.from + bowl.long;
+        if (at < bowl.to) down = Math.sin((Math.PI * (at - bowl.from)) / (bowl.to - bowl.from)) ** 2;
+      }
+      this.hills.push(hill * (1 - down) - (bowl ? bowl.deep * down : 0));
     }
   }
 

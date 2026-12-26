@@ -536,3 +536,47 @@ test('Rush: well-timed taps keep you gliding and keep your pace, but only swings
   const score = (thumb) => total(RUSH, thumb, { maxTime: 30 }, (r) => r.score);
   assert.ok(score(taps(0)) < score(timed(0.2)) * 0.5);
 });
+
+const BREAK = { ...FEEL, ...VERSIONS.Break };
+// Swings low everywhere, and holds on in a bowl when wanted(run) says so.
+const climber = (wanted, late = 0.4) => ({ hold: (r) => r.vy < 0 && !r.thrown && r.late > late, go: (r) => !(r.inBowl && wanted(r)) && r.lowest >= 0 && r.angle > 0.12 });
+const told = (run, list) => { run.tell ||= (event) => list.push(event); };
+test('Break: until the first bowl it is Rush', () => {
+  for (let seed = 1; seed <= 3; seed++) {
+    const [a, b] = [RUSH, BREAK].map((feel) => play(feel, seed, timed(0.2), { maxTime: 15, thumb: 0.02 }));
+    assert.equal(a.x, b.x);
+    assert.equal(a.score, b.score);
+  }
+});
+test('Break: hot enough and holding on goes through, every time, to a faster floor', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const events = [];
+    const run = play(BREAK, seed, climber((r) => r.ready), { maxTime: 60, watch: (r) => told(r, events) });
+    assert.ok(!run.dead && run.floor >= 3, `floor ${run.floor}`);
+    assert.equal(events.filter((e) => e === 'launch').length, run.floor - 1);
+    assert.ok(run.topSpeed > new Run(BREAK, 1).topSpeed + 2 * BREAK.floorSpeed - 1);
+  }
+});
+test('Break: letting go low never takes you up, and the next bowl comes', () => {
+  const events = [], bowls = new Set();
+  const run = play(BREAK, 2, climber(() => false), { maxTime: 60, watch: (r) => { told(r, events); if (r.inBowl) bowls.add(r.land.bowl.from); } });
+  assert.ok(run.floor === 1 && bowls.size >= 3 && !events.includes('launch'));
+});
+test('Break: a ceiling that asks for more holds, cracks, costs pace and asks for less', () => {
+  const run = play(BREAK, 3, climber((r) => r.ready), { maxTime: 90, watch: (r) => { if (r.floor === 2) r.dead = true; } });
+  run.dead = false;
+  assert.equal(run.asks, 2);
+  Object.assign(run, { pace: 0.5, thrown: false });
+  until(run, (r) => { r.pace = 0.5; if (!r.held && climber(() => true).hold(r)) r.press(); else if (r.held && climber(() => true).go(r)) r.release(); return r.dents || r.dead; }, 60 * 240);
+  assert.ok(run.dents === 1 && run.floor === 2 && run.asks === 1);
+  run.release();
+  const { pace } = run;
+  until(run, (r) => !r.thrown);
+  assert.ok(run.pace < pace && !run.dead);
+});
+test('Break: the light is far off long before the bowl, and there is time to swing in it', () => {
+  play(BREAK, 1, climber(() => false, 0.6), { maxTime: 60, watch: (r) => {
+    const { bowl } = r.land;
+    if (bowl.to) assert.ok((bowl.to - bowl.from) / (r.topSpeed * r.longest) > 1.5);
+  } });
+});

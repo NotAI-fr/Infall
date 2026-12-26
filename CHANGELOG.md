@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0 - 2026-12-26
+
+- Break, a new version next to Rush: the same swing with a goal. Each floor ends in a bowl under a cracked ceiling, announced from far off by a shaft of light on the horizon
+- The light has the colour the ball must burn in to get through: faint until it does, bright once it does
+- In the bowl, holding on past the bottom of a swing throws you up. Letting go low stays low, and another bowl comes later
+- Hot enough, the old floor shatters and you come out on the next one, which is faster and has steeper hills. Not hot enough, the ceiling holds and costs a third of your pace, but cracks and asks for one colour less
+- Rush, Low, Drops and Fire are unchanged
+
 ## 0.25.0 - 2026-12-26
 
 - Rush now has the numbers David tuned himself, saved in `versions/0.24.0-rush.js`. They are the new 100 of the sliders
