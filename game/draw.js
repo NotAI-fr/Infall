@@ -553,11 +553,11 @@ function drawSkip(run, spot, course, k, sx, sy) {
   if (ripple < 0.5) {
     const t = ripple / 0.5, big = run.feel.signs ? rippleSize : 1;
     g.strokeStyle = big > 1 ? HEAT[Math.max(0, run.stage - 1)] : WHITE; // a throw that paid runs further, in the colour of the fire
-    g.lineWidth = 5 * big * (1 - t);
+    g.lineWidth = (big > 1 ? 6 : 5) * (1 - t);
     for (const side of [-1, 1]) {
       // Ahead it runs away from the ball, or a fast one would outrun it.
       const at = rippleX + (side > 0 && run.feel.signs ? run.dash * ripple : 0) + side * 1400 * big * t;
-      surface(course, at - 260, at + 260, k, sx, sy, 60 * (1 - t) * k);
+      surface(course, at - 260 * big, at + 260 * big, k, sx, sy, 60 * (1 - t) * k);
     }
   }
   if (!spot || spot.steep) return;
@@ -680,7 +680,7 @@ function drawText(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   const row = h * 0.88;
   if (state === 'ready') {
-    const tip = run.feel.steep ? 'Lit grass: tap as you touch it. Bare rock: hold and swing' : run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
+    const tip = run.feel.spot ? 'Tap as you land to skip. From high up: hold, let go, tap' : run.feel.steep ? 'Lit grass: tap as you touch it. Bare rock: hold and swing' : run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(tip, w / 2, row + 12);

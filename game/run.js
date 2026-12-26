@@ -119,6 +119,7 @@ export class Run {
   }
   // How close the chaser is: 0 out of sight, 1 at your heels.
   get danger() { return this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }
+  get daring() { return 0.3 + 1.4 * this.edge; } // what a low swing is worth, by how late you held
   // Speed above cruising speed, as from a kick that would soon fade: 0 to 1.
   get extra() { return Math.min(1, Math.max(0, (this.speed / this.topSpeed - this.feel.swingExtra) / 0.35)); }
   get over() { return Math.max(0, this.pace - 1); } // pace past full, which only skips give
@@ -142,10 +143,10 @@ export class Run {
       this.cutAt = this.time;
       const to = f.paceSafe + (f.paceEdge - f.paceSafe) * this.edge ** f.paceCurve;
       if (this.skipped) this.pace = Math.min(f.mostPace, most, this.pace + f.skipPace * share);
-      else if (f.swingPace) this.pace = Math.min(Math.max(this.pace, f.swingFull + (f.mostPace - f.swingFull) * this.extra), this.pace + f.swingPace * share * (0.5 + this.edge) * (1 + f.swingCarry * this.extra)); // every good one in a row goes on building
+      else if (f.swingPace) this.pace = Math.min(Math.max(this.pace, f.swingFull * Math.min(1, 0.5 + this.edge) + (f.mostPace - f.swingFull) * this.extra), this.pace + f.swingPace * share * this.daring * (1 + f.swingCarry * this.extra)); // every good one in a row goes on building
       else if (to > this.pace || !f.swingKeeps) this.pace += (to - this.pace) * (to > this.pace ? f.paceStep * share : 0.1);
       if (!this.skipped && this.fell) this.pace = Math.min(f.mostPace, this.pace + f.fallPace * this.fell);
-      this.bonus += Math.round(share * (f.movePoints || 2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
+      this.bonus += Math.round(share * (f.movePoints * (this.skipped ? 1 : this.daring) || 2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
       const kick = 1 + (share * (f.surge * (this.skipped || !f.steep ? 1 : Math.max(this.edge, this.fell)) + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge : f.fallSurge * this.fell))) / this.speed;
       if (f.glide || f.curve || f.heavy) this.burst += (kick - 1) * this.speed; // comes in over a tenth of a second
       else {
@@ -608,6 +609,14 @@ export class Run {
     this.slung = this.threw = false;
     this.soft = true;
     const go = (angle) => {
+      if (f.glance) { // it is in the air already, so the path bends up instead of kinking
+        const now = Math.atan2(this.vy, this.vx);
+        this.vx = Math.cos(now) * s;
+        this.vy = Math.sin(now) * s;
+        this.bendTo = angle;
+        this.bending = 7;
+        return;
+      }
       this.vx = Math.cos(angle) * s;
       this.vy = Math.sin(angle) * s;
     };
@@ -714,7 +723,9 @@ export class Run {
       if (past < f.cutWindow) {
         // A swing leaves low and flat, a skip pops up, and a throw spends its height.
         const thrown = this.skipped && this.kick > 1;
-        this.bend(land + (this.skipped && f.skipAngle ? (thrown ? f.throwAngle : f.skipAngle) : f.cutAngle) / DEG);
+        let up = land + (this.skipped && f.skipAngle ? (thrown ? f.throwAngle : f.skipAngle) : f.cutAngle) / DEG;
+        if (f.rises) up = Math.min(up, Math.asin(Math.min(1, Math.sqrt(2 * this.pull * f.rises[this.skipped && !thrown ? 1 : 0]) / this.speed)));
+        this.bend(up);
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null, f.skipAngle && this.skipped && !thrown ? Math.max(this.pace, f.skipFull) : Infinity);
         this.tell?.(low ? 'good' : 'cut', this.edge);

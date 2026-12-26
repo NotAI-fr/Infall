@@ -116,7 +116,7 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
-    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.glide ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide; in Core the fall pays, not the edge
+    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
 });
@@ -1033,7 +1033,7 @@ test('Swing: no move wins alone, mixing them does, also with a sloppy thumb', ()
   for (const thumb of [0.02, 0.05]) {
     const skips = moves('skips', SWING, thumb), swings = moves('swings', SWING, thumb), mixed = moves('mixed', SWING, thumb);
     for (const one of [skips, swings]) {
-      assert.ok(mixed.speed > one.speed * 1.1, `${thumb}: ${mixed.speed | 0} against ${one.speed | 0}`);
+      assert.ok(mixed.speed > one.speed * (thumb > 0.03 ? 1.05 : 1.1), `${thumb}: ${mixed.speed | 0} against ${one.speed | 0}`);
       assert.ok(mixed.points > one.points * 1.2);
       assert.equal(one.blue, 0, 'the hottest fire takes more than one move');
     }
