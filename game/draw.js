@@ -41,6 +41,7 @@ let hit = 0; // 1 at the moment of a swing on the edge, then fading
 let kick = 0; // the same for its release
 let cruise = 0; // the speed the camera has got used to
 let ahead = 0; // how far the ball has run ahead of the camera
+let catchUp = 0; // how far the camera has made up for that
 let ripple = 9; // seconds since the last skip,
 let rippleX = 0; // and where it was
 let burn = 0; // the stage of the fire, eased
@@ -123,7 +124,7 @@ export function resetView(run) {
   zoom = 2400;
   near = hit = kick = 0;
   cruise = run.vx;
-  ahead = punch = over = burn = gust = 0;
+  ahead = catchUp = punch = over = burn = gust = 0;
   ripple = 9;
   clearStage();
 }
@@ -230,7 +231,7 @@ export function draw(run, x, y, dt, state, best) {
   const soon = drop && x < drop.to && drop.from - x < run.vx * 1.3 ? 1 : 0;
   brink += (soon - brink) * ease(3);
   const wider = 1 + 0.18 * brink + (course.drops ? 0.5 * Math.min(1, Math.max(0, run.height - 2700) / 3300) : 0);
-  zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 6 : 2.5);
+  zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 9 : 2.5);
   const angle = run.hooked ? run.angle : 0.5;
   const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
   near += (goal - near) * ease(goal > near ? 11 : 7);
@@ -256,7 +257,12 @@ export function draw(run, x, y, dt, state, best) {
   fear += (run.danger - fear) * ease(4);
   if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
   // The ball moves over a little to show what is behind it.
-  const left = x - (w / k) * (BALL_AT + 0.07 * fear + ahead * (1 - 0.5 * near));
+  // A burst throws the ball forward on screen, away from the camera. Once the rope
+  // lets go, the camera gets in front again, so the next touch is never a surprise.
+  const lunge = BALL_AT + 0.07 * fear + ahead * (1 - 0.5 * near);
+  const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.vx * k) / w;
+  catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) - catchUp) * ease(10);
+  const left = x - (w / k) * (lunge - catchUp);
   const right = left + w / k;
   seen.wide = w / k;
   seen.ahead = (right - x) / Math.max(300, run.vx);

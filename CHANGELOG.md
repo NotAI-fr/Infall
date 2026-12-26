@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 - 2026-12-26
+
+- After a burst the camera gets in front of the ball again as soon as the rope lets go, so the next piece of land shows in time. It does not zoom out for it
+
 ## 0.19.0 - 2026-12-26
 
 - Floors: hold on to the end of a swing to be thrown up, and break through the ceiling into the next floor when you have the pace. Falling short costs pace

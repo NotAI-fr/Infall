@@ -95,6 +95,7 @@ export const FEEL = {
   viewLow: 1950, // world units across the screen, at the least, in flight
   viewHigh: 4200, // and high up
   ahead: 0.45, // seconds of travel that always show in front of the ball in flight
+  leadTime: 0.5, // the same right after a burst, which the camera makes good by moving, not by zooming out
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
 };
 
