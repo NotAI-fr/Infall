@@ -3,6 +3,8 @@ import { Run, STEP } from './run.js';
 import { FEEL, VERSIONS } from './feel.js';
 import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
+import { Wardrobe } from './looks/index.js';
+import { setupPicker } from './looks/picker.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
 
@@ -11,6 +13,8 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = { ...FEEL }; // the panel changes these
+const wardrobe = new Wardrobe(() => load('swing.looks.15'), (text) => store('swing.looks.15', text));
+view.setLook(wardrobe.look);
 let version = '';
 let best = 0;
 
@@ -55,6 +59,7 @@ function tick(now) {
       run.step();
       spare -= STEP;
     }
+    wardrobe.check(run);
     if (run.dead) crashed();
     else sound.setWind(Math.min(1, run.speed / 6500), run.over);
 
@@ -121,6 +126,7 @@ function press() {
 }
 
 const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
+const picker = setupPicker(wardrobe, () => { view.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
 const choice = setupChoice(Object.keys(VERSIONS), (name) => {
   store('swing.choice', name);
@@ -133,7 +139,7 @@ const choice = setupChoice(Object.keys(VERSIONS), (name) => {
   redraw();
   between(true);
 });
-function between(yes) { choice.show(yes); }
+function between(yes) { choice.show(yes); picker.show(yes); }
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -172,4 +178,4 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 choice.choose(load('swing.choice'));
 
 // For the automatic browser check.
-window.swing = { get run() { return run; }, get state() { return state; }, seen: view.seen };
+window.swing = { get run() { return run; }, get state() { return state; }, seen: view.seen, wardrobe };
