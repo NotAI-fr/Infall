@@ -22,7 +22,7 @@ const v = {
   w: 0, h: 0, k: 1, clock: 0,
   bx: 0, by: 0, r: 0, // the ball on screen
   heat: 0, // 0 to 4, the pace of the run, smoothed: how far the fire has spread
-  hot: 0, // the stage of heat, 0 to 3. It moves quickly from one to the next, so the stages stay apart
+  hot: 0, // the stage of heat, 0 to 4. It moves quickly from one to the next, so the stages stay apart
   burn: 0, // 0 to 1, how much the picture has turned to fire
   rush: 0, dirX: 1, dirY: 0, // speed, 0 to 1, and direction of flight on screen
   travel: 0, // screen points covered: 1 is exactly as fast as the land

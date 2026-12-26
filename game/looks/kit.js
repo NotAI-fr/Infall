@@ -51,12 +51,18 @@ export function hsl(hue, s, l) {
   }).join('')}`;
 }
 
-// The colours of heat, for a stage from 1 to 3. The hues of places keep clear of them.
+// The colours of heat, for a stage from 1 to 4. The hues of places keep clear of them.
 export const FIRE = HEAT;
 // It turns quickly halfway between two stages, as gold and blue mix to grey.
 export function fireColor(stage) {
-  const from = stage < 2 ? 1 : 2;
+  const from = clamp(Math.floor(stage), 1, FIRE.length - 1);
   return mix(FIRE[from - 1], FIRE[from], (stage - from) * 3 - 1);
+}
+
+// The same for a look's own colours of the stages, but evenly.
+export function between(colors, stage) {
+  const from = clamp(Math.floor(stage), 1, colors.length - 1);
+  return mix(colors[from - 1], colors[from], stage - from);
 }
 
 export const disc = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };

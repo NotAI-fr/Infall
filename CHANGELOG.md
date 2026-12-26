@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.2 - 2026-12-26
+
+- The shock of a hit shows at once: the whole background jumps on the same frame, and the wave runs through it on top, faster than before
+- It hits like weight and no longer like a spring: up, down, and still. A skip snaps, a big throw or swing heaves longer and settles once
+- A look for a fourth stage beyond blue, in every look: violet with a white-hot middle, four strands, and the black ball lights up white while the world goes nearly black. The rules do not reach it yet
+
 ## 0.38.1 - 2026-12-26
 
 - New skip indicator, the same in every look and without an outline. While the ball falls, the land under it warms up from high above, dull and wide first, then hotter and tighter. It flashes white-hot only while a tap skips, at the same moments as before. While the ball rises or swings the land stays cold

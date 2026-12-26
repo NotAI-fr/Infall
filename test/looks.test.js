@@ -45,3 +45,11 @@ test('a damaged save falls back to the plain look', () => {
 test('every look has every drawing step', () => {
   for (const { look, id } of LOOKS.slice(1)) for (const step of ['back', 'land', 'edge', 'trail', 'colors']) assert.equal(typeof look[step], 'function', `${id}.${step}`);
 });
+
+test('looks: every stage has its colours, also the one beyond blue', async () => {
+  const { HEAT, CORE } = await import('../game/heat.js');
+  const { fireColor, between } = await import('../game/looks/kit.js');
+  assert.equal(HEAT.length, 4);
+  assert.equal(CORE.length, HEAT.length);
+  HEAT.forEach((c, i) => { assert.equal(fireColor(i + 1), c); assert.equal(between(HEAT, i + 1), c); });
+});
