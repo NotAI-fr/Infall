@@ -46,6 +46,11 @@ export class Land {
     this.drops = null; // big drops between the sets: [height at no stretch, added per stretch, length]
     this.fall = null; // the one being built
     this.falls = []; // all so far, { from, to, tall }
+    this.shapes = false; // built from shapes instead of hills
+    this.speed = 4000; // of the ball, which the shapes stretch with
+    this.dropAngle = 0;
+    this.parts = []; // what is left of the shapes being built: [seconds, slope]
+    this.shape = 0; // shapes so far
     this.part = 0; // progress through the current hill, 0 to 1
     this.newHill(this.from);
   }
@@ -106,8 +111,48 @@ export class Land {
     this.tall = near(this.tall, tall * this.kind.tall * this.size);
   }
 
+  // Flat land to skip on, then a shape. Later on they come in rows, with less
+  // flat in between.
+  nextShapes() {
+    const hard = difficulty(this.from + this.level.length * GRID), r = this.random();
+    const flat = (skips) => this.parts.push({ time: skips, slope: 0.02 });
+    const shelf = () => this.parts.push({ time: 2.4, slope: -0.2 }, { time: 0.8, slope: 0.03 }); // two touches, close together
+    const drop = () => this.parts.push({ drop: true }, { time: 1.7, slope: 0.02 });
+    flat(this.shape ? 0.8 + this.random() * (1.6 - 1.2 * hard) : 2);
+    const row = this.shape > 3 && this.random() < 0.25 + 0.6 * hard ? 2 + (this.random() < hard ? 1 : 0) : 1;
+    for (let i = 0; i < row; i++) ((this.shape + i) % 5 % 2 === (r < 0.85 ? 1 : 0) ? shelf : drop)();
+    this.shape++;
+  }
+  buildShape() {
+    if (!this.parts.length) this.nextShapes();
+    const now = this.parts[0], at = this.from + this.level.length * GRID;
+    if (now.left === undefined) {
+      const v = this.speed * 1.1;
+      if (now.drop) { // as deep as it takes to come in steep at this speed
+        const tall = Math.min(7000, Math.max(1300, (v * Math.tan(this.dropAngle * Math.PI / 180)) ** 2 / 8640));
+        now.slope = -1.7;
+        now.left = tall / 1.7;
+        this.falls.push({ from: at, to: at + now.left, tall, bare: at + now.left + 2 * v });
+      } else now.left = now.time * v;
+      this.ease = Math.min(0.5, GRID / (0.07 * v));
+    }
+    now.left -= GRID;
+    if (now.left <= 0) this.parts.shift();
+    this.slope += (now.slope - this.slope) * this.ease;
+    this.part += GRID / 6500;
+    this.level.push(this.level.at(-1) + this.slope * GRID);
+    this.hills.push(35 - 35 * Math.cos(2 * Math.PI * this.part)); // barely a ripple
+    if (at > this.zoneEnd) this.newHill(at); // on to the next place
+  }
+  // Steep land and the ground under it, where nothing grows.
+  bareAt(x) { return this.shapes && this.falls.some((f) => x > f.from && x < f.bare); }
+
   build(x) {
     while (this.from + (this.level.length - 3) * GRID < x) {
+      if (this.shapes) {
+        this.buildShape();
+        continue;
+      }
       if (this.fall) { // from one valley straight down to the next, flat at both ends
         const { long, tall } = this.fall, was = this.fall.at / long;
         this.fall.at += GRID;

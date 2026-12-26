@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FEEL, VERSIONS } from '../game/feel.js';
 import { Run, BALL } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
-import { play, timed, untilLand, SLOPPY } from '../sim/player.js';
+import { play, timed, untilLand, reading, tapping, SLOPPY } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).map((v) => ({ ...FEEL, ...v }));
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
@@ -83,7 +83,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height < (feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      assert.ok(r.height < (feel.shapes ? 9000 : feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
       if (last !== null && r.floor === floor && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       floor = r.floor;
@@ -114,7 +114,8 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(0.17), timed(0.32), SLOPPY['hold while rising']].map(rate);
-    assert.ok(edge > safe * 1.2 && safe > hurried, `${edge} ${safe} ${hurried}`);
+    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe > hurried, // in Core the fall pays, not the edge
+       `${edge} ${safe} ${hurried}`);
   }
 });
 
@@ -340,4 +341,58 @@ test('the chaser catches whoever stops, one mistake at good pace is survivable',
   assert.ok(still.dead && still.danger > 0.9);
   const fast = total(chase, timed(0.2), { maxTime: 30 }, (r) => (r.dead ? 0 : 1));
   assert.ok(fast > 0.9, `alive after 30 s: ${fast}`);
+});
+
+const core = { ...FEEL, ...VERSIONS.Core };
+// Falls onto the land at this angle to it, in degrees, and taps just before the touch.
+const tapAt = (degrees, bare) => {
+  const run = new Run(core, 2), told = [];
+  let x = 9000;
+  run.land.build(400000);
+  while (run.land.bareAt(x) !== bare || run.land.bareAt(x + 1500) !== bare || Math.abs(run.land.slopeAt(x)) > 0.1) x += 200;
+  const angle = Math.atan(run.land.slopeAt(x)) - degrees / 57.2958;
+  Object.assign(run, { opening: false, time: 5, pace: 0.8, x: x - 60, vx: 4500 * Math.cos(angle), vy: 4500 * Math.sin(angle) });
+  run.y = run.land.ground(run.x) + BALL + 140;
+  run.tell = (event) => told.push(event);
+  until(run, () => run.landing(0.02));
+  run.press();
+  run.release();
+  until(run, () => told.includes('skip') || told.includes('dig'), 100);
+  return { run, told };
+};
+
+test('core: a shallow tap skips, harder the shallower, and a steep one on rock digs in without ending the run', () => {
+  const flat = tapAt(14, false).run, less = tapAt(28, false).run;
+  assert.ok(flat.kick > less.kick && flat.skips === 1 && less.skips === 1);
+  const { run, told } = tapAt(55, true);
+  assert.ok(told.includes('dig') && !run.dead && run.skips === 0 && run.pace < 0.8);
+  assert.equal(run.landing(2).steep, false, 'the touch after a hit can always be a skip');
+});
+
+test('core: a swing out of a deep fall pays more', () => {
+  const out = (fell) => { const run = swing(0.24, 3); Object.assign(run, { feel: core, fell, pace: 0.5 }); run.judge(true); return run; };
+  assert.ok(out(1).pace > out(0).pace && out(1).speed > out(0).speed + 800);
+});
+
+test('core: reading the land beats only tapping and only swinging, also with a loose thumb', () => {
+  for (const thumb of [0.02, 0.045]) {
+    const early = SLOPPY['very early hold'], hurried = SLOPPY['hold while rising'];
+    const pace = (player) => total(core, player, { thumb, maxTime: 45 }, ((r) => r.x / r.time));
+    const both = pace(reading);
+    assert.ok(both > pace(tapping) * 1.05, `tapping, ${thumb}`);
+    for (const swings of [timed(0.22), early, hurried]) assert.ok(both > pace(swings) * 1.05, `swinging, ${thumb}`);
+  }
+});
+
+test('core: the land brings slopes, shelves and drops, and stays smooth', () => {
+  for (const speed of [3500, 7000]) {
+    const land = new Land(4);
+    Object.assign(land, { shapes: true, speed, dropAngle: core.dropAngle });
+    let slopes = 0;
+    for (let x = 0; x < 300000; x += 60) {
+      assert.ok(Math.abs(land.slopeAt(x + 60) - land.slopeAt(x)) < 0.9 && land.slopeAt(x) < 0.3);
+      if (!land.bareAt(x) && land.slopeAt(x) < -0.15) slopes++;
+    }
+    assert.ok(land.falls.length > 3 && slopes > 100);
+  }
 });

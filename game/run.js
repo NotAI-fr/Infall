@@ -11,6 +11,14 @@ export class Run {
     this.feel = feel;
     this.land = new Land(seed);
     this.land.drops = feel.drops;
+    this.land.shapes = feel.shapes;
+    this.land.dropAngle = feel.dropAngle;
+    this.into = 0; // degrees between the path and the land at the last touch
+    this.soft = false; // just hit
+    this.dug = false; // the hold that dug in is still down
+    this.peak = 0; // highest point since the last bottom or touch
+    this.fell = 0; // how deep a fall this swing came out of, 0 to 1
+    this.kick = 1; // how much a skip pays, by how shallow it was
     this.floor = 1;
     if (feel.ceiling) this.land.ceiling = feel.ceiling[0];
     this.owed = 0; // pace a launch costs if it does not break through
@@ -73,13 +81,14 @@ export class Run {
       this.good++;
       this.streak++;
       // How close you dare to go decides how fast you can get.
-      const share = Math.min(1, (this.time - this.cutAt) / f.rest) ** 2;
+      const share = Math.min(1, (this.time - this.cutAt) / (this.skipped && f.skipPause ? f.skipPause : f.rest)) ** 2 * (this.skipped ? this.kick : 1);
       this.cutAt = this.time;
       const to = f.paceSafe + (1 - f.paceSafe) * this.edge;
       if (this.skipped) this.pace = Math.min(f.mostPace, this.pace + f.skipPace * share);
       else if (to > this.pace || !f.swingKeeps) this.pace += (to - this.pace) * (to > this.pace ? f.paceStep * share : 0.1);
+      if (!this.skipped && this.fell) this.pace = Math.min(f.mostPace, this.pace + f.fallPace * this.fell);
       this.bonus += Math.round(share * (2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
-      const kick = 1 + (share * (f.surge + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge : 0))) / this.speed;
+      const kick = 1 + (share * (f.surge * (this.skipped || !f.steep ? 1 : Math.max(this.edge, this.fell)) + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge : f.fallSurge * this.fell))) / this.speed;
       this.vx *= kick;
       this.vy *= kick;
     } else {
@@ -130,6 +139,11 @@ export class Run {
       const k = 1 - (1 - top / s) * Math.min(1, f.fade * dt);
       this.vx *= k;
       this.vy *= k;
+    }
+    if (f.shapes) {
+      this.land.speed = Math.max(3500, this.topSpeed);
+      this.land.build(this.x + Math.max(8000, this.vx * 1.9));
+      this.peak = Math.max(this.peak, this.y);
     }
     if (f.drops) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     this.move(dt);
@@ -204,8 +218,12 @@ export class Run {
     const rested = this.time - this.freeAt >= this.feel.skipRest;
     if (this.skid > 0) {
       if (rested) this.skip();
-    } else if (rested && this.landing(this.window.early)) this.arm();
-    else this.hook();
+    } else {
+      const spot = rested && this.landing(this.window.early);
+      // On steep land a rope that can still save you comes first.
+      if (spot && !(spot.steep && this.late <= 1)) this.arm();
+      else this.hook();
+    }
   }
 
   // Seconds before and after the touch in which a hold makes a skip.
@@ -218,7 +236,7 @@ export class Run {
   // Gives the stretch of land over which a hold makes a skip, or null.
   landing(within) {
     if (!this.feel.skip || this.opening || this.hooked) return null;
-    const o = Object.assign(Object.create(Run.prototype), this, { tell: null, held: false, touch() { this.dead = true; }, breakThrough() { this.dead = this.through = true; }, end() { this.dead = true; } });
+    const o = Object.assign(Object.create(Run.prototype), this, { tell: null, held: false, touch() { this.dead = true; this.into = this.incidence; }, breakThrough() { this.dead = this.through = true; }, end() { this.dead = true; } });
     const { early, late } = this.window, dt = STEP * 2;
     const past = [];
     for (let t = 0; t <= within && !o.dead; t += dt) {
@@ -226,7 +244,7 @@ export class Run {
       o.step(dt);
     }
     if (!o.dead || o.through) return null;
-    return { from: past[Math.max(0, past.length - Math.round(early / dt))], to: o.x + o.vx * late, time: past.length * dt };
+    return { steep: this.tooSteep(o.into, o.x), into: o.into, from: past[Math.max(0, past.length - Math.round(early / dt))], to: o.x + o.vx * late, time: past.length * dt };
   }
 
   // The rope is ready and pulls the moment the ball touches the land.
@@ -243,13 +261,45 @@ export class Run {
   skip() {
     this.pay();
     const f = this.feel;
+    if (f.steep) {
+      if (this.tooSteep(this.into)) return this.dig();
+      this.soft = false;
+      const t = Math.min(1, Math.max(0, (this.into - f.flattest) / (f.steep - f.flattest)));
+      this.kick = f.flatPay[0] + (f.flatPay[1] - f.flatPay[0]) * t;
+    }
+    this.fell = 0;
     this.skips++;
     this.mostSkips = Math.max(this.mostSkips, this.skips);
-    this.along(this.speed + f.skipKick);
+    this.along(this.speed + f.skipKick * this.kick);
+    this.peak = this.y;
     this.skipped = true;
     this.edge = 1;
     this.tell?.('skip', Math.min(1, this.skips / 6));
     if (!this.held) this.release(); // a tap is enough
+  }
+
+  // Degrees between the path and the land it is about to touch.
+  get incidence() { return (Math.atan(this.land.slopeAt(this.x)) - Math.atan2(this.vy, this.vx)) * DEG; }
+
+  // After a hit, the next touch always lets you skip, so one mistake is never two.
+  tooSteep(angle, x = this.x) {
+    const f = this.feel;
+    return f.steep > 0 && !this.soft && angle > (this.land.bareAt(x) ? f.steep : f.steepGrass);
+  }
+
+  // A tap where only a swing would do: the ball digs in and hops out slower.
+  dig() {
+    const f = this.feel, up = Math.atan(this.land.slopeAt(this.x)) + f.hop / DEG, s = Math.max(2300, this.speed * f.digSpeed);
+    this.tell?.('dig', this.pace / f.mostPace);
+    this.pace *= f.digPace;
+    this.skips = this.streak = this.skid = this.bending = 0;
+    this.armed = this.hooked = this.diving = this.skipped = false;
+    this.freeAt = this.time;
+    this.soft = true;
+    this.dug = this.held; // this hold is spent
+    this.peak = this.y;
+    this.vx = Math.cos(up) * s;
+    this.vy = Math.sin(up) * s;
   }
 
   // On the rope, moving along the land, at this speed.
@@ -272,6 +322,7 @@ export class Run {
   // The ball reaches the land.
   touch() {
     const { feel: f, swing } = this;
+    this.into = this.incidence;
     this.y = this.land.ground(this.x) + BALL;
     if (!f.skip || this.opening) return this.end();
     if (this.armed) return this.skip();
@@ -302,10 +353,12 @@ export class Run {
     const f = this.feel, land = Math.atan(this.land.slopeAt(this.x));
     if (this.bare) return this.end();
     this.tell?.('tumble', this.pace / f.mostPace);
-    this.pace = this.skips = this.streak = this.skid = 0;
-    this.bare = true;
-    this.land.stretch = 1;
+    this.skips = this.streak = this.skid = 0;
+    this.pace *= f.tumbleKeeps;
+    this.bare = this.pace < f.hitPace;
+    this.land.stretch = 1 + (f.paceSpeed * this.pace) / f.topSpeed;
     const s = Math.max(2300, Math.min(3600, this.speed * f.hitSpeed)), up = land + 0.5;
+    this.soft = true;
     this.vx = Math.cos(up) * s;
     this.vy = Math.sin(up) * s;
   }
@@ -373,6 +426,7 @@ export class Run {
   // faster. Letting go late sends you up a little, more with pace.
   release() {
     const f = this.feel;
+    this.dug = false;
     this.freeAt = this.time;
     if (this.opening && this.hooked) { // a tap is enough to start
       this.held = false;
@@ -390,6 +444,7 @@ export class Run {
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null);
         this.tell?.(low ? 'good' : 'cut', this.edge);
+        if (low && !this.skipped && this.fell > 0.25) this.tell?.('plunge', this.fell);
       } else if (f.ceiling) this.launch();
       else this.rise(null);
     } else if (this.hooked) this.bend(Math.max(this.angle, f.spill / DEG));
@@ -491,7 +546,7 @@ export class Run {
         this.vx = Math.cos(to) * s;
         this.vy = Math.sin(to) * s;
         if (Math.abs(left) <= most) this.bending = 0;
-      } else if (this.held && !this.armed && this.vy < 0) return this.hook(); // the rope let go, the thumb did not: it hooks again
+      } else if (this.held && !this.armed && !this.dug && this.vy < 0) return this.hook(); // the rope let go, the thumb did not: it hooks again
       else this.vy -= f.gravity * (this.vy < 0 ? f.fallWeight : 1) * dt;
       this.x += this.vx * dt;
       this.y += this.vy * dt;
@@ -504,6 +559,12 @@ export class Run {
     this.lowest = Math.max(0, this.height);
     const low = Math.max(0, 1 - Math.max(0, this.lowest - BALL - 50) / (f.close - BALL - 50));
     this.edge = this.tight > 0 ? 0.4 + 0.6 * this.tight : 0.4 * low;
+    if (f.shapes && !this.opening) {
+      const [least, most] = f.fall;
+      this.fell = Math.min(1, Math.max(0, (this.peak - this.y - least) / (most - least)));
+      this.peak = this.y;
+      this.soft = false;
+    }
     this.tell?.('bottom', Math.min(1, speed / 3500));
     if (this.edge >= f.razor) this.tell?.('razor', this.edge);
     if (this.opening) {
