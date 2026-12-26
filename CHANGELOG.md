@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Combo sounds: a stone knocks for every one you hold, higher each time. A new level lands with a heavy slam and its chord. A break ends in crumbling stones
+
 ## 0.36.1 - 2026-12-26
 
 - The background shows the combo in the default look. With each level the hills stand taller, the sun swells and one more line of light lies in the hills; from the third level on, stones lift off them. Each link sends a jolt from the ball through the hills, harder for a bigger one. A miss drops all of it at once
