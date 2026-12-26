@@ -17,10 +17,10 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
-const TRAVEL = 1.7; // screens a second, along
-const DEEPER = 0.07; // seconds later in each layer further away
-const LAST = 1.3; // seconds until a shock has died out in one place
-const waves = Array.from({ length: 6 }, () => ({ age: 9, high: 0, from: 0 }));
+const TRAVEL = 2.6; // screens a second, along
+const DEEPER = 0.04; // seconds later in each layer further away
+const LAST = 1.6; // seconds until a shock has died out in one place
+const waves = Array.from({ length: 6 }, () => ({ age: 9, high: 0, from: 0, heavy: 0 }));
 let waveAt = 0;
 let combo = 0; // 0 to 6, eased
 let flat = 0, still = 0; // after a miss: how flat the world lies, and seconds until it rises again
@@ -31,7 +31,7 @@ let time = 0, wide = 1, ballX = 0;
 const height = (shock) => 0.27 * (1 - Math.exp(-0.95 * shock)) + 0.008;
 
 export function link(run) {
-  waves[waveAt] = { age: 0, high: height(run.combo.shock), from: ballX };
+  waves[waveAt] = { age: 0, high: height(run.combo.shock), from: ballX, heavy: clamp((run.combo.force - 0.3) / 0.5) };
   waveAt = (waveAt + 1) % waves.length;
 }
 export function broke() {
@@ -44,12 +44,22 @@ export function resetBackdrop() {
   combo = flat = still = 0;
 }
 
-// The shock at a place on screen, as a share of its height. layer: 0 in the land, then outwards.
+// One blow: up at once and down again, without swinging back and forth. A light
+// one snaps. A heavy one takes longer and settles once, a little too deep.
+// rise: seconds, about, until it is up.
+function blow(t, heavy, rise) {
+  if (t <= 0 || t > LAST) return 0;
+  const long = 0.13 + 0.17 * heavy, dip = (t - 2.6 * long) / (0.75 * long);
+  return (1 - Math.exp(-t / rise)) * Math.exp(-((t / long) ** 1.6)) - 0.13 * heavy * Math.exp(-dip * dip);
+}
+// The shock at a place on screen, as a share of its height. layer: 0 in the land,
+// then outwards. Everything jumps on the frame of the hit, and the wave runs through on top.
 function heave(px, layer) {
   let sum = 0;
   for (const v of waves) {
-    const t = v.age - Math.abs(px - v.from) / (TRAVEL * wide) - DEEPER * layer;
-    if (t > 0 && t < LAST) sum += v.high * Math.sin(t * 14) * Math.exp(-t * 4.2) * 1.45;
+    if (v.age > LAST + 1) continue;
+    const far = Math.abs(px - v.from) / (TRAVEL * wide) + DEEPER * layer;
+    sum += v.high * (1.25 - 0.25 * v.heavy) * (0.4 * blow(v.age, v.heavy, 0.016) + 0.85 * blow(v.age - far, v.heavy, 0.03 + 0.03 * v.heavy));
   }
   return sum;
 }
@@ -60,12 +70,12 @@ const LAYERS = 5; // near hills, far hills, three edges in the sky
 const crest = Array.from({ length: LAYERS }, () => new Float32Array(260)), lit = new Float32Array(260);
 // One layer: at(px) is its resting edge, much: how strongly it takes a shock.
 function layer(g, w, h, n, much, at) {
-  const y = crest[n - 1], roll = 0.0022 * h * combo * (1 - flat);
+  const y = crest[n - 1], roll = 0.0012 * h * combo * (1 - flat);
   let i = 0;
   g.beginPath();
   g.moveTo(0, h);
   for (let px = 0; ; px += STEP) {
-    y[i] = at(px) - much * h * heave(px, n) - roll * Math.sin(px / 60 - time * 5 + n * 0.9);
+    y[i] = at(px) - much * h * heave(px, n) - roll * Math.sin(px / 60 - time * 3 + n * 0.9);
     g.lineTo(px, y[i++]);
     if (px > w || i === y.length) break;
   }
