@@ -141,7 +141,7 @@ const useTuning = setupPanel(feel, () => redraw());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
 const choice = setupChoice(SHOWN, (name) => {
-  store('swing.choice.24', name);
+  store('swing.choice.25', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
@@ -186,7 +186,7 @@ window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice.24'));
+choice.choose(load('swing.choice.25'));
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, get seen() { return view.seen; }, wardrobe };

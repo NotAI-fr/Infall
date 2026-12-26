@@ -1,6 +1,7 @@
 // The rules of the game with no drawing or sound, so the simulator and
 // the phone run exactly the same code.
 import { Land, KINDS } from './land.js';
+import { fly } from './fly.js';
 
 export const STEP = 1 / 240;
 export const BALL = 62;
@@ -53,7 +54,9 @@ export class Run {
     this.hooked = false;
     this.cx = this.cy = this.rope = 0;
     this.tight = 0; // how much a late hold tightened this rope, 0 to 1
-    this.swing = null; // where the ball is on its swing
+    this.swing = feel.curve ? { angle: 0 } : null; // where the ball is on its swing
+    this.load = 0; // without a rope: how far the lift has come on, 0 to 1,
+    this.sank = 0; // and the fastest fall since the last bottom
     this.lowest = -1; // height at the bottom of this swing, once passed
     this.diving = false; // held too early: falling hard until it can swing low
     this.bending = 0; // how fast a release is still turning the path,
@@ -119,7 +122,7 @@ export class Run {
       if (!this.skipped && this.fell) this.pace = Math.min(f.mostPace, this.pace + f.fallPace * this.fell);
       this.bonus += Math.round(share * (2 + 18 * this.edge * this.edge) * (1 + 4 * this.pace) * (this.skipped ? Math.min(f.skipPoints[1], 1 + this.skips * f.skipPoints[0]) : 1));
       const kick = 1 + (share * (f.surge * (this.skipped || !f.steep ? 1 : Math.max(this.edge, this.fell)) + f.edgeSurge * this.edge + (this.skipped ? f.skipSurge : f.fallSurge * this.fell))) / this.speed;
-      if (f.glide) this.burst += (kick - 1) * this.speed; // comes in over a tenth of a second
+      if (f.glide || f.curve) this.burst += (kick - 1) * this.speed; // comes in over a tenth of a second
       else {
         this.vx *= kick;
         this.vy *= kick;
@@ -261,6 +264,11 @@ export class Run {
     if (this.held) return;
     this.held = true;
     this.heldAt = this.time;
+    if (this.feel.curve) {
+      this.lowest = -1;
+      this.tell?.('hook', 0);
+      return;
+    }
     if (this.feel.glide && !this.opening) {
       if (this.gliding || (this.gentle && this.climb < this.feel.glide.up)) this.glide();
       else if (this.climb < 0) this.hook(); // on the way up the rope waits
@@ -565,6 +573,10 @@ export class Run {
     const f = this.feel;
     this.dug = false;
     this.freeAt = this.time;
+    if (f.curve) {
+      this.held = false;
+      return;
+    }
     if (this.opening && this.hooked) { // a tap is enough to start
       this.held = false;
       return;
@@ -734,6 +746,10 @@ export class Run {
       this.y = this.land.ground(this.x) + BALL;
       if (this.skid <= 0) this.tumble();
       return;
+    }
+    if (f.curve) {
+      if (this.bare && this.time - this.skimmedAt > f.curve.heal) this.bare = false;
+      return fly(this, dt);
     }
     if (this.gliding) return this.skate(dt);
     if (this.diving) {
