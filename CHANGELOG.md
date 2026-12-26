@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 - 2026-12-26
+
+- Fire is back, as what being fast looks like. No heat, streak or timer of its own: it follows the pace you built
+- Three stages, orange, gold and blue, each reached with a burst of thrust, its own flame, sound and vibration
+- Skip (0.14.0) and Razor (0.13.0) stay to compare
+
 ## 0.14.0 - 2026-12-26
 
 - Razor is the base. Its numbers are saved, and its swing is unchanged

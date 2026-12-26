@@ -7,13 +7,14 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Edge: the later you dare to hold, the bigger the burst, the points and the pace. The line ahead of the ball shows the swing you would get. Dotted is safe, solid is on the edge and gets thicker towards too late, and no line means it is too late.
 - Skipping: hold as the ball touches the land and it skips off like a stone, with a burst of speed. The ground lights up exactly where it works, and that stretch shrinks with every skip in a row.
 - Pace: good cuts and skips build it, and it raises your speed. Only skips take it past full: the world goes dark, the edge of the land burns, and it drains unless you keep skipping.
+- Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
 - Hits: touching the land without a hold takes all your pace, holding too late takes half. The ball is then small and flickers if the next hit would end the run.
 - During a run nothing is written on the screen. The score shows between runs.
 - The view closes in at the bottom of every swing and opens in flight.
 - A run opens in a dive, and one tap is enough: the first rope holds itself to the bottom. One tap restarts.
-- Skip and Razor, at the top between runs. Razor is the same swing without skipping, where touching the land ends the run.
+- Fire, Skip and Razor, at the top between runs. Skip is the same without fire. Razor has no skipping either, and there touching the land ends the run.
 
-Status: tuning the feel of the plain swing. Fire, floors and the four looks are left out until it is right; they are in commit `33b01fe`. No music or APK yet.
+Status: tuning the feel of the plain swing. Floors, the four looks and the first kind of fire are left out until it is right; they are in commit `33b01fe`. No music or APK yet.
 
 Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`.
 
@@ -23,10 +24,11 @@ Tap the top of the screen during a run. Changes apply at once and stay on that p
 
 ## Files
 
-- `game/feel.js`: every feel number, and what sets Skip and Razor apart
+- `game/feel.js`: every feel number, and what sets Fire, Skip and Razor apart
 - `game/run.js`: the rules
 - `game/land.js`: generates the land
 - `game/draw.js`, `game/sound.js`: screen and camera, sound and vibration
+- `game/heat.js`: the colours of the fire
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, tuning panel, choice between runs
 - `sim/`: simulated thumbs, from exact to sloppy
 

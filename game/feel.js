@@ -57,6 +57,12 @@ export const FEEL = {
   skipPoints: [0.5, 5], // points multiplier added per skip in a row, and the most it reaches
   cool: 0.09, // pace above full lost per second
 
+  // Fire is what being fast looks like. It follows pace and has no meter of its own.
+  fire: [0.6, 1, 1.4], // pace at which it lights, burns hotter, and hottest
+  fireHold: 0.12, // pace must fall this far below a stage before that stage is lost
+  fireBoost: 0.6, // seconds of thrust when a stage is reached, in which no speed fades
+  fireThrust: 3200, // how hard it pushes, units per second squared
+
   // Hits take the pace you built. A hit with nothing left to take ends the run.
   hitPace: 0.2, // this much pace, from a good cut or two, is enough to survive the next hit
   scrape: 0.5, // share of the pace kept when a hold comes too late to swing or skip
@@ -74,10 +80,11 @@ export const FEEL = {
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
 };
 
-// The same swing with and without skipping, to play next to each other.
+// The same swing with skipping and fire added one by one, to play next to each other.
 export const VERSIONS = {
-  Skip: {},
-  Razor: { skip: 0 }, // exactly 0.13.0
+  Fire: {},
+  Skip: { fire: [] }, // exactly 0.14.0
+  Razor: { skip: 0, fire: [] }, // exactly 0.13.0
 };
 
 // The numbers shown as sliders in the hidden panel.
@@ -90,6 +97,7 @@ export const SLIDERS = [
   { key: 'edgeSurge', name: 'Edge surge', min: 0, max: 3000, step: 50 },
   { key: 'skipEarly', name: 'Skip window', min: 0.03, max: 0.16, step: 0.01 },
   { key: 'skipKick', name: 'Skip kick', min: 0, max: 2000, step: 50 },
+  { key: 'fireThrust', name: 'Fire thrust', min: 0, max: 8000, step: 200 },
   { key: 'dive', name: 'Zoom at the bottom', min: 0.4, max: 1, step: 0.02 },
   { key: 'gameSpeed', name: 'Game speed', min: 0.6, max: 1.6, step: 0.05 },
 ];
