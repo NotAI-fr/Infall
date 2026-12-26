@@ -2,8 +2,7 @@
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
-import { drawBackdrop } from './backdrop.js';
-import { drawStones, resetStones, link, broke } from './stones.js';
+import { drawBackdrop, resetBackdrop, sag, link, broke } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -57,7 +56,6 @@ let clock = 0;
 
 // Colours of the current place, rebuilt only while one zone blends into the next.
 let lookKey = '';
-let sky;
 let color = [];
 let sun = [0, 0, 0];
 let hills = [1, 0, 0];
@@ -77,9 +75,6 @@ function setColors(course, x) {
   sun = SUN[a.name].map((v, i) => mix(v, SUN[b.name][i]));
   hills = HILLS[a.name].map((v, i) => mix(v, HILLS[b.name][i]));
   stars = mix(a.name === 'descent' ? 1 : 0, b.name === 'descent' ? 1 : 0);
-  sky = g.createLinearGradient(0, 0, 0, h * 0.75);
-  sky.addColorStop(0, color[0]);
-  sky.addColorStop(1, color[1]);
 }
 
 const BITS = 60; // dust and sparks, reused so nothing is created during play
@@ -109,7 +104,7 @@ export function lowerDetail() {
 
 export function resetView(run) {
   resetBall();
-  resetStones();
+  resetBackdrop();
   for (const b of bits) b.life = 0;
   shake = lift = dip = brink = fear = 0;
   clear();
@@ -279,7 +274,7 @@ export function draw(run, x, y, dt, state, best) {
     if (!look.dims) dim();
   } else {
     setColors(course, x + 500);
-    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, sky, dim });
+    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, dim });
   }
 
   // High line, following the land.
@@ -315,7 +310,6 @@ export function draw(run, x, y, dt, state, best) {
   ballX = bx;
   ballY = by;
   drawShatter(g, dt);
-  if (!look) drawStones(g, { w, h, bx, by, dt, clock, color: color[5] });
   if (fear > 0.01) drawChaser(run, bx);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
@@ -570,7 +564,7 @@ function drawLand(course, speed, left, right, k, sx, sy) {
     g.lineWidth = (26 - n * 6) * k;
     g.beginPath();
     for (let i = a; i <= b; i++) {
-      const py = sy(course.level[i] + course.hills[i] * (1 - n * 0.12) - 70 - n * 190);
+      const py = sy(course.level[i] + course.hills[i] * (1 - n * 0.12) - 70 - n * 190) + sag(px(i), h);
       if (i === a) g.moveTo(px(i), py); else g.lineTo(px(i), py);
     }
     g.stroke();
@@ -581,7 +575,7 @@ function drawLand(course, speed, left, right, k, sx, sy) {
   for (let i = a; i < b; i++) {
     const r = hash(i + 0.5);
     if (r > 0.7) continue;
-    const py = sy(course.height(i) - 40 - r * 700);
+    const py = sy(course.height(i) - 40 - r * 700) + sag(px(i), h);
     g.rect(px(i), py, smear * k, 2.2);
   }
   g.fillStyle = color[6];
@@ -661,7 +655,7 @@ function drawText(run, state, best) {
     const tip = run.feel.spot ? 'Tap as you land to skip. From high up: hold, let go, tap' : run.feel.steep ? 'Lit grass: tap as you touch it. Bare rock: hold and swing' : run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
-    g.fillText(tip, w / 2, row + 12);
+    g.fillText(tip, w / 2, row + 12, w - 24);
   }
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') {

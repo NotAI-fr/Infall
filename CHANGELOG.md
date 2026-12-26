@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.38.0 - 2026-12-26
+
+- The world takes every hit. Each skip, throw and good low swing sends one shock from the ball through the ground, the hills and the sky, repeated moves included. Its size is how hard the hit was, and the combo multiplies it
+- The background is one stack of layers now, from inside the land up to the sky, and all of it moves by that one rule. In a combo the hills also stand taller and keep rolling
+- A miss makes the world flat and still for a moment, and the next hit is small again
+- The stones, the slabs, the lines in the hills and their sounds are gone. The chord of a new level sounds on the hit itself
+- The surface of the land never moves. Nothing about movement, timing or the camera changed
+- The default look is about a fifth lighter to draw than in 0.37.0
+- The hint before a run fits narrow screens
+
 ## 0.37.0 - 2026-12-26
 
 - The combo is now a streak you hold, in the default look. Each clean link tears a stone from the land, and it follows the ball. The same move again adds none

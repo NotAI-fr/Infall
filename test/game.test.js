@@ -1212,10 +1212,17 @@ test('combo: quick skips in a row count as a chain, and hit harder each time', (
   assert.ok(hits[2] > hits[1] && hits[2] >= 0.95 && hits[1] > 3 * taps[1]);
 });
 
-test('combo: another move or a quick skip is fresh and adds a stone, a plain repeat is not', () => {
-  const combo = new Combo();
-  const fresh = (event, time, kick) => { combo.hear(event, 0.5, fake({ time, kick })); return combo.fresh; };
-  assert.deepEqual([fresh('good', 1), fresh('good', 3), fresh('skip', 5), fresh('skip', 8), fresh('skip', 8.7), fresh('good', 11)], [true, false, true, false, true, true]);
+test('combo: every hit sends a shock, repeated or not, bigger for a harder hit and in a longer combo', () => {
+  const combo = new Combo(), shocks = [];
+  for (let i = 1; i <= 12; i++) { // plain taps, far apart
+    assert.ok(combo.hear('skip', 0.5, fake({ time: i * 5, pace: 0.7 })).hit > 0);
+    shocks.push(combo.shock);
+  }
+  assert.ok(shocks.every((s, i) => s > 0.2 && (!i || s >= shocks[i - 1])), shocks.join(' '));
+  const one = (event, strength, kick, start = 0) => { const c = new Combo(); if (start) Object.assign(c, { level: start, sum: 19 }); c.hear(event, strength, fake({ kick, pace: 0.7 })); return c.shock; };
+  assert.ok(one('skip', 0.5, 1) < one('skip', 0.5, 1.5) && one('skip', 0.5, 1.5) < one('skip', 0.5, 2));
+  assert.ok(one('good', 0.3, 1) < one('good', 0.9, 1));
+  assert.ok(one('skip', 0.5, 1, 4) > 2.5 * one('skip', 0.5, 1));
 });
 
 test('combo: a bigger throw hits harder, only a miss breaks it, and time does not', () => {

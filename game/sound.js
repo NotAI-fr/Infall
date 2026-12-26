@@ -59,9 +59,9 @@ export function wake() {
   } catch { ctx = undefined; }
 }
 
-function tone(type, from, to, length, volume, wait = 0) { // wait: seconds until it starts
+function tone(type, from, to, length, volume) {
   if (!ctx || ctx.state !== 'running') return;
-  const t = ctx.currentTime + wait;
+  const t = ctx.currentTime;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = type;
@@ -97,44 +97,19 @@ export function skip(chain, skips, note) { // a stone off water: a hard slap, th
   tone('sine', f * 3, f * 3, 0.6, 0.1 + 0.15 * chain);
   buzz([35, 20, 20 + 30 * chain]);
 }
-const LANDS = 0.22; // seconds from a link to the slab of a new level landing in the hills
-let stones = 0; // held since the last level
 // A link of the combo, on top of the sound of the move: barely there for a plain
-// tap, a bright strike for a big one, fuller with every level. A new level lands
-// and rings a moment later, together with its slab in the picture.
-export function link(hit, { note, level, rose, fresh, links }) {
-  if (links === 1) stones = 0;
-  if (fresh) knock(stones++);
+// tap, a bright strike for a big one, fuller with every level. A new level
+// rings a chord.
+export function link(hit, { note, level, rose }) {
   const f = 440 * 2 ** (note / 12), loud = 0.4 * hit * hit;
   if (hit > 0.15) tone('sine', f, f, 0.25 + 0.35 * hit, loud);
   if (level > 1 && hit > 0.15) tone('triangle', f * 1.5, f * 1.5, 0.3 + 0.2 * hit, 0.5 * loud);
   if (hit > 0.6) tone('sawtooth', f / 2, f, 0.18, 0.16 * hit);
   if (!rose) return;
-  stones = 0;
-  land(level);
-  [0, 4, 7, 12, 16].slice(0, level).forEach((n, i) => { const g = 220 * 2 ** ((note % 12 + n) / 12); tone('triangle', g, g, 0.7 + 0.1 * i, 0.2, LANDS); });
-}
-function knock(held) { // stone on stone, higher for each one held
-  const f = 520 * 2 ** (Math.min(held, 8) / 6);
-  tone('square', f * 2.7, f * 1.4, 0.03, 0.4);
-  tone('triangle', f, f * 0.8, 0.12, 0.9);
-}
-function land(level) { // a slab drops into the hills: the heaviest sound of the combo
-  tone('sine', 85, 24, 0.7 + 0.08 * level, 1, LANDS);
-  tone('sawtooth', 110, 40, 0.45, 0.6, LANDS); // its overtones carry it on a phone's small speaker
-  tone('square', 420, 60, 0.16, 0.5, LANDS);
-  setTimeout(() => buzz(70 + 15 * level), LANDS * 1000);
-}
-function crumble(lost) { // stones falling apart, more of them the more there was
-  const count = Math.round(5 + 11 * lost);
-  for (let i = 0; i < count; i++) {
-    const f = 260 + 640 * Math.random(), late = (i / count) ** 1.4 * (0.35 + 0.5 * lost);
-    tone(i % 3 ? 'triangle' : 'square', f, f * 0.55, 0.05 + 0.04 * Math.random(), (i % 3 ? 0.3 : 0.1) * (1 - 0.6 * i / count), late);
-  }
+  buzz(70 + 15 * level);
+  [0, 4, 7, 12, 16].slice(0, level).forEach((n, i) => { const g = 220 * 2 ** ((note % 12 + n) / 12); tone('triangle', g, g, 0.7 + 0.1 * i, 0.2); });
 }
 export function broke(lost) { // it falls back down, further the more there was
-  stones = 0;
-  crumble(lost);
   [0, 5, 9].forEach((n) => { const f = (300 + 500 * lost) * 2 ** (-n / 12); tone('triangle', f, f * 0.35, 0.4 + 0.5 * lost, 0.12 + 0.22 * lost); });
 }
 export function ignite(level) { // a whoosh with a chord, longer and higher with every stage
