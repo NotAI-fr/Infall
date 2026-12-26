@@ -3,8 +3,7 @@
 import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
 
-const WIDE = 3300; // world units across an upright screen
-const TALL = 2900; // and down a screen on its side
+const TALL = 0.88; // units that fit down a screen on its side, as a share of those across an upright one
 const BALL_AT = 0.17; // place of the ball, as a share of the width
 const BAND = 1100; // width of a light and a dark band in the land
 const TAIL = 0.3; // seconds of path the trail shows
@@ -41,11 +40,10 @@ const bits = Array.from({ length: 24 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life:
 let bitAt = 0;
 
 export function resize() {
-  w = window.innerWidth;
-  h = window.innerHeight;
+  w = canvas.clientWidth;
+  h = canvas.clientHeight;
   canvas.width = Math.round(w * detail);
   canvas.height = Math.round(h * detail);
-  k = Math.min(w / WIDE, h / TALL);
 }
 export function lowerDetail() {
   if (detail <= 1) return false;
@@ -83,6 +81,7 @@ export function draw(run, x, y, dt, state, best) {
   clock += dt;
   glow *= Math.exp(-dt * 2.5);
   setColors(land, x + 500);
+  k = Math.min(w, h / TALL) / run.feel.viewWide;
   const left = x - (w / k) * BALL_AT, right = left + w / k;
   // The valleys stay at one height on screen. Only a ball about to leave the
   // top moves the view, and then by exactly as much as it needs.

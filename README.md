@@ -23,9 +23,9 @@ Status: getting the bare swing (Low) to feel right. Then skips, floors with a se
 
 Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Razor, playable on the page, is commit `b913d1f`; the first kind of fire is commit `33b01fe`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
 
-## Hidden tuning panel
+## Tuning
 
-Tap the top of the screen during a run. Changes apply at once and stay on that phone. Copy puts the numbers on the clipboard.
+**Tune**, at the top right, opens six sliders below the running game: weight, rope pull, speed, bounce height, burst and zoom. 100 is the start value of the version. Changes act at once and are remembered per version on this device. Copy gives them as text, Reset goes back to 100. What each slider scales is in `SLIDERS` in `game/feel.js`.
 
 ## Files
 
@@ -36,7 +36,7 @@ Tap the top of the screen during a run. Changes apply at once and stay on that p
 - `game/shatter.js`: the ceiling breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/heat.js`: the colours of the fire
-- `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, tuning panel, choice between runs
+- `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
 - `sim/`: simulated thumbs, from exact to sloppy
 
 There are no libraries in the game. It uses what the browser has built in: Canvas, Web Audio and Vibration.

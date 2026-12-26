@@ -148,20 +148,24 @@ try {
   assert.equal(await page.evaluate(() => window.swing.run.feel.ceiling), null);
   await page.touchscreen.tap(180, 600);
 
-  // Hidden panel: opens from the top of the screen in a run, changes the feel, is remembered.
+  // The sliders open below a game that goes on, act at once and are remembered.
   if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
-  await page.touchscreen.tap(180, 45);
-  await page.waitForTimeout(400);
-  assert.notEqual(await state(), 'play');
-  await page.locator('#gravity').fill('3500');
-  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
+  const gravity = () => page.evaluate(() => window.swing.run.feel.gravity);
+  const before = await gravity();
+  await page.locator('#tune').tap();
+  assert.equal(await state(), 'play', 'the run goes on');
+  await page.waitForTimeout(300);
   await snap('panel');
+  const [land, top] = await page.evaluate(() => [document.getElementById('game').getBoundingClientRect().bottom, document.getElementById('panel').getBoundingClientRect().top]);
+  assert.ok(Math.abs(land - top) < 2, `the game ends where the panel begins: ${land} ${top}`);
+  await page.locator('#weight').fill('150');
+  assert.ok(Math.abs(await gravity() - before * 1.5) < 1);
   await page.locator('#reset').tap();
-  assert.notEqual(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
+  assert.equal(await gravity(), before);
   await page.locator('#reset').tap(); // undo
   await page.locator('#done').tap();
   await page.reload();
-  assert.equal(await page.evaluate(() => window.swing.run.feel.gravity), 3500);
+  assert.ok(Math.abs(await gravity() - before * 1.5) < 1, 'remembered');
   assert.equal(await page.evaluate(() => window.swing.run.feel.ceiling), null, 'the choice is remembered');
   assert.equal(await wearing(), 'invert', 'and so is the look');
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEL, VERSIONS } from '../game/feel.js';
+import { FEEL, VERSIONS, SLIDERS, tune } from '../game/feel.js';
 import { Run, BALL } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, SLOPPY } from '../sim/player.js';
@@ -428,4 +428,17 @@ test('Low: tapping never beats swinging', () => {
   const rate = (thumb) => total(LOW, thumb, { maxTime: 40 }, (r) => r.score / r.time);
   const swing = rate(timed(0.16));
   for (const name of ['quick taps', 'mashing', 'holds right through', 'late release']) assert.ok(rate(SLOPPY[name]) < swing * 0.8, name);
+});
+test('sliders: 100 changes nothing, and Low can be played at both ends of each', () => {
+  const same = {};
+  tune(same, LOW, {});
+  assert.deepEqual(same, LOW);
+  for (const { id, min, max } of SLIDERS) {
+    for (const value of [min, max]) {
+      const feel = {};
+      tune(feel, LOW, { [id]: value });
+      assert.ok(Object.values(feel).every((v) => typeof v !== 'number' || Number.isFinite(v)));
+      assert.ok(total(feel, timed(0.2), { maxTime: 15 }, (r) => r.time) > 10, `${id} ${value}`);
+    }
+  }
 });
