@@ -9,8 +9,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Curve'; // and which version
-const bare = ['Curve', 'Glide', 'Rush', 'Break', 'Low'].includes(version); // no looks, skips or fire
+const version = process.env.VERSION || 'Weight'; // and which version
+const bare = version !== 'Fire'; // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -31,7 +31,7 @@ try {
   const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.25')) localStorage.setItem('swing.choice.25', name);
+    if (!localStorage.getItem('swing.choice.29')) localStorage.setItem('swing.choice.29', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -82,37 +82,32 @@ try {
       const r = window.swing.run;
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
-      const want = r.feel.curve ? (r.held ? r.climb < 0 || r.angle < Math.atan(r.slope(r.x)) + 0.1 : r.climb < 0 && (r.height - 62) / -r.climb < 0.25) : r.held
-        ? r.gliding || r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
+      const want = r.feel.heavy ? (r.held ? r.armed : r.skid > 0 || r.landing(0.12)?.time < 0.05) : r.held
+        ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
-      if (r.time > 3) ((r.feel.curve ? r.height < 450 : r.hooked && r.lowest >= 0) ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.vx / wide]);
+      if (r.time > 3) ((r.feel.heavy ? r.height < 250 : r.hooked && r.lowest >= 0) ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.vx / wide]);
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
   await startBot();
-  if (['Glide', 'Rush'].includes(version)) { // real taps near the land lift the ball
-    const taps = await page.evaluate(async () => {
+  if (version === 'Weight') { // a real hold in the air throws the ball down and rides the land
+    const rode = await page.evaluate(async () => {
       const c = document.getElementById('game'), send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
       clearInterval(window.bot);
-      const { run } = window.swing;
-      const start = performance.now();
-      while (performance.now() - start < 6000 && run.taps < 5 && !run.dead) {
-        if (!run.held && (run.gliding ? run.climb < 0 && run.height < 240 : run.falling && run.height < 330) && !run.opening) {
-          send('pointerdown');
-          await new Promise((ok) => setTimeout(ok, 70));
-          send('pointerup');
-        }
-        await new Promise((ok) => setTimeout(ok, 5));
-      }
-      return run.taps;
+      send('pointerup');
+      const { run } = window.swing, wait = async (done) => { for (let i = 0; i < 400 && !done(); i++) await new Promise((ok) => setTimeout(ok, 5)); };
+      await wait(() => run.height > 200);
+      send('pointerdown');
+      await wait(() => run.riding);
+      return run.riding;
     });
-    assert.ok(taps > 0, `taps lift: ${taps}`);
-    await snap('glide');
+    assert.ok(rode);
+    await snap('ride');
     await startBot();
   }
-  if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; if (r.feel.curve) return want ? r.load > 0.7 && r.climb > 0 : !r.held && r.climb < 0; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && (!r.feel.skip || r.landing(0.3)); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
+  if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; if (r.feel.heavy) return want ? r.height < 120 : r.height > 300; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && (!r.feel.skip || r.landing(0.3)); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
   if (shots && !bare) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
   // Through the ceiling, the heaviest moment to draw.
@@ -140,7 +135,7 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > ({ Curve: 0.11, Glide: 0.11, Rush: 0.11, Break: 0.11, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it, and David chose the close view of Rush
+  assert.ok(result.flight.secondsAhead > 0.34, 'the way ahead shows in flight');
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
@@ -177,7 +172,7 @@ try {
   assert.equal(await state(), 'play', 'the run goes on');
   await page.waitForTimeout(300);
   await snap('panel');
-  assert.equal(await page.locator('#lift').isVisible(), false, 'no slider that does nothing');
+  assert.equal(await page.locator('#throw').isVisible(), false, 'no slider that does nothing');
   const [land, top] = await page.evaluate(() => [document.getElementById('game').getBoundingClientRect().bottom, document.getElementById('panel').getBoundingClientRect().top]);
   assert.ok(Math.abs(land - top) < 2, `the game ends where the panel begins: ${land} ${top}`);
   await page.locator('#weight').fill('150');

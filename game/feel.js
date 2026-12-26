@@ -146,6 +146,19 @@ export const FEEL = {
   // hard: a fall onto the land that ends the run. bounce: upward speed after a scrape.
   // heal: seconds until a scrape is forgiven.
   curve: null,
+  // Weight: holding makes the ball heavy, see weigh.js. Null: a rope.
+  // ease: seconds the weight takes to come on. steepest: the dive, in radians, it does not go beyond.
+  // light: seconds after a skip in which the end of a tap does not count as a hold.
+  // soft: an impact, in units per second, that feels like nothing. hard: so much more is the hardest.
+  // kick: what a skip pays out of a soft and out of the hardest landing. most: the pace those two can build up to. flop: share of the pace lost by the hardest landing without a tap.
+  // slide: how much of its weight speeds it up downhill. rub: speed lost per second on the land. slowest: it never rides slower.
+  // pay: points per second downhill. gain, lose: pace per second, by the slope downhill and always. hop: radians it leaves the land at when you let go.
+  heavy: null,
+  skipUp: 1600, // upward speed of a skip there, seen from the land
+  heaviness: 0, // the extra weight while you hold, as a multiple of gravity
+  shapely: 0, // above 0, hills that stretch with your speed also grow taller, so they stay slopes
+  spot: false, // plain.js: the shadow of the ball lies where it will land
+  windFull: 15000, // speed at which the wind is seen and heard at its fullest
   curveLift: 0, // the strength of the lift
   airCushion: 1, // the strength of the thick air
   tapTime: 0, // a hold shorter than this many seconds is a tap, which lifts the ball a little; 0 turns taps off
@@ -181,6 +194,10 @@ const LOW = { // hold and let go, nothing else
 // one covers. Only late holds lead past full pace.
 // The base is David's own slider settings of 0.24.0, with a gentler turn
 // upward (cutAngle was 16.15, bend 1.3, rest 0.9). Taps near the land keep it gliding.
+const FIXED = {
+  ...DROPS, plain: true, rush: true, spot: true, viewWide: 4000, windFull: 8500, shapely: 0.6, heavier: 0.6,
+  skipEarly: 0.09, skipLate: 0.09, skipTight: 1, tumbleKeeps: 0.55,
+};
 const RUSH = {
   ...LOW, startSpeed: 6160, topSpeed: 3872, paceSpeed: 4224, gravity: 5350, ropeGrip: 14045, ropeMax: 3705,
   surge: 1650, edgeSurge: 3575, viewWide: 3366, cutAngle: 13.6, bend: 0.65, rest: 0.82, tapTime: 0.14,
@@ -213,21 +230,33 @@ export const VERSIONS = {
   Chase: { ...DROPS, chase: [3600, 26, 6400] }, // slowing down is dangerous
   Drops: DROPS, // exactly 0.18.0
   Fire: {}, // exactly 0.15.0
+  // Fire without what stood in its way: a view that never changes scale, the
+  // shadow for the skip spots, one steady timing, and a miss that costs a stage.
+  Fixed: FIXED,
+  Weight: {
+    ...FIXED, heaviness: 7, heavier: 0.4, rest: 0.85, paceSpeed: 2300, skipKick: 550, skipPoints: [0.25, 3], surge: 300, edgeSurge: 900, skipSurge: 500,
+    heavy: { ease: 0.07, tap: 0.12, steepest: 0.75, light: 0.16, soft: 1500, hard: 2800, kick: [0.5, 1.6], most: [0.8, 2], flop: 0.35, slide: 0.8, rub: 0.3, slowest: 2300, pay: 0.03, gain: 2.6, lose: 0.3, hop: 0.12 },
+  },
 };
 
-export const SHOWN = ['Curve', 'Glide', 'Rush', 'Low', 'Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Weight', 'Fixed', 'Fire']; // the buttons between runs, the first one on at the start
+
+export const LABELS = { Fixed: 'Fire', Fire: 'Old Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
-// needs: a number without which the slider does nothing, and stays hidden.
+// needs: a number without which the slider does nothing, and stays hidden. not: numbers with which it does nothing.
 // Speed takes gravity and the rope along, so the beat of the swings stays.
 export const SLIDERS = [
   { id: 'weight', name: 'Weight', min: 50, max: 200, scale: { gravity: 1 } },
-  { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 }, not: 'curve' },
+  { id: 'pull', name: 'Rope pull', min: 50, max: 200, scale: { ropeGrip: 1, ropeMax: -1 }, not: ['curve', 'heavy'] },
+  { id: 'throw', name: 'Heaviness when held', min: 40, max: 180, scale: { heaviness: 1 }, needs: 'heavy' },
+  { id: 'timing', name: 'Tap window', min: 50, max: 160, scale: { skipEarly: 1, skipLate: 1 }, needs: 'spot' },
+  { id: 'kick', name: 'Skip kick', min: 40, max: 250, scale: { skipKick: 1, skipSurge: 1 }, needs: 'heavy' },
   { id: 'curve', name: 'Curve strength', min: 60, max: 180, scale: { curveLift: 1 }, needs: 'curve' },
   { id: 'air', name: 'Ground cushion', min: 0, max: 200, scale: { airCushion: 1 }, needs: 'curve' },
   { id: 'speed', name: 'Speed', min: 60, max: 200, scale: { startSpeed: 1, topSpeed: 1, paceSpeed: 1, gravity: 1, ropeGrip: 1, ropeMax: 1, curveLift: 1 } },
-  { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1 }, not: 'curve' },
+  { id: 'height', name: 'Bounce height', min: 40, max: 150, scale: { cutAngle: 1, skipUp: 1 }, not: ['curve'] },
   { id: 'lift', name: 'Tap lift', min: 40, max: 200, scale: { tapLift: 1 }, needs: 'tapTime' },
   { id: 'sink', name: 'Glide sink', min: 40, max: 250, scale: { glideSink: 1 }, needs: 'glide' },
   { id: 'burst', name: 'Burst', min: 0, max: 250, scale: { surge: 1, edgeSurge: 1 } },

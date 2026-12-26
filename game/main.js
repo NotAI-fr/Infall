@@ -1,6 +1,6 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
-import { FEEL, SHOWN } from './feel.js';
+import { FEEL, SHOWN, LABELS } from './feel.js';
 import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
 import { Wardrobe } from './looks/index.js';
@@ -71,7 +71,7 @@ function tick(now) {
     }
     if (!feel.plain) wardrobe.check(run);
     if (run.dead) crashed();
-    else if (feel.rush) sound.setWind(Math.min(1, run.dash / 15000) ** 0.7 * (1 + 0.35 * Math.max(0, 1 - run.height / 500)), run.over); // louder close to the land
+    else if (feel.rush) sound.setWind(Math.min(1, run.dash / feel.windFull) ** 0.7 * (1 + 0.35 * Math.max(0, 1 - run.height / 500)), run.over); // louder close to the land
     else sound.setWind(Math.min(1, run.speed / 6500), run.over);
 
     frames++;
@@ -140,8 +140,8 @@ function press() {
 const useTuning = setupPanel(feel, () => redraw());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
-const choice = setupChoice(SHOWN, (name) => {
-  store('swing.choice.25', name);
+const choice = setupChoice(SHOWN, LABELS, (name) => {
+  store('swing.choice.29', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
@@ -186,7 +186,7 @@ window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice.25'));
+choice.choose(load('swing.choice.29'));
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, get seen() { return view.seen; }, wardrobe };

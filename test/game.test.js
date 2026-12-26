@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEEL, VERSIONS, SLIDERS, tune } from '../game/feel.js';
-import { Run, BALL } from '../game/run.js';
+import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, SLOPPY } from '../sim/player.js';
 
-const feels = Object.values(VERSIONS).map((v) => ({ ...FEEL, ...v }));
+const feels = Object.values(VERSIONS).filter((v) => !v.heavy).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
 // Past the opening dive, with nothing going on.
 const flying = (seed) => { const r = start(seed); Object.assign(r, { opening: false, x: 4000, y: r.land.ground(4000) + 700, vx: 3400, vy: 0 }); return r; };
@@ -677,4 +677,105 @@ test('Curve: a steep landing ends the run, a shallow one scrapes, and no odd thu
   until(run, (r) => r.dead);
   assert.ok(run.dead);
   for (const name of Object.keys(SLOPPY)) play(CURVE, 3, SLOPPY[name], { maxTime: 20, watch: (r) => { assert.ok(r.dead || (r.vx > 1000 && Number.isFinite(r.y)), name); } });
+});
+
+const HEAVY = { ...FEEL, ...VERSIONS.Weight }, FIXED = { ...FEEL, ...VERSIONS.Fixed };
+// Taps at every touch, and holds in between while hold(run, seconds since the skip) says so.
+const heavy = (seed, hold, { maxTime = 40, watch, feel = HEAVY } = {}) => {
+  const run = new Run(feel, seed);
+  let since = 0, tap = 0, throwing = false, spent = false; // one hold for each flight, as a thumb would
+  run.tell = (event) => { if (event === 'skip') { since = 0; spent = false; } };
+  while (!run.dead && run.time < maxTime) {
+    since += STEP;
+    tap = Math.max(0, tap - STEP);
+    const now = run.landing(0.02) && !run.riding;
+    if (!run.opening) {
+      if (now && !tap) { run.release(); run.press(); tap = 0.07; }
+      const wish = !spent && Boolean(hold(run, since));
+      if (throwing && !wish) spent = true;
+      throwing = wish && !tap && !run.riding;
+      const want = tap > 0 || wish;
+      if (want !== run.held) { if (want) run.press(); else run.release(); }
+    }
+    run.step();
+    watch?.(run);
+  }
+  return run;
+};
+const falling = (r) => r.vy < r.vx * r.slope(r.x) - 100 && r.height > 220;
+// Lets go in time to tap.
+const throwLate = (r, since) => !r.riding && since > 0.4 && since < 0.52;
+const ride = (r, since) => (r.riding ? r.slope(r.x) < -0.03 : since > 0.25 && r.slope(r.x + r.vx * 0.3) < -0.1);
+test('Weight: every run opens with a skip out of a steep dive', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const run = new Run(HEAVY, seed);
+    run.press();
+    run.release();
+    until(run, (r) => r.skips === 1);
+    assert.ok(run.time < 0.8 && !run.opening && run.vy > run.vx * run.slope(run.x) && !run.dead, `${seed}: ${run.time}`);
+  }
+});
+test('Weight: throws lead further than plain skips, riding is worth it downhill, and holding for ever is not', () => {
+  const pace = (hold) => { let sum = 0; for (let s = 1; s <= 5; s++) heavy(s, hold, { watch: (r) => { sum += r.x > r.far - 1 ? r.pace : 0; } }); return sum; };
+  const far = (hold) => { let sum = 0; for (let s = 1; s <= 5; s++) sum += heavy(s, hold).x; return sum; };
+  assert.ok(pace(throwLate) > pace(() => false) * 1.1);
+  assert.ok(far(ride) > far(() => false) * 1.05);
+  let held = 0;
+  for (let s = 1; s <= 5; s++) {
+    const run = new Run(HEAVY, s);
+    run.press();
+    while (!run.dead && run.time < 40) run.step();
+    held += run.x;
+  }
+  assert.ok(held < far(() => false) * 0.7);
+});
+test('Weight: a throw comes down sooner and harder, and only when you ask', () => {
+  let sooner = 0, harder = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const run = heavy(seed, () => false, { maxTime: 5 });
+    run.release();
+    until(run, (r) => r.skid > 0 || (falling(r) && !r.held));
+    if (run.skid > 0) continue;
+    const go = (held) => {
+      const r = Object.assign(Object.create(Run.prototype), run, { swing: { ...run.swing }, tell: null });
+      if (held) r.press();
+      const from = r.time;
+      until(r, () => r.riding || r.skid > 0);
+      return [r.time - from, r.hit];
+    };
+    const [t, hit] = go(true), [t0, hit0] = go(false);
+    sooner += t < t0 ? 1 : 0;
+    harder += hit > hit0 ? 1 : 0;
+    assert.ok(t <= t0);
+  }
+  assert.ok(sooner > 6 && harder > 6, `${sooner} ${harder}`);
+});
+test('Weight: nothing pulls the ball in the air unless you hold', () => {
+  let most = 0, before = null;
+  heavy(3, () => false, { watch: (r) => {
+    const free = !r.held && r.load < 0.01 && r.skid <= 0 && r.burst < 1 && r.height > BALL + 5;
+    if (free && before !== null) most = Math.max(most, Math.abs(r.vy - before) * 240 / r.pull);
+    before = free ? r.vy : null;
+  } });
+  assert.ok(most > 1 && most < 2.5, `${most}`);
+});
+test('Weight and Fixed: the timing never tightens, one miss is never the end, two in a row are', () => {
+  for (const feel of [HEAVY, FIXED]) {
+    const run = new Run(feel, 2), { early, late } = run.window;
+    run.skips = 12;
+    assert.deepEqual(run.window, { early, late });
+    const paced = heavy(2, () => false, { feel: HEAVY, maxTime: 20 });
+    const was = paced.pace;
+    paced.release();
+    until(paced, (r) => r.pace < was * 0.7 || r.dead);
+    assert.ok(!paced.dead && paced.pace > was * 0.45);
+    until(paced, (r) => r.dead);
+    assert.ok(paced.time < 40);
+  }
+});
+test('Weight: tapping wildly does not pay, and no odd thumb breaks the ball', () => {
+  const tapped = total(HEAVY, SLOPPY.mashing, { maxTime: 30 }, (r) => r.score);
+  // Not lower: a stricter rule against tapping also cut the kick of honest throws.
+  assert.ok(tapped < 0.7 * [1, 2, 3, 4, 5, 6].reduce((sum, seed) => sum + heavy(seed, () => false, { maxTime: 30 }).score, 0) / 6);
+  for (const name of Object.keys(SLOPPY)) play(HEAVY, 3, SLOPPY[name], { maxTime: 20, watch: (r) => { assert.ok(r.dead || (r.vx > 1400 && r.height < 6000 && r.height > BALL - 1), `${name} ${r.vx} ${r.height}`); } });
 });

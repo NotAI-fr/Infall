@@ -115,6 +115,17 @@ export function launch(power) { // the rope throws you: a rising whoosh
   tone('triangle', 200, 330 + 330 * power, 0.4, 0.3);
   buzz(20 + 30 * power);
 }
+export function heavy() { // the ball drops its weight: a short sinking tone
+  tone('triangle', 210, 80, 0.16, 0.35);
+  buzz(10);
+}
+export function slam(hard) { // heavy onto the land: a thud, deeper the harder
+  tone('sine', 95, 36, 0.12 + 0.2 * hard, 0.25 + 0.75 * hard);
+  if (hard > 0.3) buzz(25 + 45 * hard);
+}
+export function hop() {
+  tone('triangle', 240, 200, 0.1, 0.25);
+}
 export function short() { // fell back without breaking through
   tone('triangle', 420, 150, 0.3, 0.3);
 }
