@@ -37,7 +37,7 @@ export const skipping = {
     const spot = r.landing(0.15);
     return spot && spot.time <= 0.01 - off;
   },
-  go: after(0.12),
+  go: (r) => (r.skipped && r.feel.load.length ? r.full : after(0.12)(r)),
 };
 // The odd things thumbs do.
 export const SLOPPY = {

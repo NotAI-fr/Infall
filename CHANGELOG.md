@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0 - 2026-12-26
+
+- 0.15.0 is saved as a version David likes, and stays on the page as Fire
+- Flow, the new version: the touch loads the rope and the swing after it pays out. A tap only hops
+- Swings on the edge count in the same chain as skips, and any normal swing widens the skip window again
+- Light gathering in the ground replaces the outlined stretch
+- Echo and Invert are earned by chains of 4 and 9
+- Skip (0.14.0) is gone from the page
+
 ## 0.16.0 - 2026-12-26
 
 - Five looks to earn, worn between runs: Echo, Storm, Exposure, Grid and Invert. Dusk, the plain one, is on from the start
