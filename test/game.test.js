@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FEEL, VERSIONS } from '../game/feel.js';
 import { Run, BALL } from '../game/run.js';
 import { Land } from '../game/land.js';
-import { play, timed, skipping, untilLand, SLOPPY } from '../sim/player.js';
+import { play, timed, untilLand, SLOPPY } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).map((v) => ({ ...FEEL, ...v }));
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
@@ -83,7 +83,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height < 2800, `${name}, seed ${seed}: ${r.height} high`);
+      assert.ok(r.height < (feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
       if (last !== null && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
     } });
@@ -152,70 +152,52 @@ const touchAt = (when, change) => {
   return run;
 };
 
-const FIRE = { ...FEEL, ...VERSIONS.Fire };
-
-test('a hold just before or after touching the land skips off it', () => {
+test('a hold just before or after touching the land skips off it, faster', () => {
   for (const when of [-0.06, -0.02, 0, 0.03]) {
-    const old = touchAt(when, { feel: FIRE });
-    until(old, (r) => r.skips > 0);
-    assert.ok(old.speed > old.before + 400 && !old.dead, `held at ${when}`);
     const run = touchAt(when);
-    until(run, (r) => r.skipped);
-    assert.ok(run.speed > run.before && !run.dead, `held at ${when}`);
-    until(run, (r) => r.full);
-    const { speed } = run;
+    until(run, (r) => r.skips > 0);
+    assert.ok(run.speed > run.before + 400 && !run.dead, `held at ${when}`);
+    until(run, (r) => r.angle > 0.1);
     run.release();
-    assert.ok(run.speed > speed + 1500 && run.pace > 0.2 && run.skips === 1 && run.told.includes('ring'));
+    assert.ok(run.told.includes('good') && run.pace > 0.2);
     until(run, (r) => r.vy < 0);
     assert.ok(!run.dead && run.height > 150);
   }
 });
 
-test('a tap only hops: it keeps the speed, but builds nothing and breaks nothing', () => {
+test('a tap is enough for a skip, tapping wildly is not', () => {
   const run = touchAt(-0.05);
-  Object.assign(run, { pace: 0.5, skips: 3 });
-  const { speed } = run;
   run.release();
-  until(run, (r) => r.skipped);
-  assert.ok(!run.hooked && !run.dead && run.speed > speed);
-  assert.ok(run.pace === 0.5 && run.skips === 3 && run.narrow === 0 && !run.told.includes('ring'));
-  until(run, (r) => r.height > BALL + 100);
-  assert.ok(!run.dead);
-});
-
-test('tapping wildly does not skip', () => {
+  until(run, (r) => r.skips > 0);
+  assert.ok(run.skips === 1 && !run.hooked);
   const wild = touchAt(-0.05, { freeAt: Infinity });
   until(wild, (r) => r.told.length > 1);
-  assert.equal(wild.skipped, false);
+  assert.equal(wild.skips, 0);
 });
 
-test('tapping alone builds no fire, skips with a good swing reach the hottest', () => {
-  const hottest = (go, seed) => { let most = 0; play(FEEL, seed, { hold: skipping.hold, go }, { thumb: 0.02, maxTime: 60, watch: (r) => { most = Math.max(most, r.stage); } }); return most; };
-  const tap = (r, held) => (r.pace < 0.3 ? skipping.go(r) : held > 0.09);
-  for (let seed = 1; seed <= 6; seed++) assert.ok(hottest(tap, seed) < 2);
-  assert.ok([1, 2, 3, 4, 5, 6].filter((seed) => hottest((r) => (r.skipped ? r.full : skipping.go(r)), seed) === 3).length >= 4);
-});
-
-test('every skip shrinks the window, a normal swing opens it again without breaking the row', () => {
+test('every skip in a row shrinks the window, a normal swing ends the row', () => {
   const run = flying();
   const wide = run.window.early;
-  Object.assign(run, { narrow: 3, skips: 3 });
+  run.skips = 3;
   assert.ok(run.window.early < wide * 0.75);
-  run.narrow = 99;
+  run.skips = 99;
   assert.ok(run.window.early >= wide * FEEL.skipLeast);
+  run.skipped = false;
   run.judge(true);
-  assert.ok(run.window.early === wide && run.skips === 3);
-  run.judge(null);
   assert.equal(run.skips, 0);
 });
 
-test('swings on the edge and skips take pace past full, safe swings do not, and it drains', () => {
-  const after = (change) => { const run = flying(); Object.assign(run, { pace: 1, time: 20 }, change); run.judge(true); return run; };
-  assert.equal(after({ edge: 0.3 }).pace, 1);
-  assert.ok(after({ edge: 1 }).pace > 1.1);
-  const run = after({ edge: 1 }), { pace } = run;
+test('only skips take pace past full, and it drains', () => {
+  const run = flying();
+  Object.assign(run, { pace: 1, edge: 1, time: 10 });
+  run.judge(true);
+  assert.ok(run.pace <= 1);
+  Object.assign(run, { skipped: true, time: 20 });
+  run.judge(true);
+  const { pace } = run;
+  assert.ok(pace > 1.1 && run.topSpeed > FEEL.topSpeed + FEEL.paceSpeed);
   for (let i = 0; i < 100; i++) run.step();
-  assert.ok(run.pace < pace && run.topSpeed > FEEL.topSpeed + FEEL.paceSpeed);
+  assert.ok(run.pace < pace);
 });
 
 test('a hit takes the pace you built, a second one at once ends the run', () => {
@@ -263,4 +245,40 @@ test('fire holds a little below its stage, shrinks with lost pace and goes out i
   until(run, (r) => r.bare);
   run.step();
   assert.ok(run.stage === 0 && told.includes('cool'));
+});
+
+const DROPS = { ...FEEL, ...VERSIONS.Drops };
+
+test('drops only ever fall away, come one per set of hills, and are known well before they come', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const run = new Run(DROPS, seed);
+    const known = new Map();
+    let told = 0;
+    for (let i = 0; i < 240 * 60 && !run.dead; i++) {
+      Object.assign(run, { opening: false, y: run.land.ground(run.x) + 600, vx: 7000, vy: 0 });
+      run.step();
+      for (const d of run.land.falls) if (!known.has(d)) known.set(d, d.from - run.x);
+    }
+    for (const [d, ahead] of known) {
+      if (d.from < 20000) continue;
+      told++;
+      assert.ok(ahead > 9000, `known only ${ahead} ahead`);
+      const { from, to } = d;
+      assert.ok(run.land.ground(from) - run.land.ground(to) > 2000);
+      for (let x = from; x < to; x += 60) assert.ok(run.land.slopeAt(x) < 0.05 && run.land.slopeAt(x) > -1);
+      assert.ok(Math.abs(run.land.slopeAt(from)) < 0.2 && Math.abs(run.land.slopeAt(to)) < 0.2);
+    }
+    assert.ok(told >= 3);
+  }
+});
+
+test('with drops, a low swing keeps the skips in a row and the pace past full', () => {
+  for (const [feel, keeps] of [[DROPS, true], [FEEL, false]]) {
+    const run = new Run(feel, 1);
+    Object.assign(run, { pace: 1.5, skips: 3, edge: 0.5, time: 10 });
+    run.judge(true);
+    assert.equal(run.skips === 3 && run.pace === 1.5, keeps);
+    run.judge(null);
+    assert.equal(run.skips, 0);
+  }
 });

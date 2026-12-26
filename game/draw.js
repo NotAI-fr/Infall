@@ -46,6 +46,7 @@ let burn = 0; // the stage of the fire, eased
 let gust = 0; // 1 when a stage is reached, then fading
 let over = 0; // pace past full, eased
 let punch = 0; // sudden widening of the view by a surge
+let brink = 0; // 1 when a drop is close
 let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
@@ -114,7 +115,7 @@ export function resetView(run) {
   trailX.fill(run.x);
   trailY.fill(run.y);
   for (const b of bits) b.life = 0;
-  shake = lift = dip = 0;
+  shake = lift = dip = brink = 0;
   zoom = 2400;
   near = hit = kick = 0;
   cruise = run.vx;
@@ -164,7 +165,6 @@ export function ignite(run, level) {
 export function cool(run) { // smoke
   for (let i = 0; i < 14; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.5 * Math.random()), 900 * Math.random(), false);
 }
-export const slap = (run) => skip(run, 0.2);
 export function scrape(run) {
   shake = 9;
   for (let i = 0; i < 12; i++) throwBit(run.x, run.y - BALL, run.vx * Math.random(), 900 * Math.random(), false);
@@ -207,7 +207,12 @@ export function draw(run, x, y, dt, state, best) {
   // you come down. On the rope it dives in at the land, and the ground tears past.
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
   const wide = Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.vx * f.ahead * (1 - 0.15 * over)) / (0.96 - BALL_AT));
-  zoom += (wide - zoom) * ease(wide > zoom ? 6 : 2.5);
+  // A drop ahead: the view opens and looks down before the ball gets there.
+  const drop = course.falls.at(-1);
+  const soon = drop && x < drop.to && drop.from - x < run.vx * 1.3 ? 1 : 0;
+  brink += (soon - brink) * ease(3);
+  const wider = 1 + 0.18 * brink + (course.drops ? 0.5 * Math.min(1, Math.max(0, run.height - 2700) / 3300) : 0);
+  zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 6 : 2.5);
   const angle = run.hooked ? run.angle : 0.5;
   const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
   near += (goal - near) * ease(goal > near ? 11 : 7);
@@ -234,7 +239,7 @@ export function draw(run, x, y, dt, state, best) {
   const right = left + w / k;
   seen.wide = w / k;
   seen.ahead = (right - x) / Math.max(300, run.vx);
-  const base = h * 0.74 + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
+  const base = h * (0.74 - 0.14 * brink) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
 
@@ -263,7 +268,7 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   drawEdge(course, left, right, k, sx, sy);
-  if (state === 'play') drawSkip(run, course, dt, k, sx, sy);
+  if (state === 'play') drawSkip(run, course, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
@@ -319,10 +324,8 @@ function drawRope(run, bx, by, state, k, sx, sy, pull) {
     // The rope lights up while letting go would cut the upward arc.
     const land = Math.atan(run.land.slopeAt(run.x + run.vx * 0.15));
     const cut = run.lowest >= 0 && ((run.angle - land) * 180) / Math.PI < f.cutWindow;
-    // After a skip it thickens as it loads, and is thickest while it pays in full.
-    const flow = run.skipped && f.load.length > 0, loaded = flow && cut ? run.loaded : 0;
-    g.strokeStyle = (flow ? loaded > 0 : cut) ? color[7] : WHITE;
-    g.lineWidth = 2 + pull * 0.7 + (flow ? 7 * loaded * loaded : cut ? 2 : 0);
+    g.strokeStyle = cut ? color[7] : WHITE;
+    g.lineWidth = 2 + pull * 0.7 + (cut ? 2 : 0);
     // It bows while it loads, then snaps straight.
     const slack = run.diving ? 1 : 1 - Math.min(1, run.swing.since / run.swing.load);
     const tx = sx(run.cx);
@@ -396,22 +399,11 @@ function drawEdge(course, left, right, k, sx, sy) {
   g.globalAlpha = 1;
 }
 
-// Light in the land: thickest in the middle, nothing at both ends.
-function swell(course, from, to, up, down, k, sx, sy, paint, alpha) {
-  g.fillStyle = paint;
-  g.globalAlpha = alpha;
-  g.beginPath();
-  for (let i = 0; i <= 24; i++) {
-    const t = i <= 12 ? i / 12 : (24 - i) / 12, at = from + (to - from) * t;
-    const bulge = Math.sin(Math.PI * t) ** 1.6 * (i <= 12 ? up : -down);
-    g.lineTo(sx(at), sy(course.ground(at) + bulge));
-  }
-  g.fill();
-  g.globalAlpha = 1;
-}
-// Where a hold makes a skip. The stretch shrinks with every skip since the last
-// swing. From the last skip, a wave runs along the land to both sides.
-function drawSkip(run, course, dt, k, sx, sy) {
+// Where the ball will touch, a tuft of lit grass stands on the land, as wide as
+// the stretch in which a hold makes a skip. It shoots up and
+// turns white while a hold works.
+// From the last skip, a wave runs along the land to both sides.
+function drawSkip(run, course, k, sx, sy) {
   if (ripple < 0.5) {
     const t = ripple / 0.5;
     g.strokeStyle = WHITE;
@@ -423,19 +415,18 @@ function drawSkip(run, course, dt, k, sx, sy) {
   }
   const spot = run.held || run.skid > 0 || run.vy > 300 ? null : run.landing(0.7);
   if (!spot) return;
-  const near = Math.min(1, (0.7 - spot.time) / 0.5), now = run.x >= spot.from;
-  // The light of the ball on the land, gathering as it comes down.
-  const drop = Math.max(0, run.height - BALL), half = 150 + drop * 0.55;
-  swell(course, run.x - half, run.x + half, 16, 34, k, sx, sy, WHITE, 0.7 * near * Math.max(0.4, 1 - drop / 2500));
-  // The land answers where it will touch, and is brightest while a hold works.
-  const size = near * (now ? 1.5 : 1);
-  swell(course, spot.from - 520, spot.to + 520, 16 * size, 90 * size, k, sx, sy, color[7], 0.32 * near);
-  swell(course, spot.from - 60, spot.to + 60, 34 * size, 60 * size, k, sx, sy, color[7], 0.9 * near);
-  swell(course, spot.from, spot.to, 26 * size, 26 * size, k, sx, sy, WHITE, now ? 1 : 0.6 * near);
-  if (spot.time < 0.3 && Math.random() < dt * 40) { // grit starts to jump there
-    const at = spot.from + (spot.to - spot.from) * Math.random();
-    throwBit(at, course.ground(at) + 10, 200, 300 + 700 * Math.random(), false);
+  const now = run.x >= spot.from, blades = 9, tall = now ? 360 : 210;
+  g.fillStyle = now ? WHITE : color[7];
+  g.beginPath();
+  for (let i = 0; i < blades; i++) {
+    const t = i / (blades - 1), at = spot.from + (spot.to - spot.from) * t;
+    const px = sx(at), py = sy(course.ground(at)) + 3, half = Math.max(1.6, 13 * k);
+    const up = tall * (0.45 + 0.55 * Math.sin(Math.PI * t)) * (i % 2 ? 0.75 : 1) * k;
+    g.moveTo(px - half, py);
+    g.lineTo(px + (t - 0.5) * 70 * k, py - up);
+    g.lineTo(px + half, py);
   }
+  g.fill();
 }
 
 function drawLand(course, speed, left, right, k, sx, sy) {
@@ -621,7 +612,7 @@ function drawText(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   const row = h * 0.88;
   if (state === 'ready') {
-    const tip = run.feel.skip ? run.feel.load.length ? 'Hold as you touch the ground, let go when the rope is tight' : 'Hold as you touch the ground to skip off it' : 'The later you hold, the faster you get';
+    const tip = run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(tip, w / 2, row + 12);
@@ -629,7 +620,7 @@ function drawText(run, state, best) {
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') {
     g.fillText('Tap to go again', w / 2, row);
-    if (run.mostSkips > 1) g.fillText(`${run.mostSkips} in a row`, w / 2, row - 28);
+    if (run.mostSkips > 1) g.fillText(`${run.mostSkips} skips in a row`, w / 2, row - 28);
   }
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
 }

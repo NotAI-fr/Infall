@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0 - 2026-12-26
+
+- Flow is gone. Fire is the default again and plays exactly as in 0.15.0
+- A tuft of lit grass shows where the ball will touch, and shoots up white while a hold works
+- Drops: Fire with big drops in the land, seen well ahead, where swinging down is faster than waiting for the ground. A good low swing keeps the skips in a row there
+- Echo and Invert are earned by 3 and 6 skips in a row again
+
 ## 0.17.0 - 2026-12-26
 
 - 0.15.0 is saved as a version David likes, and stays on the page as Fire

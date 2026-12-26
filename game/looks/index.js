@@ -10,11 +10,11 @@ export const PLAIN = 'dusk';
 // Each rewards something else. In the order most people will earn them.
 export const LOOKS = [
   { id: PLAIN, name: 'Dusk', look: null },
-  { ...echo, look: echo, how: 'Chain 4 skips and low swings', earned: (run) => run.skips >= 4 },
+  { ...echo, look: echo, how: 'Skip 3 times in a row', earned: (run) => run.skips >= 3 },
   { ...storm, look: storm, how: 'Reach a new place', earned: (run) => run.land.zones.indexOf(run.land.zoneAt(run.x)) > 0 },
   { ...exposure, look: exposure, how: 'Reach the hottest fire', earned: (run) => run.stage >= 3 },
   { ...grid, look: grid, how: 'Score 5000 in one run', earned: (run) => run.score >= 5000 },
-  { ...invert, look: invert, how: 'Chain 9 skips and low swings', earned: (run) => run.skips >= 9 },
+  { ...invert, look: invert, how: 'Skip 6 times in a row', earned: (run) => run.skips >= 6 },
 ].map(({ id, name, look, how, earned }) => ({ id, name, look, how, earned }));
 
 export class Wardrobe {
