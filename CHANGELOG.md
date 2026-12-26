@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 - 2026-12-26
+
+- Razor is the base. Its numbers are saved, and its swing is unchanged
+- Skipping, David's find: hold as the ball touches the land to skip off it, faster. The lit ground shows where, and shrinks with every skip in a row
+- Skips take pace past full, which darkens the world and drains again
+- A hit takes the pace you built instead of ending the run. A second one before you have rebuilt some ends it
+- No score, dots or other text during a run
+- Wild and Earlier are gone from the page
+
 ## 0.13.0 - 2026-12-25
 
 Started again from the code of 0.4.0, which still felt better than 0.12.0.

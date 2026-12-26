@@ -33,6 +33,9 @@ let hit = 0; // 1 at the moment of a swing on the edge, then fading
 let kick = 0; // the same for its release
 let cruise = 0; // the speed the camera has got used to
 let ahead = 0; // how far the ball has run ahead of the camera
+let ripple = 9; // seconds since the last skip,
+let rippleX = 0; // and where it was
+let over = 0; // pace past full, eased
 let punch = 0; // sudden widening of the view by a surge
 let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
@@ -106,7 +109,8 @@ export function resetView(run) {
   zoom = 2400;
   near = hit = kick = 0;
   cruise = run.vx;
-  ahead = punch = 0;
+  ahead = punch = over = 0;
+  ripple = 9;
 }
 export const jolt = (size) => { shake = size; };
 // The bottom of a swing on the edge: the land bursts up behind the ball.
@@ -125,6 +129,29 @@ export function glint(run, edge) {
     const a = (i / n) * 6.283;
     throwBit(run.x, run.y, run.vx * 0.5 + Math.cos(a) * 700, run.vy * 0.5 + Math.sin(a) * 700, true);
   }
+}
+
+// A skip: the land splashes up to both sides of the ball, like water off a stone.
+export function skip(run, chain) {
+  hit = 1;
+  punch = 0.8 + 0.6 * chain;
+  shake = 9;
+  ripple = 0;
+  rippleX = run.x;
+  for (let i = 0; i < 24; i++) {
+    const back = i % 2 ? 1 : 0.35;
+    throwBit(run.x, run.y - BALL, run.vx * (back + 0.35 * Math.random()), 500 + 2200 * Math.random(), i % 3 > 0);
+  }
+}
+export function scrape(run) {
+  shake = 9;
+  for (let i = 0; i < 12; i++) throwBit(run.x, run.y - BALL, run.vx * Math.random(), 900 * Math.random(), false);
+}
+// All pace lost: it flies off the ball.
+export function tumble(run, lost) {
+  shake = 14;
+  punch = 0;
+  for (let i = 0; i < 20 + 30 * lost; i++) throwBit(run.x, run.y, run.vx * (0.4 + 1.3 * Math.random()), 2600 * Math.random() - 300, i % 4 > 0);
 }
 
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
@@ -156,11 +183,13 @@ export function draw(run, x, y, dt, state, best) {
   // The view breathes with every swing. In flight it opens, so you see where
   // you come down. On the rope it dives in at the land, and the ground tears past.
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
-  const wide = Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.vx * f.ahead) / (0.96 - BALL_AT));
+  const wide = Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.vx * f.ahead * (1 - 0.15 * over)) / (0.96 - BALL_AT));
   zoom += (wide - zoom) * ease(wide > zoom ? 6 : 2.5);
   const angle = run.hooked ? run.angle : 0.5;
   const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
   near += (goal - near) * ease(goal > near ? 11 : 7);
+  ripple += dt;
+  over += (run.over - over) * ease(run.over > over ? 6 : 3);
   hit *= Math.exp(-dt * 5);
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
@@ -206,6 +235,14 @@ export function draw(run, x, y, dt, state, best) {
   g.fillStyle = color[4];
   ridge(left * 0.075, 260, h * 0.77 + lift * k * 0.45, h * 0.16);
 
+  // Past full pace the world goes dark and the edge of the land lights up.
+  if (over > 0.02) {
+    g.fillStyle = color[5];
+    g.globalAlpha = 0.62 * Math.min(1, over * 1.4);
+    g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1;
+  }
+
   // High line, following the land.
   g.strokeStyle = WHITE;
   g.globalAlpha = 0.55;
@@ -217,6 +254,8 @@ export function draw(run, x, y, dt, state, best) {
   g.globalAlpha = 1;
 
   drawLand(course, run.speed, left, right, k, sx, sy);
+  drawEdge(course, left, right, k, sx, sy);
+  if (state === 'play') drawSkip(run, course, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
@@ -229,9 +268,12 @@ export function draw(run, x, y, dt, state, best) {
 
   // The ball stretches along its path as it speeds up.
   const stretch = 1 + 0.7 * speed * speed;
-  g.fillStyle = WHITE;
+  // Small and flickering after a hit: another one now ends the run.
+  const weak = run.bare && state === 'play';
+  const round = BALL * k * (weak ? 0.7 : 1);
+  g.fillStyle = weak && Math.sin(clock * 45) > 0.2 ? color[7] : WHITE;
   g.beginPath();
-  g.ellipse(bx, by, BALL * k * stretch, (BALL * k) / Math.sqrt(stretch), -Math.atan2(run.vy, run.vx), 0, 6.2832);
+  g.ellipse(bx, by, round * stretch, round / Math.sqrt(stretch), -Math.atan2(run.vy, run.vx), 0, 6.2832);
   g.fill();
 
   drawText(run, state, best);
@@ -239,7 +281,7 @@ export function draw(run, x, y, dt, state, best) {
 
 function drawRope(run, bx, by, state, k, sx, sy, pull) {
   const f = run.feel;
-  if (run.hooked) {
+  if (run.hooked || run.armed) {
     // The rope lights up while letting go would cut the upward arc.
     const land = Math.atan(run.land.slopeAt(run.x + run.vx * 0.15));
     const cut = run.lowest >= 0 && ((run.angle - land) * 180) / Math.PI < f.cutWindow;
@@ -295,6 +337,50 @@ function drawHit(bx, by, ground) {
     g.lineTo(bx, by + 4 * kick);
     g.fill();
   }
+  g.globalAlpha = 1;
+}
+
+// The surface of the land between two places, as a line.
+function surface(course, from, to, k, sx, sy, rise = 0) {
+  const step = Math.max(GRID / 2, 7 / k);
+  g.beginPath();
+  for (let wx = from; ; wx += step) {
+    const at = Math.min(to, wx);
+    g.lineTo(sx(at), sy(course.ground(at)) - rise);
+    if (at === to) break;
+  }
+  g.stroke();
+}
+function drawEdge(course, left, right, k, sx, sy) {
+  if (over < 0.02) return;
+  g.strokeStyle = color[7];
+  g.lineWidth = 1.5 + 4 * over;
+  g.globalAlpha = Math.min(1, over * 2.5);
+  surface(course, left, right, k, sx, sy);
+  g.globalAlpha = 1;
+}
+
+// The land lights up exactly where a hold makes a skip. It shrinks with every
+// skip in a row. From the last skip, a wave runs along the land to both sides.
+function drawSkip(run, course, k, sx, sy) {
+  if (ripple < 0.5) {
+    const t = ripple / 0.5;
+    g.strokeStyle = WHITE;
+    g.lineWidth = 5 * (1 - t);
+    for (const side of [-1, 1]) {
+      const at = rippleX + side * 1400 * t;
+      surface(course, at - 260, at + 260, k, sx, sy, 60 * (1 - t) * k);
+    }
+  }
+  const spot = run.held || run.skid > 0 || run.vy > 300 ? null : run.landing(0.7);
+  if (!spot) return;
+  const now = run.x >= spot.from;
+  g.strokeStyle = now ? WHITE : color[7];
+  g.lineCap = 'round';
+  g.lineWidth = now ? 9 : 6;
+  g.globalAlpha = now ? 1 : Math.min(1, (0.7 - spot.time) * 3);
+  surface(course, spot.from, spot.to, k, sx, sy, 1);
+  g.lineCap = 'butt';
   g.globalAlpha = 1;
 }
 
@@ -379,9 +465,9 @@ function drawTrail(run, x, y, dt, state, k, sx, sy) {
     trailAt = (trailAt + 1) % TRAIL;
   }
   // Longer, wider and brighter with every clean catch in a row.
-  const heat = run.pace;
+  const heat = Math.min(1, run.pace);
   const from = Math.floor((1 - heat) * 12);
-  const wide = BALL * (0.55 + 0.45 * heat) * k;
+  const wide = BALL * (0.55 + 0.45 * heat + 0.9 * over) * k;
   g.fillStyle = heat > 0.25 ? color[7] : WHITE;
   g.globalAlpha = 0.35 + 0.5 * heat;
   g.beginPath();
@@ -429,34 +515,22 @@ function drawBits(run, dt, state, k, sx, sy) {
 
 function drawText(run, state, best) {
   g.textAlign = 'center';
+  if (state === 'play') return; // nothing written over the game: it shows in the ball, land, light and sound
   g.fillStyle = WHITE;
   g.font = '700 40px system-ui, sans-serif';
-  const down = state === 'play' ? 0 : 60; // below the choices at the top
-  g.fillText(run.score, w / 2, 58 + down);
-  if (state === 'play' || state === 'paused') {
-    const n = 8; // the pace you have built
-    for (let i = 0; i < Math.round(run.pace * n); i++) {
-      g.fillStyle = color[7];
-      dot(w / 2 + (i - (Math.round(run.pace * n) - 1) / 2) * 12, 76 + down, i === n - 1 ? 4.5 : 3.5);
-    }
-  }
+  g.fillText(run.score, w / 2, 118); // below the choices at the top
   g.font = '500 17px system-ui, sans-serif';
-  if (state === 'play') {
-    if (run.high) {
-      g.fillStyle = WHITE;
-      g.fillText(`+${Math.round(15 + 45 * run.skyTime)} per second`, w / 2, 104);
-    }
-    return;
-  }
-  g.fillStyle = WHITE;
   const row = h * 0.88;
   if (state === 'ready') {
-    const [first, second] = ['Hold to swing', 'The later you hold, the faster you get'];
-    g.fillText(first, w / 2, row - 12);
+    const tip = run.feel.skip ? 'Hold as you touch the lit ground to skip off it' : 'The later you hold, the faster you get';
+    g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
-    g.fillText(second, w / 2, row + 12);
+    g.fillText(tip, w / 2, row + 12);
   }
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
-  if (state === 'dead') g.fillText('Tap to go again', w / 2, row);
-  if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 84 + down);
+  if (state === 'dead') {
+    g.fillText('Tap to go again', w / 2, row);
+    if (run.mostSkips > 1) g.fillText(`${run.mostSkips} skips in a row`, w / 2, row - 28);
+  }
+  if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
 }
