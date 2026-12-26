@@ -4,7 +4,7 @@ import { BALL } from './run.js';
 import { ZONES, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { HEAT, CORE } from './heat.js';
-import { drawBall, drawScorch, resetBall } from './ball.js';
+import { drawBall, drawScorch, resetBall, flare, douse } from './ball.js';
 
 const TALL = 0.88; // units that fit down a screen on its side, as a share of those across an upright one
 const BALL_AT = 0.17; // place of the ball, as a share of the width
@@ -26,6 +26,7 @@ const g = canvas.getContext('2d', { alpha: false });
 let w = 0, h = 0, k = 1; // size in CSS pixels, and pixels per world unit
 let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
+let gale = 0; // 1 after a hard throw into a skip, then fading: the wind shows it
 let climb = 0; // world units the view still has to catch up with after breaking through
 let ballX = 0, ballY = 0; // on screen
 let key = '';
@@ -49,7 +50,8 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  glow = climb = 0;
+  glow = climb = gale = 0;
+  wave.life = 0;
   clear();
   resetBall();
   for (const b of bits) b.life = 0;
@@ -66,8 +68,41 @@ function throwEarth(run, count, up) {
 export function razor(run, edge) { throwEarth(run, 8 + 10 * edge, 1300 * edge); }
 export function lift(run) { throwEarth(run, 6, 500); }
 export function scrape(run) { throwEarth(run, 40, 3200); }
-export function tumble(run) { throwEarth(run, 40, 2600); }
-export function skip(run, hard) { throwEarth(run, 6 + 26 * hard, 500 + 2600 * hard); }
+export function tumble(run) { // dull and dark: only earth, and the ball loses its light
+  throwEarth(run, 40, 2600);
+  wave.life = gale = glow = 0;
+  douse();
+}
+export function skip(run, hard) { // light runs along the land from the touch
+  throwEarth(run, 6 + 26 * hard, 500 + 2600 * hard);
+  Object.assign(wave, { life: 1, size: 0.6, color: WHITE });
+}
+export function blow(run, hard) { // a throw pays off: a far wider light in the colour of the fire, and the wind tears
+  throwEarth(run, 20 + 40 * hard, 1500 + 3000 * hard);
+  Object.assign(wave, { life: 1, size: 0.9 + 0.6 * hard, color: HEAT[Math.max(0, run.stage - 1)] });
+  glow = 1;
+  gale = 0.5 + 0.5 * hard;
+  flare();
+}
+// How a touch went, on the land itself: light shoots ahead along it, short and
+// white for a skip, far, thick and hot for a throw into one. None for a miss.
+const wave = { life: 0, size: 0, color: WHITE };
+function drawWave(land, x, dt, sx, sy) {
+  if (wave.life <= 0) return;
+  wave.life -= dt / (0.22 + 0.2 * wave.size);
+  const left = Math.max(0, wave.life), out = 1 - left * left, reach = 2700 * wave.size;
+  const from = x + reach * (out - 0.55 * left), to = x + reach * (0.35 + 0.65 * out);
+  g.strokeStyle = wave.color;
+  g.globalAlpha = Math.min(1, left * 2.5);
+  g.lineWidth = 4 + 7 * wave.size * left;
+  g.beginPath();
+  for (let i = 0; i <= 12; i++) {
+    const wx = from + ((to - from) * i) / 12;
+    g[i ? 'lineTo' : 'moveTo'](sx(wx), sy(land.ground(wx)) + 1);
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+}
 export function slam(run, hard) { throwEarth(run, 30 * hard, 2400 * hard); }
 
 export function burst(run) { // the old picture flies apart, the new floor is behind it
@@ -161,7 +196,7 @@ function posts(run, left, right, sx, sy) {
   g.globalAlpha = 1;
 }
 function air(run, left, right, level, sx, sy) {
-  const much = Math.min(1, Math.max(0, ((run.dash * 15000) / run.feel.windFull - 6500) / 8000)); // none until you are fast
+  const much = Math.min(1, Math.max(0, ((run.dash * 15000) / run.feel.windFull - 6500) / 8000 + gale)); // none until you are fast
   if (!much) return;
   const cell = 420, long = run.dash * 0.035;
   g.strokeStyle = WHITE;
@@ -206,6 +241,7 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 export function draw(run, x, y, dt, state, best) {
   const { land } = run;
   glow *= Math.exp(-dt * 2.5);
+  gale *= Math.exp(-dt * 2.2);
   setColors(land, x + 500);
   k = Math.min(w, h / TALL) / run.feel.viewWide;
   const left = x - (w / k) * BALL_AT, right = left + w / k;
@@ -263,6 +299,7 @@ export function draw(run, x, y, dt, state, best) {
   if (breaks) ceiling(run, left, right, sx, sy);
 
   drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
+  drawWave(land, x, dt, sx, sy);
 
   const bx = ballX = sx(x), by = ballY = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
   const gap = Math.max(0, y - land.ground(x) - BALL);
@@ -289,7 +326,8 @@ export function draw(run, x, y, dt, state, best) {
     dot(sx(b.x), sy(b.y), 3.5 * Math.max(0, Math.min(1, b.life * 4)));
   }
 
-  if (run.hooked) { // thicker the harder it pulls
+  const { clean } = run.feel;
+  if (run.hooked && !(clean && run.diving)) { // thicker the harder it pulls; not there while it does not
     const load = run.diving ? 0 : Math.min(1, run.swing.since / run.swing.load);
     g.strokeStyle = WHITE;
     g.lineWidth = 1.5 + 2.5 * load;
@@ -319,14 +357,16 @@ export function draw(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
   const heavy = run.feel.heavy && state === 'play' ? run.load : 0;
-  if (heavy > 0.05 && !run.riding) { // it falls through the air above it
+  const thrown = clean && state === 'play' && run.skid <= 0 && (run.diving || run.slung); // on its way down: a tap at the touch pays
+  if (thrown || (heavy > 0.05 && !run.riding)) { // it falls through the air above it
     g.strokeStyle = WHITE;
     g.lineWidth = 2.5;
-    g.globalAlpha = 0.85 * heavy;
+    const long = thrown ? 1 : heavy;
+    g.globalAlpha = 0.85 * long;
     g.beginPath();
     for (const i of [-1, 0, 1]) {
       g.moveTo(bx + i * r * 0.8, by - r * (1.5 - 0.3 * Math.abs(i)));
-      g.lineTo(bx + i * r * 0.8, by - r * (1.5 + (3.4 - 1.4 * Math.abs(i)) * heavy));
+      g.lineTo(bx + i * r * 0.8, by - r * (1.5 + (3.4 - 1.4 * Math.abs(i)) * long));
     }
     g.stroke();
     g.globalAlpha = 1;
@@ -343,6 +383,7 @@ export function draw(run, x, y, dt, state, best) {
 }
 
 function text(run, state, best) {
+  const { clean } = run.feel;
   if (state === 'play') return;
   g.textAlign = 'center';
   g.fillStyle = WHITE;
@@ -351,7 +392,7 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    const lines = run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
+    const lines = run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? clean ? ['Tap as you touch the ground', 'Hold to swing, let go low', 'Let go on the way down to throw'] : ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));

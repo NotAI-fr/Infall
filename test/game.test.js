@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FEEL, VERSIONS, SLIDERS, tune } from '../game/feel.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
-import { play, timed, untilLand, reading, tapping, SLOPPY } from '../sim/player.js';
+import { play, timed, untilLand, reading, tapping, skipping, SLOPPY } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).filter((v) => !v.heavy).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
@@ -78,14 +78,15 @@ test('without skipping, too late is the end, and the line warns before it', () =
 
 test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   for (const feel of feels) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
-    let last = null, floor = 1;
+    let last = null, floor = 1, moves = 0; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
       assert.ok(r.height < (feel.shapes ? 9000 : feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null && r.floor === floor && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
+      moves = r.moves;
       floor = r.floor;
     } });
   }
@@ -872,4 +873,90 @@ test('Weight and Fixed: drumming on the screen loses to well timed taps', () => 
   };
   const taps = [1, 2, 3, 4].reduce((sum, seed) => sum + heavy(seed, () => false, { maxTime: 30 }).score, 0) / 4;
   for (const beat of [0.12, 0.2, 0.24, 0.3]) for (const feel of [HEAVY, FIXED]) assert.ok(drum(feel, beat) < taps * 0.5, `${beat}`);
+});
+test('Fixed: a skip out of a throw beats a plain one at the touch, more the harder it hits, and leaves flatter', () => {
+  // The same landing, once let go of on the way down and once not.
+  const out = (seed, slung, into) => {
+    const run = new Run(FIXED, seed);
+    run.press();
+    run.release();
+    until(run, (r) => r.skips > 0 && !r.hooked && r.vy < 0 && r.height > 200);
+    Object.assign(run, { slung, into, skid: 0, held: true }); // still down, so only the touch counts
+    const was = run.speed, told = [];
+    run.tell = (event, strength) => told.push([event, strength]);
+    run.skip();
+    const rise = run.vy - run.slope(run.x) * run.vx;
+    return { gain: run.speed - was, rise, blow: told.find(([event]) => event === 'blow')?.[1] || 0 };
+  };
+  for (let seed = 1; seed <= 10; seed++) {
+    const plain = out(seed, false, 40), soft = out(seed, true, 15), hard = out(seed, true, 60);
+    assert.ok(plain.blow === 0 && soft.blow > 0 && hard.blow > soft.blow);
+    assert.ok(soft.gain > plain.gain * 1.2 && hard.gain > soft.gain * 1.2, `${plain.gain} ${soft.gain} ${hard.gain}`);
+    assert.ok(hard.rise < plain.rise * 1.05, `${plain.rise} ${hard.rise}`);
+  }
+});
+test('Fixed: throwing into every skip is clearly faster than only tapping, and not higher', () => {
+  const chain = (seed, throws) => {
+    const run = new Run(FIXED, seed);
+    let tap = 0, thrown = 0, used = false, high = 0;
+    run.tell = (event) => { if (event === 'skip') used = false; };
+    run.press();
+    run.release();
+    while (!run.dead && run.time < 40) {
+      tap -= STEP;
+      if (thrown) {
+        if (run.time - thrown > 0.15 || run.lowest >= 0) { run.release(); thrown = 0; }
+      } else if (run.held && tap <= 0) run.release();
+      else if (!run.opening && !run.held && !run.hooked) {
+        if (run.skid > 0 || run.landing(0.02)) { run.press(); tap = 0.08; }
+        else if (throws && !used && run.vy < 0 && run.height > 300) { run.press(); thrown = run.time; used = true; }
+      }
+      run.step();
+      high += run.height * STEP;
+    }
+    return [run.x / run.time, high / run.time];
+  };
+  let plain = [0, 0], thrown = [0, 0];
+  for (let seed = 1; seed <= 6; seed++) {
+    const a = chain(seed, false), b = chain(seed, true);
+    plain = plain.map((v, i) => v + a[i]);
+    thrown = thrown.map((v, i) => v + b[i]);
+  }
+  assert.ok(thrown[0] > plain[0] * 1.15 && thrown[1] < plain[1] * 1.15, `${thrown} ${plain}`);
+});
+
+
+test('Fixed: off the rope only one gravity acts, whatever was pressed before', () => {
+  for (const [name, thumb] of [...Object.entries(SLOPPY), ['skipping', skipping]]) for (let seed = 1; seed <= 4; seed++) {
+    let was = null;
+    play(FIXED, seed, thumb, { maxTime: 30, watch: (r) => {
+      const free = !r.dead && !r.hooked && !(r.skid > 0) && r.height > BALL + 1 && !(r.boost > 0);
+      if (free && was && was.moves === r.moves && r.speed < was.top && was.speed < was.top) {
+        const pull = (was.vy - r.vy) / STEP / r.pull;
+        assert.ok(Math.abs(pull - 1) < 0.05, `${name}, seed ${seed}: ${pull} gravities`);
+      }
+      was = free ? { vy: r.vy, moves: r.moves, speed: r.speed, top: r.topSpeed } : null;
+    } });
+  }
+});
+test('Fixed: a hold always comes down until the rope can swing low, and the rope never pushes', () => {
+  for (const [height, vy] of [[1500, 0], [600, 1200], [300, 900], [900, -1500]]) {
+    const run = new Run(FIXED, 3);
+    run.press();
+    run.release();
+    until(run, (r) => !r.opening && !r.hooked);
+    Object.assign(run, { y: run.land.ground(run.x) + height, vy });
+    run.press();
+    let was = run.angle;
+    until(run, (r) => {
+      if (r.hooked && !r.diving) { assert.ok(r.angle >= was - 1e-6); was = r.angle; } else was = -9;
+      return r.lowest >= 0;
+    });
+    assert.ok(!run.dead && run.lowest < FIXED.close, `${height}: ${run.lowest}`);
+  }
+});
+test('Fixed: a swing on a rope longer than half the view builds pace', () => {
+  const run = play(FIXED, 2, timed(0.24), { maxTime: 40 });
+  assert.ok(!run.dead && run.pace > 0.6, `${run.pace}`);
+  assert.ok(FIXED.ropeMax > FIXED.viewWide / 2);
 });
