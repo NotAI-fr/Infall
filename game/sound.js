@@ -60,6 +60,23 @@ export function good(pace, edge) { // the note climbs with the pace
   tone('sine', 110, 45, 0.18, 0.9); // the weight landing on the rope
   buzz(15);
 }
+export function skip(chain, skips) { // a stone off water: a hard slap, then a ring that climbs with every skip
+  const f = 330 * 2 ** (NOTES[Math.min(skips - 1, NOTES.length - 1)] / 12);
+  tone('square', 900, 120, 0.06, 0.35);
+  tone('sine', 95, 30, 0.35, 1);
+  tone('triangle', f, f * 2, 0.5, 0.45);
+  tone('sine', f * 3, f * 3, 0.6, 0.1 + 0.15 * chain);
+  buzz([35, 20, 20 + 30 * chain]);
+}
+export function scrape() {
+  tone('sawtooth', 320, 60, 0.3, 0.4);
+  buzz(60);
+}
+export function tumble(lost) { // everything you built falls down
+  tone('sine', 130, 30, 0.5, 1);
+  tone('triangle', 500 + 500 * lost, 70, 0.8, 0.5);
+  buzz([80, 30, 50]);
+}
 export function bottom(level) { // the heaviest moment of a swing
   if (level < 0.4) return;
   tone('sine', 80, 38, 0.3, level);
@@ -79,8 +96,8 @@ export function crash() {
   tone('sine', 150, 35, 0.45, 1);
   buzz(90);
 }
-export function setWind(level) { // 0 is still, 1 is top speed
+export function setWind(level, over = 0) { // 0 is still, 1 is top speed; over: pace past full
   if (!ctx) return;
-  wind.gain.setTargetAtTime(level * level * 0.6, ctx.currentTime, 0.08);
-  windTone.frequency.setTargetAtTime(150 + 1500 * level * level, ctx.currentTime, 0.08);
+  wind.gain.setTargetAtTime(level * level * (0.6 + 0.5 * over), ctx.currentTime, 0.08);
+  windTone.frequency.setTargetAtTime(150 + 1500 * level * level + 2200 * over, ctx.currentTime, 0.08);
 }

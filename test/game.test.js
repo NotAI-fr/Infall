@@ -65,8 +65,9 @@ test('the later you hold, the closer to the edge and the bigger the reward', () 
   assert.ok(edge.pace > safe.pace && edge.bonus > safe.bonus);
 });
 
-test('too late is the end, and the line warns before it', () => {
+test('without skipping, too late is the end, and the line warns before it', () => {
   const run = flying();
+  run.feel.skip = 0;
   const seen = [];
   until(run, (r) => { if (r.vy < 0) seen.push(r.late); return untilLand(r) < 0.03; });
   assert.ok(seen.some((v) => v === 0) && seen.some((v) => v > 0.5 && v <= 1) && seen.at(-1) > 1);
@@ -83,7 +84,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
       assert.ok(r.height < 2600, `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      if (last !== null && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
     } });
   }
@@ -116,8 +117,8 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   }
 });
 
-test('bad timing on the edge ends runs, good timing does not have to', () => {
-  const time = (error) => total(FEEL, timed(0.2), { thumb: error }, (r) => r.time);
+test('without skipping, bad timing on the edge ends runs, good timing does not have to', () => {
+  const time = (error) => total({ ...FEEL, skip: 0 }, timed(0.2), { thumb: error }, (r) => r.time);
   assert.ok(time(0.02) > 50 && time(0.09) < time(0.02) * 0.6);
 });
 
@@ -136,4 +137,84 @@ test('the line shows the swing a hold would give', () => {
   run.press();
   until(run, (r) => r.lowest >= 0);
   assert.ok(Math.abs(said - run.lowest) < 40 && run.lowest > BALL, `${said} ${run.lowest}`);
+});
+
+// Holds this many seconds after touching the land (before it, if negative).
+const touchAt = (when, change) => {
+  const run = flying();
+  Object.assign(run, change);
+  run.told = [];
+  run.tell = (event) => run.told.push(event);
+  if (when < 0) until(run, (r) => r.landing(-when));
+  else { until(run, (r) => r.skid > 0); const t = run.time; until(run, (r) => r.time >= t + when || !(r.skid > 0)); }
+  run.before = run.speed;
+  run.press();
+  return run;
+};
+
+test('a hold just before or after touching the land skips off it, faster', () => {
+  for (const when of [-0.06, -0.02, 0, 0.03]) {
+    const run = touchAt(when);
+    until(run, (r) => r.skips > 0);
+    assert.ok(run.speed > run.before + 400 && !run.dead, `held at ${when}`);
+    until(run, (r) => r.angle > 0.1);
+    run.release();
+    assert.ok(run.told.includes('good') && run.pace > 0.2);
+    until(run, (r) => r.vy < 0);
+    assert.ok(!run.dead && run.height > 150);
+  }
+});
+
+test('a tap is enough for a skip, tapping wildly is not', () => {
+  const run = touchAt(-0.05);
+  run.release();
+  until(run, (r) => r.skips > 0);
+  assert.ok(run.skips === 1 && !run.hooked);
+  const wild = touchAt(-0.05, { freeAt: Infinity });
+  until(wild, (r) => r.told.length > 1);
+  assert.equal(wild.skips, 0);
+});
+
+test('every skip in a row shrinks the window, a normal swing ends the row', () => {
+  const run = flying();
+  const wide = run.window.early;
+  run.skips = 3;
+  assert.ok(run.window.early < wide * 0.75);
+  run.skips = 99;
+  assert.ok(run.window.early >= wide * FEEL.skipLeast);
+  run.skipped = false;
+  run.judge(true);
+  assert.equal(run.skips, 0);
+});
+
+test('only skips take pace past full, and it drains', () => {
+  const run = flying();
+  Object.assign(run, { pace: 1, edge: 1, time: 10 });
+  run.judge(true);
+  assert.ok(run.pace <= 1);
+  Object.assign(run, { skipped: true, time: 20 });
+  run.judge(true);
+  const { pace } = run;
+  assert.ok(pace > 1.1 && run.topSpeed > FEEL.topSpeed + FEEL.paceSpeed);
+  for (let i = 0; i < 100; i++) run.step();
+  assert.ok(run.pace < pace);
+});
+
+test('a hit takes the pace you built, a second one at once ends the run', () => {
+  const run = flying();
+  run.pace = 1.5;
+  until(run, (r) => r.bare);
+  assert.ok(!run.dead && run.pace === 0 && run.vy > 0);
+  until(run, () => false);
+  assert.ok(run.dead);
+  const late = touchAt(-0.05, { freeAt: Infinity, pace: 1 });
+  until(late, (r) => r.told.includes('scrape'));
+  assert.ok(!late.dead && late.pace === 0.5 && !late.bare);
+});
+
+test('the lit ground is where the ball touches down', () => {
+  const run = flying();
+  const spot = run.landing(3);
+  until(run, (r) => r.skid > 0);
+  assert.ok(spot.from < run.x && run.x < spot.to);
 });

@@ -3,7 +3,6 @@ import { Run, STEP } from './run.js';
 import { FEEL, VERSIONS } from './feel.js';
 import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
-import { first } from '../first/main.js';
 import * as view from './draw.js';
 import * as sound from './sound.js';
 
@@ -12,7 +11,6 @@ const load = (name) => { try { return localStorage.getItem(name); } catch { retu
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
 const feel = { ...FEEL }; // the panel changes these
-let on = false; // false while Earlier is being played
 let version = '';
 let best = 0;
 
@@ -38,14 +36,13 @@ const fresh = () => {
 };
 
 function wakeLoop() {
-  if (frame || !on) return;
+  if (frame) return;
   last = performance.now();
   frame = requestAnimationFrame(tick);
 }
 
 function tick(now) {
   frame = 0;
-  if (!on) return;
   const gap = Math.max(0, now - last);
   const dt = Math.min(0.05, gap / 1000);
   last = now;
@@ -59,7 +56,7 @@ function tick(now) {
       spare -= STEP;
     }
     if (run.dead) crashed();
-    else sound.setWind(Math.min(1, run.speed / 6500));
+    else sound.setWind(Math.min(1, run.speed / 6500), run.over);
 
     frames++;
     if (gap > 22) slowFrames++;
@@ -83,7 +80,10 @@ function heard(event, strength) {
   } else if (event === 'razor') {
     view.razor(run, strength);
     sound.razor(strength);
-  } else if (event !== 'crash') sound[event](strength);
+  } else if (event !== 'crash') {
+    view[event]?.(run, strength);
+    sound[event](strength, run.skips);
+  }
 }
 
 function crashed() {
@@ -122,25 +122,20 @@ function press() {
 
 const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
-const choice = setupChoice([...Object.keys(VERSIONS), 'Earlier'], (name) => {
+const choice = setupChoice(Object.keys(VERSIONS), (name) => {
   store('swing.choice', name);
   thumb = null;
-  first.stop();
-  on = name !== 'Earlier';
-  if (on) {
-    version = name;
-    best = Number(load(`swing.best.13.${name}`)) || 0;
-    panel.use(name);
-    state = 'ready';
-    fresh();
-    redraw();
-  } else first.start(between);
+  version = name;
+  best = Number(load(`swing.best.13.${name}`)) || 0;
+  panel.use(name);
+  state = 'ready';
+  fresh();
+  redraw();
   between(true);
 });
 function between(yes) { choice.show(yes); }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (!on) return;
   e.preventDefault();
   sound.wake();
   if (thumb !== null) return;
@@ -154,7 +149,6 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 for (const type of ['pointerup', 'pointercancel']) {
   window.addEventListener(type, (e) => {
-    if (!on) return;
     sound.wake();
     if (e.pointerId !== thumb) return;
     thumb = null;
@@ -162,15 +156,15 @@ for (const type of ['pointerup', 'pointercancel']) {
   });
 }
 window.addEventListener('keydown', (e) => {
-  if (!on || e.code !== 'Space' || e.repeat || e.target !== document.body) return;
+  if (e.code !== 'Space' || e.repeat || e.target !== document.body) return;
   e.preventDefault();
   sound.wake();
   press();
 });
-window.addEventListener('keyup', (e) => { if (on && e.code === 'Space') run.release(); });
-document.addEventListener('visibilitychange', () => { if (on && document.hidden) pause(); });
+window.addEventListener('keyup', (e) => { if (e.code === 'Space') run.release(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-const redraw = () => { if (!on) return; view.resize(); settle = 0.1; wakeLoop(); };
+const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
@@ -178,4 +172,4 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 choice.choose(load('swing.choice'));
 
 // For the automatic browser check.
-window.swing = { get run() { return on ? run : first.run; }, get state() { return on ? state : first.state; }, seen: view.seen };
+window.swing = { get run() { return run; }, get state() { return state; }, seen: view.seen };

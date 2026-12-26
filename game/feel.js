@@ -1,7 +1,7 @@
 // Every number that decides how Swing feels lives in this file.
 // Distances are in world units: a phone screen shows 1400 to 4200 units across.
-// The swing is that of 0.4.0 (first/), which David prefers. What is marked "fix"
-// takes out its faults: jerks, stalls and unwanted trips into the sky.
+// The swing is Razor from 0.13.0, which David likes: leave its numbers alone.
+// What is marked "fix" takes out faults of 0.4.0: jerks, stalls and trips into the sky.
 
 export const FEEL = {
   // Gravity
@@ -43,6 +43,25 @@ export const FEEL = {
   rest: 1.1, // seconds between two cuts for the full reward; faster ones earn a smaller share
   razor: 0.6, // from this much edge on, the game reacts: sparks, a hit, a sound of its own
 
+  // Skipping: hold as the ball touches the land and it skips off like a stone.
+  skip: 1, // 0 turns off skipping and hits, so touching the land ends the run
+  skipEarly: 0.08, // a hold counts from this many seconds before the touch
+  skipLate: 0.05, // to this many after it, while the ball skids
+  skipTight: 0.88, // every skip in a row shrinks that window to this share
+  skipLeast: 0.4, // but never below this share
+  skipRest: 0.3, // seconds since you last let go before a hold can skip, so tapping wildly does not
+  skipKick: 700, // speed at once from a skip
+  skipSurge: 500, // extra burst when you let go of one, on top of a full edge
+  skipPace: 0.24, // pace from a skip; only skips take it past full
+  mostPace: 1.8, // the most pace, 1 being full
+  skipPoints: [0.5, 5], // points multiplier added per skip in a row, and the most it reaches
+  cool: 0.09, // pace above full lost per second
+
+  // Hits take the pace you built. A hit with nothing left to take ends the run.
+  hitPace: 0.2, // this much pace, from a good cut or two, is enough to survive the next hit
+  scrape: 0.5, // share of the pace kept when a hold comes too late to swing or skip
+  hitSpeed: 0.7, // share of the speed kept in a hit; without a hold it takes all pace
+
   gameSpeed: 1, // speed of time itself
 
   // Sky
@@ -55,10 +74,10 @@ export const FEEL = {
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
 };
 
-// Two strengths of the same game, to play next to each other.
+// The same swing with and without skipping, to play next to each other.
 export const VERSIONS = {
-  Razor: {},
-  Wild: { paceSpeed: 4200, paceStep: 0.35, surge: 700, edgeSurge: 2300, dive: 0.56, ahead: 0.42 },
+  Skip: {},
+  Razor: { skip: 0 }, // exactly 0.13.0
 };
 
 // The numbers shown as sliders in the hidden panel.
@@ -69,6 +88,8 @@ export const SLIDERS = [
   { key: 'ropeLoad', name: 'Rope stretch', min: 0.02, max: 0.5, step: 0.02 },
   { key: 'paceSpeed', name: 'Speed to build', min: 0, max: 6000, step: 100 },
   { key: 'edgeSurge', name: 'Edge surge', min: 0, max: 3000, step: 50 },
+  { key: 'skipEarly', name: 'Skip window', min: 0.03, max: 0.16, step: 0.01 },
+  { key: 'skipKick', name: 'Skip kick', min: 0, max: 2000, step: 50 },
   { key: 'dive', name: 'Zoom at the bottom', min: 0.4, max: 1, step: 0.02 },
   { key: 'gameSpeed', name: 'Game speed', min: 0.6, max: 1.6, step: 0.05 },
 ];

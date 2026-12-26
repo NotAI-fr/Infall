@@ -29,6 +29,16 @@ export function untilLand(run) {
 const after = (angle) => (r) => r.lowest >= 0 && r.angle > angle;
 // lead: holds this many seconds before the land. Lets go about 7 degrees past the bottom.
 export const timed = (lead) => ({ hold: (r, off) => r.vy < 0 && untilLand(r) < lead + off, go: after(0.12) });
+// Swings until there is some pace to lose, then skips off the land every time.
+export const skipping = {
+  hold: (r, off, free) => {
+    if (r.pace < 0.3 || !r.feel.skip) return timed(0.26).hold(r, off, free);
+    if (r.skid > 0) return r.window.late - r.skid >= off - 0.01;
+    const spot = r.landing(0.15);
+    return spot && spot.time <= 0.01 - off;
+  },
+  go: after(0.12),
+};
 // The odd things thumbs do.
 export const SLOPPY = {
   'very early hold': { hold: (r) => r.vy < 0, go: after(0.12) },

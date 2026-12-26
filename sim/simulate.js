@@ -2,8 +2,8 @@
 // prints what they get and whether anything breaks the flow.
 // Run: node sim/simulate.js [runs per line]
 import { FEEL, VERSIONS } from '../game/feel.js';
-import { STEP } from '../game/run.js';
-import { play, timed, SLOPPY } from './player.js';
+import { STEP, BALL } from '../game/run.js';
+import { play, timed, skipping, SLOPPY } from './player.js';
 
 const runs = Number(process.argv[2]) || 40;
 const at = (list, share) => list.sort((a, b) => a - b)[Math.floor((list.length - 1) * share)] ?? NaN;
@@ -11,6 +11,7 @@ const THUMBS = {
   'safe, exact': [timed(0.3), 0.03], 'safe, loose': [timed(0.3), 0.09],
   'closer, exact': [timed(0.22), 0.03], 'closer, loose': [timed(0.22), 0.06],
   'on the edge, exact': [timed(0.16), 0.03], 'on the edge, loose': [timed(0.15), 0.05],
+  'skips, exact': [skipping, 0.02], 'skips, loose': [skipping, 0.05],
   ...Object.fromEntries(Object.entries(SLOPPY).map(([name, thumb]) => [name, [thumb, 0]])),
 };
 
@@ -22,7 +23,7 @@ for (const [version, own] of Object.entries(VERSIONS)) {
     for (let seed = 1; seed <= runs; seed++) {
       let last = null, high = 0, least = Infinity, n = 0;
       const run = play({ ...FEEL, ...own }, seed, thumb, { thumb: error, watch: (r) => {
-        if (r.opening) { last = null; return; }
+        if (r.opening || r.height < BALL + 1 || r.time < r.sure) { last = null; return; }
         const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
         if (last !== null && !r.dead) kink = Math.max(kink, Math.abs(angle - last));
         last = angle;
