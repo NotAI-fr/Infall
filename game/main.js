@@ -136,7 +136,7 @@ function press() {
   wakeLoop();
 }
 
-const panel = setupPanel(feel, () => { settle = 0.1; wakeLoop(); });
+const useTuning = setupPanel(feel, () => redraw());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 // The choices show between runs only.
 const choice = setupChoice(SHOWN, (name) => {
@@ -144,7 +144,7 @@ const choice = setupChoice(SHOWN, (name) => {
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
-  panel.use(name);
+  useTuning(name);
   view = feel.plain ? plain : scene;
   state = 'ready';
   fresh();
@@ -157,11 +157,6 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.wake();
   if (thumb !== null) return;
-  if (state === 'play' && e.clientY < 90) { // the top of the screen
-    pause();
-    panel.open();
-    return;
-  }
   thumb = e.pointerId;
   press();
 });
@@ -174,7 +169,8 @@ for (const type of ['pointerup', 'pointercancel']) {
   });
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.repeat || e.target !== document.body) return;
+  // Not on a button chosen by keyboard, which Space presses.
+  if (e.code !== 'Space' || e.repeat || e.target.tagName === 'BUTTON') return;
   e.preventDefault();
   sound.wake();
   press();
@@ -184,6 +180,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
+// A clicked button lets go of the keyboard, so Space goes on playing.
+window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur(); });
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());

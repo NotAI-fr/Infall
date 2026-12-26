@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0 - 2026-12-26
+
+- Six sliders under Tune: weight, rope pull, speed, bounce height, burst and zoom. They act at once while the run goes on, are remembered per version, and can be copied or reset
+- They replace the hidden panel, so a tap at the top of the screen no longer pauses the run
+
 ## 0.21.0 - 2026-12-26
 
 - Low, the new default: one move, hold on the way down and let go at the bottom. No skips, grass, fire or placed shapes
