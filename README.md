@@ -2,11 +2,15 @@
 
 A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 
-- Hold and a rope hooks the sky from wherever you are. Hold too high and the ball dives first, then swings low. Hold late and the rope tightens until it just skims the land. Too late is the end of the run.
-- Let go just past the bottom to cut the arc: low, forward and faster.
-- Edge: the later you dare to hold, the bigger the burst, the points and the pace. The line ahead of the ball shows the swing you would get. Dotted is safe, solid is on the edge and gets thicker towards too late, and no line means it is too late.
-- Skipping: hold as the ball touches the land and it skips off like a stone, with a burst of speed. A tuft of lit grass stands where it will touch, and shoots up white while a hold works. It gets narrower with every skip in a row.
-- Pace: good cuts and skips build it, and it raises your speed. Only skips take it past full: the world goes dark, the edge of the land burns, and it drains unless you keep skipping.
+- Hold and a rope hooks the sky from wherever you are. Hold too high and the ball drops first, then swings low. Let go just past the bottom.
+- Three moves, each leaving the ball where another one is best:
+  - Low swing: leaves low and fast. Every good one builds pace on top of the last, more the later you hold, and most when it carries on the speed of a skip or a throw, which would fade otherwise.
+  - Skip: tap as the ball touches the land. An instant kick, and it pops up.
+  - Throw: hold high up to drop, let go on the way down, then tap at the touch. It turns the height it used up into speed and leaves flat. From low down it is only a skip.
+- No single move reaches the hottest fire. A test compares simulated players that use one move with ones that mix.
+- Speed: low over the land the ball covers more of it, high up less. How high and how long it flies does not change with that.
+- A miss costs half the pace and leaves time for a tap. A miss with little pace left ends the run.
+- Signs: the ball's shadow lies straight under it and turns white while a tap skips. A skip sends a short white light ahead along the land, a throw a longer one in the colour of the fire. After a miss the ball's light goes out. The rope shows only while it pulls; lines behind the ball show a drop.
 - Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
 - Looks: Dusk is on from the start, five more are earned and picked between runs. Echo: 3 skips in a row. Storm: reach a new place. Exposure: the hottest fire. Grid: 5000 points in one run. Invert: 6 skips in a row. A look only changes the picture. The rules for making one are at the top of `game/looks/kit.js`.
 - Hits: touching the land without a hold takes all your pace, holding too late takes half. The ball is then small and flickers if the next hit would end the run.
@@ -20,12 +24,20 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Fire with switches (`Mix` in the code), off the page: exactly the physics of Old Fire, with what was changed since as switches in Tune. With all of them off it is Old Fire, number for number, and a test proves it.
   - On at the start, because they fix a fault or only show what happened: a steady camera with the ball's shadow instead of grass, tap timing that never tightens, a tap right after a throw that always skips, and effects that tell a skip, a throw into one and a miss apart. With the last one the rope only shows while it pulls.
   - Off at the start, because they change how the ball or the land behaves: long rope, stronger throws, softer misses, big drops, heavier when fast, and even gravity. They are in `SWITCHES` in `game/feel.js`.
-- Fire is the untouched original. Wave (0.33.0, the movement of Tiny Wings) is only in `versions/`. Fixed (0.31.0), Weight, Curve, Glide, Rush, Low, Break, Drops, Core, Floors and Chase are off the page and still in `game/feel.js`.
+- `Fire` in the code is the untouched original (0.15.0): skips stand on lit grass, the timing tightens with every skip in a row, and swings alone build up to full pace. Wave (0.33.0, the movement of Tiny Wings) is only in `versions/`. Fixed (0.31.0), Weight, Curve, Glide, Rush, Low, Break, Drops, Core, Floors and Chase are off the page and still in `game/feel.js`.
 - Weight, dropped: no rope. Hold and the ball is heavy, let go and it is light, tap as it touches and it skips. The physics are in `game/weigh.js`.
 - Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
 - Chase: a dark front follows, faster as the run goes on, and ends the run when it reaches you. It comes in from the left edge with a heartbeat that quickens.
 
-Status: Fire (0.15.0, exactly) is the only version on the page and the base to build on. No music or APK yet.
+Status: getting the feel of the three moves right. The combo comes next, then lands, events and items. No music or APK yet.
+
+Where the feel comes from:
+
+- Speed that falls and climbs with the arc, and paths that never stop dead: Jamie Fristrom on the swinging of [Spider-Man 2 and Energy Hook](https://code.tutsplus.com/swinging-physics-fur-spielerbewegungen-wie-in-spider-man-2-und-energy-hook--gamedev-8782t), and Ryan Smith of Insomniac on [carrying momentum from one move into the next](https://www.gamesradar.com/it-took-three-whole-years-for-insomniac-to-get-marvels-spider-mans-web-swinging-just-right)
+- Taps that count a little early and a little late: Maddy Thorson on [Celeste](https://maddymakesgames.com/articles/celeste_and_forgiveness/index.html)
+- Where the ball sits on the screen: Itay Keren, [Scroll Back](https://www.gamedeveloper.com/design/scroll-back-the-theory-and-practice-of-cameras-in-side-scrollers)
+- Posts and bold marks in the land: Shawn Hargreaves on [speed in racing games](https://www.shawnhargreaves.com/blog/vrrroom-whoosh.html)
+- Our own guesses: the exact numbers, and how the three moves pay
 
 Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Razor, playable on the page, is commit `b913d1f`; the first kind of fire is commit `33b01fe`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
 

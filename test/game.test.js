@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
-import { play, timed, untilLand, reading, tapping, skipping, SLOPPY } from '../sim/player.js';
+import { play, timed, untilLand, reading, tapping, skipping, SLOPPY, MOVES } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).filter((v) => !v.heavy).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
 // Past the opening dive, with nothing going on.
+const SWING = numbers('Swing');
 const flying = (seed) => { const r = start(seed); Object.assign(r, { opening: false, x: 4000, y: r.land.ground(4000) + 700, vx: 3400, vy: 0 }); return r; };
 const until = (run, done, limit = 2400) => { for (let i = 0; i < limit && !run.dead && !done(run); i++) run.step(); };
 const swing = (lead, seed) => {
@@ -115,7 +116,7 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
-    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.glide ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide; in Core the fall pays, not the edge
+    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
 });
@@ -797,8 +798,8 @@ test('Weight: after a miss there is time for a tap, and a hasty press does not t
     assert.ok(!run.dead && run.time - from > 0.6, `seed ${seed}, held ${hold}: ${run.time - from}`);
   }
 });
-test('Weight and Fixed: a tap after a throw skips, a little early or late, and never grabs the rope', () => {
-  for (const feel of [HEAVY, FIXED]) for (const off of [-0.18, -0.1, 0, 0.09]) {
+test('Weight, Fixed and Swing: a tap after a throw skips, a little early or late, and never grabs the rope', () => {
+  for (const feel of [HEAVY, FIXED, SWING]) for (const off of [-0.18, -0.1, 0, 0.09]) {
     let skips = 0, throws = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const run = new Run(feel, seed);
@@ -831,7 +832,7 @@ test('Weight and Fixed: a tap after a throw skips, a little early or late, and n
       }
       if (result === 'skip') skips++;
     }
-    assert.ok(throws > 8 && skips >= throws * 0.9, `${feel === HEAVY ? 'Weight' : 'Fixed'} ${off}: ${skips} of ${throws}`);
+    assert.ok(throws > 8 && skips >= throws * 0.9, `${feel === HEAVY ? 'Weight' : feel === FIXED ? 'Fixed' : 'Swing'} ${off}: ${skips} of ${throws}`);
   }
 });
 test('Weight: one motion is enough: hold to drop, let go as it lands, and it skips', () => {
@@ -1013,4 +1014,104 @@ test('Mix: no switch, alone or with all the others, stalls the ball or bends its
       } });
     }
   }
+});
+
+// Swing
+
+const moves = (name, feel = SWING, thumb = 0.02, seeds = 10) => {
+  const all = { x: 0, time: 0, score: 0, pace: 0, steps: 0, blue: 0 };
+  for (let seed = 1; seed <= seeds; seed++) {
+    const run = play(feel, seed, MOVES[name](), { thumb, maxTime: 50, watch: (r) => { all.pace += r.pace; all.steps++; if (r.stage === 3) all.blue++; } });
+    all.x += run.x;
+    all.time += run.time;
+    all.score += run.score;
+  }
+  return { speed: all.x / all.time, points: all.score / all.time, pace: all.pace / all.steps, blue: all.blue / all.steps };
+};
+
+test('Swing: no move wins alone, mixing them does, also with a sloppy thumb', () => {
+  for (const thumb of [0.02, 0.05]) {
+    const skips = moves('skips', SWING, thumb), swings = moves('swings', SWING, thumb), mixed = moves('mixed', SWING, thumb);
+    for (const one of [skips, swings]) {
+      assert.ok(mixed.speed > one.speed * (thumb > 0.03 ? 1.05 : 1.1), `${thumb}: ${mixed.speed | 0} against ${one.speed | 0}`);
+      assert.ok(mixed.points > one.points * 1.2);
+      assert.equal(one.blue, 0, 'the hottest fire takes more than one move');
+    }
+    assert.ok(mixed.blue > 0.03, `${mixed.blue}`);
+  }
+});
+
+test('Swing: low is fast and high is slow, and only the way forward changes', () => {
+  const run = new Run(SWING, 3), { x } = run, level = run.land.levelAt(x);
+  let last = Infinity;
+  for (const up of [0, 300, 700, 1500, 3000]) {
+    const now = run.strideAt(x, level + up);
+    assert.ok(now < last);
+    last = now;
+  }
+  assert.ok(run.strideAt(x, level) > 1.5 * run.strideAt(x, level + 2000));
+  // The same throw into the sky lasts as long and goes as high with it as without.
+  const flight = (swoop) => {
+    const r = new Run({ ...SWING, swoop }, 3);
+    Object.assign(r, { opening: false, x: 4000, y: r.land.levelAt(4000) + 900, vx: 5000, vy: 1500 });
+    const from = r.y;
+    let top = 0;
+    while (r.y > from - 100) { r.step(); top = Math.max(top, r.y - from); }
+    return [r.time, top];
+  };
+  const [time, top] = flight(SWING.swoop), [plainTime, plainTop] = flight(null);
+  assert.ok(Math.abs(time - plainTime) < 0.03 && Math.abs(top - plainTop) < 12);
+});
+
+test('Swing: a skip pops up, a swing and a throw leave low', () => {
+  const tops = { skip: [], good: [], blow: [] };
+  for (let seed = 1; seed <= 10; seed++) {
+    let by = '', top = 0;
+    play(SWING, seed, MOVES.mixed(), { thumb: 0.02, maxTime: 40, watch: (r) => {
+      r.tell ??= (event) => { if (event === 'skip' || event === 'blow' || (event === 'good' && !r.skipped)) [by, top] = [event, 0]; };
+      if (!by) return;
+      top = Math.max(top, r.height);
+      if (r.vy < 0 && !r.hooked) { tops[by].push(top); by = ''; }
+    } });
+  }
+  const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  assert.ok(tops.blow.length > 40 && tops.good.length > 40 && tops.skip.length > 20);
+  assert.ok(middle(tops.skip) > 1.3 * middle(tops.good) && middle(tops.skip) > 1.3 * middle(tops.blow), Object.values(tops).map(middle).join());
+});
+
+test('Swing: a throw pays by the height it uses up, and from low down not at all', () => {
+  const kick = (peak) => {
+    const run = new Run(SWING, 2);
+    Object.assign(run, { opening: false, x: 4000, y: run.land.ground(4000) + BALL + 1, vx: 5000, vy: -2500, slung: true, armed: false });
+    run.peak = run.y - run.land.levelAt(4000) + peak;
+    const { speed } = run;
+    run.held = true;
+    run.touch();
+    if (run.skid > 0) run.skip();
+    return run.speed - speed;
+  };
+  assert.ok(kick(400) === kick(0));
+  assert.ok(kick(1300) > kick(400) + 300 && kick(1800) > kick(1300) + 300);
+});
+
+test('Swing: nothing holds the ball to the land', () => {
+  let longest = 0, touches = 0;
+  for (const thumb of [MOVES.skips(), MOVES.mixed(), { hold: () => false, go: () => true }]) for (let seed = 1; seed <= 8; seed++) {
+    let since = 0;
+    play(SWING, seed, thumb, { thumb: 0.05, maxTime: 40, watch: (r) => {
+      if (r.height > BALL + 2) since = 0; else { since += STEP; touches++; }
+      longest = Math.max(longest, since);
+    } });
+  }
+  assert.ok(touches > 0 && longest < 0.1, `${longest}`);
+});
+
+test('Swing: odd thumbs never stall the ball, and drumming on the screen does not pay', () => {
+  const good = moves('mixed');
+  for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 6; seed++) {
+    let slow = 0, most = 0;
+    const run = play(SWING, seed, thumb, { thumb: 0.03, maxTime: 30, watch: (r) => { slow = r.dash < 900 ? slow + STEP : 0; most = Math.max(most, slow); } });
+    assert.ok(most < 0.5 && Number.isFinite(run.x + run.y), `${name} ${seed}: ${most}`);
+  }
+  assert.ok(total(SWING, SLOPPY.mashing, { maxTime: 40 }, (r) => r.x / r.time) < good.speed * 0.8);
 });

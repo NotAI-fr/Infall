@@ -157,6 +157,18 @@ export const FEEL = {
   skipUp: 1600, // upward speed of a skip there, seen from the land
   heaviness: 0, // the extra weight while you hold, as a multiple of gravity
   shapely: 0, // above 0, hills that stretch with your speed also grow taller, so they stay slopes
+  swingPace: 0, // pace a good low swing adds, each on top of the last, several times as much for the latest hold as for the safest; 0 goes by paceSafe and paceEdge
+  swingCarry: 0, // and up to this many times more on top if you come in fast: it keeps what a kick gave, which fades otherwise
+  rises: null, // [the most a low swing or a throw may rise at any speed, and a skip]
+  swingFull: 1, // the pace that the latest swings alone can build up to there, half of it for the safest; past it you need the speed of a kick
+  swingExtra: 1.3, // which begins at this many times cruising speed
+  movePoints: 0, // points for any good move, times pace; 0 pays by how late the hold was, and skips the most
+  throwFall: null, // [the fall that starts to pay, the one that pays in full]; null goes by throwHit
+  skipAngle: 0, // the angle a skip leaves at, where it is not cutAngle,
+  throwAngle: 0, // that of a skip out of the hardest throw,
+  skipFull: 1, // and the pace that skips without a throw can build up to there
+  swoop: null, // [how much land it covers right at the land, high up, both as a multiple, and the height over which that changes]
+  glance: 0, // radians: a touch without a hold bounces off at once, this steep, and a late hold still skips; 0 skids along the land
   signs: false, // a skip, a throw into one and a miss each show in their own way, and the rope only shows while it pulls
   steepThrow: false, // a fall steeper than a dive stays as steep when you hold
   clean: false, // one gravity off the rope, no turning by itself, and a skip that leaves the land at once
@@ -173,6 +185,7 @@ export const FEEL = {
   slingRest: 0.42, // a throw needs one pause this long among the last three holds, so drumming is none
   slingEarly: 0, // how early a tap counts after letting go on the way down
   missAir: 0, // seconds in the air after a miss, at least
+  posts: false, // draw.js: posts and bold marks on the land, which show the speed
   spot: false, // plain.js: the shadow of the ball lies where it will land
   windFull: 15000, // speed at which the wind is seen and heard at its fullest
   curveLift: 0, // the strength of the lift
@@ -195,6 +208,8 @@ export const FEEL = {
   viewHigh: 4200, // and high up
   ahead: 0.45, // seconds of travel that always show in front of the ball in flight
   leadTime: 0.5, // the same right after a burst, which the camera makes good by moving, not by zooming out
+  ballAt: 0.18, // where the ball is across the screen, as a share, when the camera is at ease
+  viewMost: 1e9, // never wider than this, whatever the speed
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
 };
 
@@ -254,6 +269,22 @@ export const VERSIONS = {
   // Fire without what stood in its way: a view that never changes scale, the
   // shadow for the skip spots, one steady timing, and a miss that costs a stage.
   Fixed: FIXED,
+  // Fire's flights and rope, with three moves that each leave the ball where
+  // another one is best: a low swing builds pace, a skip kicks it up, a throw
+  // turns that height back into speed.
+  Swing: {
+    // speed: faster low down than high up, on the same flights
+    swoop: [1.35, 0.8, 900], topSpeed: 2600, cool: 0.03, fire: [0.5, 1, 1.35], fastest: 9500, traceRate: 60,
+    // low swing: leaves low, and each good one builds on the last, most when it carries on a kick
+    cutAngle: 12, rises: [420, 800], swingPace: 0.17, swingCarry: 3, swingExtra: 1.45, swingKeeps: true,
+    // skip: an instant kick that pops it up
+    skipAngle: 17, skipKick: 600, skipSurge: 300, skipPace: 0.09, skipFull: 0.8, skipPoints: [0, 1], movePoints: 14,
+    // throw: pays by the height it uses up, and leaves flat
+    throwAngle: 4, throwFall: [800, 1700], throwPay: 1, throwKick: 1300, throwBoost: 0.15, spill: -40,
+    // presses count a little early and a little late, and nothing holds the ball down
+    skipEarly: 0.12, skipLate: 0.10, skipTight: 1, slingEarly: 0.24, glance: 0.2, tumbleKeeps: 0.5, missAir: 0.7,
+    viewHigh: 3000, ahead: 0.34, viewMost: 3400, leadTime: 0.38, ballAt: 0.25, signs: true, spot: true, posts: true,
+  },
   Mix: {}, // Old Fire again, with SWITCHES on top
   Weight: {
     ...PLAINFIRE, heaviness: 7, heavier: 0.4, rest: 0.85, paceSpeed: 2300, skipKick: 550, skipPoints: [0.25, 3], surge: 300, edgeSurge: 900, skipSurge: 500,
@@ -285,9 +316,9 @@ export function numbers(name, on = {}) {
   return base;
 }
 
-export const SHOWN = ['Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Swing']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.0 - 2026-12-26
+
+- New version `Swing`, built on Fire and the only one on the page: low swing, skip and throw each leave the ball where another move is best
+- Low swings build on each other, more the later the hold. A skip pops up. A throw turns height into speed
+- Speed rises towards the land and eases with height, without changing how long the ball flies
+- The view stays closer, and the ball sits further in, so its trail shows
+- A touch without a tap bounces off at once instead of sliding, and costs half the pace instead of all of it. Taps count a little earlier and later, and the timing no longer tightens
+- The lit grass is gone: the ball's shadow turns white while a tap skips. Skip, throw and miss each have their own sign
+- Posts and marks in the land show the speed
+- The awakening grows with speed again: orange drags one strand and lights the land, gold adds a second and lightning to the ground, blue a third with rays, and each stage makes the world darker. Reaching one pulls the light in, blows it out and spreads the new dark from the ball
+
 ## 0.34.0 - 2026-12-26
 
 - Fire is back on the page as the only version, exactly as it was in 0.15.0

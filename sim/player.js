@@ -53,6 +53,29 @@ export const tapping = {
   hold: (r, off) => r.skid > 0 || (r.landing(0.15)?.time ?? 1) <= 0.02 - off,
   go: (r, held) => (r.dug || r.skipped ? held > 0.06 : after(0.12)(r)),
 };
+// The three moves of Swing, each alone and the way they are meant: a throw from
+// high up, a swing when low, a skip in between. Every call gives a fresh thumb.
+const touching = (r, off) => (r.skid > 0 ? r.window.late - r.skid >= off - 0.01 : (r.landing(0.2)?.time ?? 1) <= 0.01 - off);
+const swinging = (r, off) => r.vy < 0 && untilLand(r) < 0.16 + off;
+const mover = (pick) => () => {
+  let throwing = false;
+  return {
+    hold: (r, off) => {
+      const move = throwing ? 'skip' : pick(r);
+      if (move === 'throw') return (throwing = true);
+      if (move === 'swing') return swinging(r, off);
+      if (!touching(r, off)) return false;
+      throwing = false;
+      return true;
+    },
+    go: (r, held) => (throwing && r.hooked && r.lowest < 0 ? held > 0.14 : r.skipped ? held > 0.07 : after(0.12)(r)),
+  };
+};
+export const MOVES = {
+  skips: mover(() => 'skip'),
+  swings: mover(() => 'swing'),
+  mixed: mover((r) => (r.vy < 0 && r.height > 950 && r.peak - (r.y - r.land.levelAt(r.x)) < 250 ? 'throw' : r.peak < 900 ? 'swing' : 'skip')),
+};
 // The odd things thumbs do.
 export const SLOPPY = {
   'very early hold': { hold: (r) => r.vy < 0, go: after(0.12) },
