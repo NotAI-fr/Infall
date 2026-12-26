@@ -1,7 +1,7 @@
 // Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
-import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse } from './ball.js';
+import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -125,6 +125,7 @@ export function resetView(run) {
 export const jolt = (size) => { shake = size; };
 // The bottom of a swing on the edge: the land bursts up behind the ball.
 export function razor(run, edge) {
+  crack(run, 0.4 + 0.4 * edge);
   hit = edge;
   shake = 5 + 7 * edge;
   for (let i = 0; i < 14; i++) {
@@ -144,6 +145,7 @@ export function glint(run, edge) {
 
 // A skip: the land splashes up to both sides of the ball, like water off a stone.
 export function skip(run, chain) {
+  crack(run, 0.35);
   hit = 1;
   punch = 0.8 + 0.6 * chain;
   shake = 9;
@@ -157,6 +159,7 @@ export function skip(run, chain) {
 }
 // A skip out of a throw: more earth, and the ball flares.
 export function blow(run, hard) {
+  crack(run, 0.7 + 0.3 * hard);
   rippleSize = 1.8 + hard;
   shake = 9 + 6 * hard;
   punch = 1.2 + 0.6 * hard;
@@ -308,14 +311,13 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
-  drawGlow(g, { w, k, left, x, sx, sy, ground: (wx) => course.ground(wx) });
+  drawGlow(g, { w, k, left, dt, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
   const coming = !(run.held || run.skid > 0 || run.vy > 300);
   const spot = state === 'play' && coming ? run.landing(f.steep ? 1.1 : 0.7) : null;
   if (state === 'play') drawSkip(run, f.spot ? null : spot, course, k, sx, sy);
-  if (f.spot && state !== 'dead') drawShadow(run, x, y, k, sx, sy);
   drawWind(run, k, left);
 
   const bx = sx(x);
@@ -328,9 +330,10 @@ export function draw(run, x, y, dt, state, best) {
   drawShatter(g, dt);
   if (fear > 0.01) drawChaser(run, bx);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
-  drawHit(bx, by, base - (level + course.hillAt(x)) * k);
+  drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
+  if (f.spot && state !== 'dead') drawShadow(run, x, y, dt, k, sx, sy); // over everything: it says when to tap
 
   drawText(run, state, best);
 }
@@ -445,16 +448,26 @@ function drawMarks(run, left, right, k, sx, sy) {
   }
   g.fill();
 }
-// Always straight under the ball: wide and faint from high up, small and dense
-// near the land. White while a tap skips.
-function drawShadow(run, x, y, k, sx, sy) {
+// Always straight under the ball: a thin quiet line from high up that closes in
+// as the land comes near. While a tap skips it snaps to a thick white bar.
+// Dark all round, so it stands out from any land and any light.
+let ready = 0; // 1 while a tap skips, eased so it pops
+function drawShadow(run, x, y, dt, k, sx, sy) {
   const up = Math.max(0, y - run.land.ground(x) - BALL), near = Math.exp(-up / 700);
   const now = run.skid > 0 || run.armed || (!run.hooked && run.vy < 0 && up < 1600 && run.landing(run.window.early));
-  const half = (now ? 1.5 : 1.3 + 3 * (1 - near)) * BALL;
-  g.strokeStyle = now ? WHITE : color[7];
-  g.globalAlpha = now ? 1 : 0.25 + 0.6 * near;
-  g.lineWidth = now ? 7 : 3 + 3 * near;
+  ready = now ? Math.min(1, ready + dt / 0.05) : 0;
+  const half = now ? (2.4 - 0.6 * ready) * BALL : (1.3 + 3 * (1 - near)) * BALL;
+  const thick = now ? 8 : 2 + 1.5 * near;
+  g.lineCap = 'round';
+  g.strokeStyle = '#000';
+  g.globalAlpha = now ? 0.9 : 0.25 + 0.4 * near;
+  g.lineWidth = thick + (now ? 6 : 3);
   surface(run.land, x - half, x + half, k, sx, sy);
+  g.strokeStyle = WHITE;
+  g.globalAlpha = now ? 1 : 0.35 + 0.35 * near;
+  g.lineWidth = thick;
+  surface(run.land, x - half, x + half, k, sx, sy);
+  g.lineCap = 'butt';
   g.globalAlpha = 1;
 }
 // Heavy: it drops, and no rope holds it yet.
@@ -511,14 +524,14 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
 
 // A swing on the edge: the land flashes where you passed it, and the release
 // leaves a flat streak. Both thin, so they never cover the way ahead.
-function drawHit(bx, by, ground) {
+function drawHit(bx, by, ground, signs) {
   if (hit > 0.05) {
     g.fillStyle = color[7];
     g.globalAlpha = Math.min(1, hit * 1.2);
     const long = w * 0.5 * hit;
     g.beginPath();
     g.moveTo(bx - long, ground);
-    g.lineTo(bx + long * 0.3, ground - 2);
+    g.lineTo(bx + (signs ? -w * 0.05 : long * 0.3), ground - 2);
     g.lineTo(bx - long, ground + 5 * hit);
     g.fill();
   }
@@ -554,9 +567,9 @@ function drawSkip(run, spot, course, k, sx, sy) {
     const t = ripple / 0.5, big = run.feel.signs ? rippleSize : 1;
     g.strokeStyle = big > 1 ? HEAT[Math.max(0, run.stage - 1)] : WHITE; // a throw that paid runs further, in the colour of the fire
     g.lineWidth = (big > 1 ? 6 : 5) * (1 - t);
-    for (const side of [-1, 1]) {
-      // Ahead it runs away from the ball, or a fast one would outrun it.
-      const at = rippleX + (side > 0 && run.feel.signs ? run.dash * ripple : 0) + side * 1400 * big * t;
+    // Only behind the ball where the shadow shows the next skip: ahead it would look like that.
+    for (const side of run.feel.spot ? [-1] : [-1, 1]) {
+      const at = rippleX + side * 1400 * big * t;
       surface(course, at - 260 * big, at + 260 * big, k, sx, sy, 60 * (1 - t) * k);
     }
   }
