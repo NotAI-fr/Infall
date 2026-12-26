@@ -108,6 +108,16 @@ export const FEEL = {
   floorRise: 2600, // upward speed, at the least, coming out of the new floor's ground
   floorSpeed: 120, // cruising speed added per floor
 
+  // Break: a floor ends in a bowl under a cracked ceiling. Holding on to the end
+  // of a swing there throws you up, and through if the ball burns hot enough. If not,
+  // the ceiling holds but cracks, and asks for one stage less.
+  // first, floor, again: distance to the bowl from the start, on later floors, and after a missed one
+  // bowl: how many seconds it lasts. deep: how far it goes down. roof: height of the ceiling over the valleys
+  // stage: the light the ball needs on each floor, 1 to 3. throwTo: degrees at which the rope throws
+  // tall, wave: height and length of the hills: [first floor, change per floor, the furthest it goes]
+  breaks: null,
+  shortCost: 0.35, // share of the pace lost by a throw that does not get through
+
   // Chase: a front follows and ends the run when it reaches you.
   chase: null, // [its speed at the start, added per second, the most]
   chaseStart: 7000, // how far behind it begins
@@ -148,15 +158,20 @@ const LOW = { // hold and let go, nothing else
   startSpeed: 5600, topSpeed: 3520, paceSpeed: 3840, gravity: 4864, fallWeight: 2, heavier: 1, diveWeight: 5,
   ropeGrip: 13440, ropeMax: 3200, cutAngle: 17, surge: 1500, edgeSurge: 3250, rest: 0.9,
 };
+// The same bounce at every pace, but the faster you are, the more land each
+// one covers. Only late holds lead past full pace.
+// The base is David's own slider settings of 0.24.0, with a gentler turn
+// upward (cutAngle was 16.15, bend 1.3, rest 0.9). Taps near the land keep it gliding.
+const RUSH = {
+  ...LOW, startSpeed: 6160, topSpeed: 3872, paceSpeed: 4224, gravity: 5350, ropeGrip: 14045, ropeMax: 3705,
+  surge: 1650, edgeSurge: 3575, viewWide: 3366, cutAngle: 13.6, bend: 0.65, rest: 0.82, tapTime: 0.14,
+  rush: true, stride: 0.8, graze: true, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35, cool: 0.03, fullPace: 1, wakes: [0.35, 0.8, 1.35],
+};
 export const VERSIONS = {
-  // The same bounce at every pace, but the faster you are, the more land each
-  // one covers. Only late holds lead past full pace.
-  // The base is David's own slider settings of 0.24.0, with a gentler turn
-  // upward (cutAngle was 16.15, bend 1.3, rest 0.9). Taps near the land keep it gliding.
-  Rush: {
-    ...LOW, startSpeed: 6160, topSpeed: 3872, paceSpeed: 4224, gravity: 5350, ropeGrip: 14045, ropeMax: 3705,
-    surge: 1650, edgeSurge: 3575, viewWide: 3366, cutAngle: 13.6, bend: 0.65, rest: 0.82, tapTime: 0.14,
-    rush: true, stride: 0.8, graze: true, paceEdge: 1.8, paceCurve: 2, paceStep: 0.35, cool: 0.03, fullPace: 1, wakes: [0.35, 0.8, 1.35],
+  Rush: RUSH,
+  Break: { // Rush with a goal: every floor ends in a bowl under a cracked ceiling
+    ...RUSH, floorSpeed: 330,
+    breaks: { first: 300000, floor: 340000, again: 120000, bowl: 3.2, deep: 800, roof: 2400, stage: [1, 2, 2, 3], throwTo: 48, tall: [0.6, 0.1, 1.1], wave: [1.15, 0.05, 0.9] },
   },
   Low: LOW, // what David tuned; leave it alone
   Core: { // shallow, tap; steep, swing
@@ -169,7 +184,7 @@ export const VERSIONS = {
   Fire: {}, // exactly 0.15.0
 };
 
-export const SHOWN = ['Rush', 'Low', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Rush', 'Break', 'Low', 'Drops', 'Fire']; // the buttons between runs, the first one on at the start
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

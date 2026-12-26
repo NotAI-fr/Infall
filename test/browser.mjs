@@ -10,7 +10,7 @@ const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
 const version = process.env.VERSION || 'Rush'; // and which version
-const bare = ['Rush', 'Low'].includes(version); // no looks, skips or fire
+const bare = ['Rush', 'Break', 'Low'].includes(version); // no looks, skips or fire
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -140,7 +140,7 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > ({ Rush: 0.11, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it, and David chose the close view of Rush
+  assert.ok(result.flight.secondsAhead > ({ Rush: 0.11, Break: 0.11, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it, and David chose the close view of Rush
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
