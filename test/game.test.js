@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
 import { SWING as SAVED } from '../versions/0.35.0-swing.js';
+import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, skipping, SLOPPY, MOVES } from '../sim/player.js';
@@ -1161,4 +1162,71 @@ test('Swing: the version David likes moves exactly as it did', () => {
   let seconds = 0;
   for (let seed = 1; seed <= 12; seed++) { const marks = path(seed); seconds += marks.length; digest.update(marks.join('\n')); }
   assert.deepEqual([seconds, digest.digest('hex').slice(0, 16)], [415, 'cd965efd76773609']);
+});
+
+// The combo
+
+const combos = (name, thumb) => { // average level, and the highest
+  let sum = 0, steps = 0, best = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const combo = new Combo();
+    play(SWING, seed, MOVES[name](), { thumb, maxTime: 45, watch: (r) => { r.tell ??= (e, v) => combo.hear(e, v, r); sum += combo.level; steps++; } });
+    best = Math.max(best, combo.best);
+  }
+  return [sum / steps, best];
+};
+const fake = (over) => ({ time: 0, kick: 1, skipped: false, ...over });
+
+test('combo: it changes nothing about a run', () => {
+  const path = (listen) => {
+    const out = [], combo = new Combo();
+    const run = new Run(SWING, 4), thumb = MOVES.mixed();
+    if (listen) { run.combo = combo; run.tell = (e, v) => combo.hear(e, v, Object.freeze({ time: run.time, kick: run.kick, skipped: run.skipped })); }
+    let since = 0;
+    run.press();
+    run.release();
+    while (!run.dead && run.time < 30) {
+      since += STEP;
+      if (!run.opening && (run.held ? thumb.go(run, since) : !run.hooked && thumb.hold(run, 0))) { if (run.held) run.release(); else run.press(); since = 0; }
+      run.step();
+      out.push(run.x, run.y, run.pace, run.score);
+    }
+    if (listen) assert.ok(combo.best >= 2, 'it did hear something');
+    return out;
+  };
+  assert.deepEqual(path(true), path(false));
+});
+
+test('combo: mixing moves builds it, the same move barely, tapping hardly at all, also with a sloppy thumb', () => {
+  for (const thumb of [0.02, 0.05]) {
+    const [mixed, top] = combos('mixed', thumb), [swings] = combos('swings', thumb), [skips, most] = combos('skips', thumb);
+    assert.ok(mixed > swings * (thumb > 0.03 ? 1.1 : 1.3) && /* a sloppy swing now and then becomes a skip, which is mixing */ swings > skips * 1.3, `${mixed} ${swings} ${skips}`);
+    assert.ok(top === 5 && most <= 2, `${top} ${most}`);
+  }
+});
+
+test('combo: quick skips in a row count as a chain, and hit harder each time', () => {
+  const run = (gap) => { const combo = new Combo(), hits = []; for (let i = 1; i <= 5; i++) hits.push(combo.hear('skip', 0.5, fake({ time: i * gap })).hit); return [combo, hits]; };
+  const [quick, hits] = run(0.7), [slow, taps] = run(1.8);
+  assert.ok(quick.level >= 2 && slow.level === 0);
+  assert.ok(hits[2] > hits[1] && hits[2] >= 0.95 && hits[1] > 3 * taps[1]);
+});
+
+test('combo: a bigger throw hits harder, only a miss breaks it, and time does not', () => {
+  const link = (kick) => { const combo = new Combo(); combo.hear('good', 0.4, fake()); return combo.hear('skip', 0.5, fake({ time: 5, kick })).hit; };
+  assert.ok(link(2) > link(1.3) && link(1.3) > link(1));
+  const combo = new Combo();
+  let note = -1;
+  for (let i = 0; i < 20; i++) {
+    combo.hear(i % 2 ? 'good' : 'skip', 0.4, fake({ time: i * 90 }));
+    assert.ok(combo.note >= note && combo.fill >= 0 && combo.fill <= 1);
+    note = combo.note;
+  }
+  const { level } = combo;
+  assert.ok(level >= 4 && note > 12);
+  for (const event of ['slip', 'cut', 'hook', 'cool', 'bottom']) assert.equal(combo.hear(event, 1, fake({ time: 9999 })), null);
+  assert.equal(combo.level, level);
+  assert.ok(combo.hear('tumble', 1, fake()).lost > 0.6);
+  assert.deepEqual([combo.level, combo.fill, combo.links], [0, 0, 0]);
+  assert.equal(combo.hear('scrape', 1, fake()), null, 'nothing left to break');
 });

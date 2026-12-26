@@ -169,6 +169,7 @@ export const FEEL = {
   skipFull: 1, // and the pace that skips without a throw can build up to there
   swoop: null, // [how much land it covers right at the land, high up, both as a multiple, and the height over which that changes]
   glance: 0, // radians: a touch without a hold bounces off at once, this steep, and a late hold still skips; 0 skids along the land
+  combo: false, // linked moves build a combo, see combo.js: heard and seen, without any effect on the run
   signs: false, // a skip, a throw into one and a miss each show in their own way, and the rope only shows while it pulls
   steepThrow: false, // a fall steeper than a dive stays as steep when you hold
   clean: false, // one gravity off the rope, no turning by itself, and a skip that leaves the land at once
@@ -283,7 +284,7 @@ export const VERSIONS = {
     throwAngle: 4, throwFall: [800, 1700], throwPay: 1, throwKick: 1300, throwBoost: 0.15, spill: -40,
     // presses count a little early and a little late, and nothing holds the ball down
     skipEarly: 0.12, skipLate: 0.10, skipTight: 1, slingEarly: 0.24, glance: 0.2, tumbleKeeps: 0.5, missAir: 0.7,
-    viewHigh: 3000, ahead: 0.34, viewMost: 3400, leadTime: 0.38, ballAt: 0.25, signs: true, spot: true, posts: true,
+    viewHigh: 3000, ahead: 0.34, viewMost: 3400, leadTime: 0.38, ballAt: 0.25, combo: true, signs: true, spot: true, posts: true,
   },
   Mix: {}, // Old Fire again, with SWITCHES on top
   Weight: {

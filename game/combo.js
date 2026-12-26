@@ -1,0 +1,70 @@
+// The combo: how well you link moves. It only listens to a run. Nothing in here
+// changes speed, movement or points, and a test holds it to that.
+// Three moves count: a good low swing, a skip, and a throw into a skip. A
+// different move than the last one builds it, and so do skips in quick
+// succession, which only happen low over the land. The same move again builds
+// it a little, plain tapping hardly at all. No timer: only a miss breaks it.
+
+const STEPS = [3, 7, 12, 19, 28]; // what it takes to reach each level
+const AGAIN = { swing: 0.3, skip: 0.1, throw: 0.5 }; // the same move once more, against 1 for another one
+const QUICK = [0.7, 1.15]; // seconds between two touches that count as quickest, and as not quick at all
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36]; // half tones above the lowest note
+
+const MISSES = ['tumble', 'scrape', 'crash'];
+const share = (v) => Math.min(1, Math.max(0, v));
+
+export class Combo {
+  constructor() {
+    this.links = 0; // in a row
+    this.best = 0; // highest level so far
+    this.reset();
+  }
+
+  reset() {
+    this.sum = 0;
+    this.links = 0;
+    this.level = 0; // 0 to 5
+    this.fill = 0; // 0 to 1, on the way to the next level
+    this.rose = false; // the last link reached a new level
+    this.move = ''; // swing, skip or throw
+    this.touched = -9; // when the last skip was
+    this.quick = 0; // quick skips in a row
+  }
+
+  // The note of the last link, in half tones. It climbs with the combo.
+  get note() { return SCALE[Math.min(SCALE.length - 1, Math.floor((this.sum / STEPS.at(-1)) * (SCALE.length - 1)))]; }
+
+  // Takes what a run reports. Returns { hit: 0 to 1 } for a link,
+  // { lost: 0 to 1 } when something broke, and otherwise null.
+  hear(event, strength, run) {
+    if (MISSES.includes(event)) {
+      const { level, fill } = this;
+      this.reset();
+      return level || fill ? { lost: (level + fill) / (STEPS.length + 1) } : null;
+    }
+    if (event === 'skip') {
+      const blow = share(run.kick - 1), move = blow > 0 ? 'throw' : 'skip';
+      const quick = share((QUICK[1] - (run.time - this.touched)) / (QUICK[1] - QUICK[0]));
+      this.quick = quick > 0 ? this.quick + quick : 0;
+      this.touched = run.time;
+      return this.link(move, 0.45 * blow + 0.4 * Math.min(3, this.quick), quick);
+    }
+    if (event === 'good' && !run.skipped) return this.link('swing', 0.5 * strength, 0);
+    return null;
+  }
+
+  link(move, power, quick) {
+    const fresh = this.move ? Math.max(move === this.move ? AGAIN[move] : 1, quick) : 0.5;
+    const worth = fresh * (1 + power);
+    this.move = move;
+    this.links++;
+    this.sum += worth;
+    const was = this.level;
+    while (this.level < STEPS.length && this.sum >= STEPS[this.level]) this.level++;
+    this.rose = this.level > was;
+    this.best = Math.max(this.best, this.level);
+    const from = this.level ? STEPS[this.level - 1] : 0, to = STEPS[this.level];
+    this.fill = to ? (this.sum - from) / (to - from) : 1;
+    return { hit: share(fresh * (0.4 + power)) };
+  }
+}
