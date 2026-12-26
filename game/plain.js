@@ -9,12 +9,12 @@ const BALL_AT = 0.17; // place of the ball, as a share of the width
 const BAND = 1100; // width of a light and a dark band in the land
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-// Sky, distant hills, land, bands in the land.
+// Sky, distant hills, land, bands in the land, stones at the camera.
 const COLORS = {
-  dunes: ['#e2734f', '#c65a45', '#3a1426', '#56213a'],
-  canyon: ['#2f7f86', '#256a72', '#33140f', '#522319'],
-  peaks: ['#7a4a86', '#653a74', '#1d1033', '#33204f'],
-  descent: ['#1b4f68', '#153f56', '#040c1a', '#10263c'],
+  dunes: ['#e2734f', '#c65a45', '#3a1426', '#56213a', '#1c0812'],
+  canyon: ['#2f7f86', '#256a72', '#33140f', '#522319', '#190806'],
+  peaks: ['#7a4a86', '#653a74', '#1d1033', '#33204f', '#0c0619'],
+  descent: ['#1b4f68', '#153f56', '#040c1a', '#10263c', '#010409'],
 };
 for (const name in COLORS) COLORS[name] = COLORS[name].map(rgb);
 const WHITE = '#fff';
@@ -29,7 +29,7 @@ let color = [];
 export const seen = { wide: 0, ahead: 0 };
 
 // Earth thrown up by a close swing, reused so nothing is created during play.
-const bits = Array.from({ length: 24 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
+const bits = Array.from({ length: 70 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0 }));
 let bitAt = 0;
 
 export function resize() {
@@ -51,11 +51,60 @@ export function resetView() {
 }
 export function jolt() { /* the view stands still */ }
 export function glint(run, edge) { glow = 0.5 + 0.5 * edge; }
-export function razor(run, edge) {
-  for (let i = 0; i < 8 + 10 * edge; i++) {
+function throwEarth(run, count, up) {
+  for (let i = 0; i < count; i++) {
     const b = bits[bitAt];
     bitAt = (bitAt + 1) % bits.length;
-    Object.assign(b, { x: run.x, y: run.y - run.height + 10, vx: run.vx * (0.2 + 0.5 * Math.random()), vy: 300 + 1300 * edge * Math.random(), life: 0.5 });
+    Object.assign(b, { x: run.x, y: run.y - run.height + 10, vx: run.dash * (0.2 + 0.6 * Math.random()), vy: 300 + up * Math.random(), life: 0.5 });
+  }
+}
+export function razor(run, edge) { throwEarth(run, 8 + 10 * edge, 1300 * edge); }
+export function scrape(run) { throwEarth(run, 40, 3200); }
+
+const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+// Everything here stands still in the world and is drawn as long as it moves
+// in one exposure, so it shows the true speed at any frame rate.
+const EXPOSURE = 0.012; // seconds
+const NEAR = 2.1; // how much faster than the land the shapes right at the camera pass
+function posts(run, left, right, sx, sy) {
+  const gap = 3700, smear = run.dash * EXPOSURE;
+  g.fillStyle = color[2];
+  g.globalAlpha = 0.4; // behind the ball, not in its way
+  for (let n = Math.ceil((left - 300) / gap); n * gap < right; n++) {
+    const x = n * gap, tall = 520 + 260 * hash(n), y = run.land.ground(x) - 30;
+    g.fillRect(sx(x), sy(y + tall), (34 + smear) * k, tall * k);
+  }
+  g.globalAlpha = 1;
+}
+function air(run, left, right, level, sx, sy) {
+  const much = Math.min(1, Math.max(0, (run.dash - 6500) / 8000)); // none until you are fast
+  if (!much) return;
+  const cell = 420, long = run.dash * 0.035;
+  g.strokeStyle = WHITE;
+  g.lineWidth = 1 + much;
+  g.globalAlpha = 0.18 + 0.35 * much;
+  g.beginPath();
+  for (let n = Math.floor((left - long) / cell); n * cell < right; n++) {
+    if (hash(n) > much) continue;
+    const x = (n + hash(n + 0.3)) * cell, y = sy(level + 250 + 3300 * hash(n + 0.7));
+    g.moveTo(sx(x), y);
+    g.lineTo(sx(x + long * (0.5 + hash(n + 0.9))), y);
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+}
+// Dark stones along the lower edge, closer than the land.
+function closeBy(run, left) {
+  const gap = 620, shift = left * k * NEAR, smear = run.dash * k * NEAR * EXPOSURE;
+  g.fillStyle = color[4];
+  for (let n = Math.floor((shift - 200) / gap); n * gap - shift < w; n++) {
+    const x = (n + 0.5 * hash(n)) * gap - shift, tall = h * (0.05 + 0.07 * hash(n + 0.4)), wide = 50 + 60 * hash(n + 0.8);
+    g.beginPath();
+    g.moveTo(x, h);
+    g.quadraticCurveTo(x + wide * 0.2, h - tall, x + wide * 0.45, h - tall);
+    g.lineTo(x + wide * 0.55 + smear, h - tall);
+    g.quadraticCurveTo(x + wide * 0.9 + smear, h - tall, x + wide + smear, h);
+    g.fill();
   }
 }
 
@@ -83,7 +132,7 @@ export function draw(run, x, y, dt, state, best) {
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base + down - (wy - level) * k;
   seen.wide = w / k;
-  seen.ahead = (right - x) / Math.max(300, run.vx);
+  seen.ahead = (right - x) / Math.max(300, run.dash);
   g.setTransform(detail, 0, 0, detail, 0, 0);
 
   g.fillStyle = color[0];
@@ -97,6 +146,12 @@ export function draw(run, x, y, dt, state, best) {
   }
   g.lineTo(w + 12, h);
   g.fill();
+
+  const { rush } = run.feel;
+  if (rush) {
+    air(run, left, right, level, sx, sy);
+    posts(run, left, right, sx, sy);
+  }
 
   // The land: even bands that follow its surface show how fast it passes.
   land.build(right + 600);
@@ -114,7 +169,9 @@ export function draw(run, x, y, dt, state, best) {
   g.fillStyle = color[2];
   strip(left, right + step, 0);
   g.fillStyle = color[3];
-  for (let n = Math.floor(left / (2 * BAND)); n * 2 * BAND < right; n++) strip(n * 2 * BAND, (n * 2 + 1) * BAND, 70);
+  const band = rush ? 1.7 * BAND : BAND;
+  for (let n = Math.floor(left / (2 * band)); n * 2 * band < right; n++) strip(n * 2 * band, (n * 2 + 1) * band, 70);
+  if (rush) closeBy(run, left);
 
   drawScorch(g, k, sx, sy, (wx) => land.ground(wx));
 
@@ -128,6 +185,8 @@ export function draw(run, x, y, dt, state, best) {
   g.fill();
   g.globalAlpha = 1;
 
+  // Skimming tears up the land, more the closer and faster you are.
+  if (rush && state === 'play' && gap < 160) throwEarth(run, 1 + Math.round((run.dash / 5000) * (1 - gap / 160)), 200 + run.dash * 0.12);
   g.fillStyle = color[3];
   for (const b of bits) {
     if (b.life <= 0) continue;

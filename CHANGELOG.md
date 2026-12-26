@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.24.0 - 2026-12-26
+
+- Low now has the numbers David tuned himself, saved in `versions/0.22.0-low.js`. They are the new 100 of the sliders
+- Rush, the new default: the same bounce as Low, with the same height and beat at every pace. The faster you are, the more land each swing covers, up to about 4.5 screens a second. Late, low holds are what gets you there
+- In Rush a hold that comes too late scrapes along the land and costs half the pace. It ends the run only when there is little pace left
+- Rush shows its speed: faint posts, dark stones at the camera, wind lines and spray that come with speed, and wind that is louder near the land
+- Fixed in Low: at high speed the rope was measured too coarsely, so well-timed holds could hit the land
+- Core is off the page and stays in the code
+
 ## 0.23.0 - 2026-12-26
 
 - A new ball: a dark disc with a rim of light. The rim is dragged into the trail like in a long exposure, and a tilted ring of dust around it fills up as you get faster

@@ -113,7 +113,7 @@ test('hanging on too long costs pace, and the rope hooks again by itself', () =>
 test('exact play on the edge is fastest, and hurrying cuts does not pay', () => {
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
-    const [edge, safe, hurried] = [timed(feel.heavier ? 0.13 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
+    const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
     assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe > hurried, // in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
@@ -440,5 +440,46 @@ test('sliders: 100 changes nothing, and Low can be played at both ends of each',
       assert.ok(Object.values(feel).every((v) => typeof v !== 'number' || Number.isFinite(v)));
       assert.ok(total(feel, timed(0.2), { maxTime: 15 }, (r) => r.time) > 10, `${id} ${value}`);
     }
+  }
+});
+
+const RUSH = { ...FEEL, ...VERSIONS.Rush };
+const eye = (late) => ({ hold: (r) => r.vy < 0 && r.late > late, go: (r) => r.lowest >= 0 && r.angle > 0.12 }); // judges how close the land is
+test('Rush: starts calm, and daring gets you far faster than playing safe', () => {
+  const fastest = (thumb, from, to) => total(RUSH, thumb, { maxTime: to }, (r) => r.x) / to;
+  const start = fastest(timed(0.26), 0, 4), safe = fastest(timed(0.26), 0, 30), daring = fastest(eye(0.7), 0, 30);
+  assert.ok(safe > start * 1.2 && daring > safe * 1.4, `${start} ${safe} ${daring}`);
+});
+test('Rush: a good hold never hits the land, one that is too late costs pace before it ends the run', () => {
+  let scrapes = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const run = play(RUSH, seed, eye(0.7), { maxTime: 25, watch: (r) => { r.tell ||= (event) => { if (event === 'scrape') scrapes++; }; } });
+    assert.equal(run.dead, false);
+  }
+  assert.equal(scrapes, 0);
+  const run = new Run(RUSH, 1);
+  Object.assign(run, { opening: false, x: 4000, vx: 6000, vy: -3500, pace: 1 });
+  run.y = run.land.ground(4000) + BALL + 30;
+  run.press();
+  until(run, (r) => r.scraped);
+  assert.ok(run.scraped && !run.dead && run.pace < 0.6);
+});
+test('Rush: the same bounce as Low at every pace, only longer', () => {
+  const feel = (version, thumb) => {
+    const gaps = [], heights = [];
+    for (let seed = 1; seed <= 5; seed++) {
+      let last = 0;
+      play(version, seed, thumb, { maxTime: 30, watch: (r) => {
+        heights.push(r.height);
+        r.tell ||= (event) => { if (event === 'bottom') { if (last) gaps.push(r.time - last); last = r.time; } };
+      } });
+    }
+    const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+    return [middle(gaps), middle(heights)];
+  };
+  const [beat, height] = feel(LOW, timed(0.26));
+  for (const thumb of [timed(0.26), eye(0.4)]) {
+    const [b, h] = feel(RUSH, thumb);
+    assert.ok(Math.abs(b / beat - 1) < 0.2 && Math.abs(h / height - 1) < 0.25, `${b} ${beat} ${h} ${height}`);
   }
 });

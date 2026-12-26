@@ -13,7 +13,6 @@ import { HEAT, CORE } from './heat.js';
 const TAU = Math.PI * 2;
 const HAIRS = 21;
 const DARK = '#07040c', PALE = '#fff4e2', SCORCH = '#0b0309';
-export const WAKES = [0.3, 0.55, 0.8]; // pace of each stage where the rules have no fire
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 const half = (a, b) => `#${[1, 3, 5].map((i) => Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(b.slice(i, i + 2), 16)) / 2).toString(16).padStart(2, '0')).join('')}`;
@@ -92,8 +91,8 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
   let stage = run.stage;
   if (!run.feel.fire.length) { // nothing in the rules: the stages are only seen
     stage = level;
-    while (stage < 3 && pace >= WAKES[stage]) stage++;
-    while (stage && pace < WAKES[stage - 1] - 0.08) stage--;
+    while (stage < 3 && run.pace >= run.feel.wakes[stage]) stage++;
+    while (stage && run.pace < run.feel.wakes[stage - 1] - 0.08) stage--;
   }
   if (stage > level) gust = 1;
   if (stage < level) sputter = 1;
@@ -101,7 +100,7 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
   burn += (stage - burn) * ease(stage > burn ? 14 : 3);
   gust *= Math.exp(-dt * 2.6);
   sputter *= Math.exp(-dt * 1.6);
-  const awake = Math.min(1, burn), angle = Math.atan2(-run.vy, run.vx);
+  const awake = Math.min(1, burn), angle = Math.atan2(-run.vy, run.dash);
   tilt += (angle * 0.6 - tilt) * ease(6);
   if (playing) {
     turned += dt * (7 + 8 * pace + 7 * burn);
@@ -114,6 +113,7 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
       scarDeep[scarAt] = awake * clamp(1 - (run.height - BALL) / 330);
     }
   }
+  if (!kept) follow(x, y); // no way back yet
   const c = burn > 0.5 ? HOT[clamp(Math.round(burn) - 1, 0, 2)] : flash > 0.12 ? GOOD : COLD;
   const gone = (n) => sputter > 0.05 && hash(Math.floor(time * 20) + n * 3.7) < sputter * 0.8; // dying light flickers
   const light = Math.max(pace, awake);
