@@ -59,6 +59,8 @@ const SCARS = 80, APART = 90;
 const scarX = new Float64Array(SCARS), scarT = new Float64Array(SCARS), scarDeep = new Float32Array(SCARS);
 let scarAt = 0;
 
+export function flare() { gust = 1; } // the trail blows out behind it, as when a stage lights
+export function douse() { sputter = 1; gust = 0; } // the light goes out for a moment
 export function resetBall() {
   burn = gust = sputter = level = kept = tilt = 0;
   scarDeep.fill(0);

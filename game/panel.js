@@ -40,7 +40,7 @@ export function setupPanel(feel, resized) {
   let undo = null; // the same from before a reset
   let base = FEEL; // the numbers of this version, unchanged
   let version = '';
-  const key = () => `swing.tune.25.${version}`;
+  const key = () => `swing.tune.${version === 'Fixed' ? 31 : 25}.${version}`; // a new number when 100 means something new
   const rows = SLIDERS.map(({ id, name, min, max, needs, not = [] }) => {
     const { label, value, input } = slider('sliders', name, { id, min, max });
     input.addEventListener('input', () => {

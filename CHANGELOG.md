@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.31.0 - 2026-12-26
+
+- Fire is the core. Weight is off the page and saved in the code
+- Fire: off the rope there is one gravity. Letting go no longer bends, flattens or lifts the path, and a skip leaves the land at once instead of hanging on a tiny rope
+- The rope is longer and hooks further ahead. It only shows while it pulls; a drop from high up shows lines above the ball instead
+- A rope that already pulls slides along the land instead of scraping, so staying low is safe once the swing turns up. Low swings build more pace
+- A throw into a skip pays more, the harder it lands and the closer the tap is to the touch. Only throws lead to the hottest fire
+- A tap soon after a swing is no longer ignored, a skip off a climb no longer flies out of sight, and top speed has a limit so you can see what comes
+- A skip, a throw and a miss each have their own light on the land, sound and vibration
+
 ## 0.30.0 - 2026-12-26
 
 - A miss no longer snowballs. The ball bounces for at least 0.7 seconds, and in Weight a hasty press during that bounce no longer slams it back down

@@ -9,7 +9,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Weight'; // and which version
+const version = process.env.VERSION || 'Fixed'; // and which version
 const bare = version !== 'Fire'; // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript' };
 const server = http.createServer(async (q, a) => {
@@ -31,7 +31,7 @@ try {
   const wearing = () => page.evaluate(() => window.swing.wardrobe.on);
   const state = () => page.evaluate(() => window.swing.state);
   await page.addInitScript(([on, name]) => {
-    if (!localStorage.getItem('swing.choice.29')) localStorage.setItem('swing.choice.29', name);
+    if (!localStorage.getItem('swing.choice.31')) localStorage.setItem('swing.choice.31', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
@@ -82,7 +82,10 @@ try {
       const r = window.swing.run;
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
-      const want = r.feel.heavy ? (r.held ? r.armed : r.skid > 0 || r.landing(0.12)?.time < 0.05) : r.held
+      const now = r.landing(0.12)?.time < 0.05;
+      const swings = r.moves % 3 === 0; // where it is clean: a swing, then throws into skips
+      const clean = r.held ? r.hooked && (swings ? r.lowest < 0 || r.angle < 0.12 : r.lowest < 0 && r.time - r.heldAt < 0.15) : r.skid > 0 || now || (!r.slung && r.vy < 0 && r.height > 300);
+      const want = r.feel.clean ? clean : r.feel.heavy ? (r.held ? r.armed : r.skid > 0 || r.landing(0.12)?.time < 0.05) : r.held
         ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
@@ -92,22 +95,16 @@ try {
     }, 8);
   });
   await startBot();
-  if (version === 'Weight') { // a real hold in the air throws the ball down and rides the land
-    const rode = await page.evaluate(async () => {
-      const c = document.getElementById('game'), send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
-      clearInterval(window.bot);
-      send('pointerup');
-      const { run } = window.swing, wait = async (done) => { for (let i = 0; i < 400 && !done(); i++) await new Promise((ok) => setTimeout(ok, 5)); };
-      await wait(() => run.height > 200);
-      send('pointerdown');
-      await wait(() => run.riding);
-      return run.riding;
-    });
-    assert.ok(rode);
-    await snap('ride');
-    await startBot();
+  if (shots && version === 'Fixed') for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
+    await page.evaluate(() => { const r = window.swing.run; if (!r.spied) { r.spied = true; const { tell } = r; r.last = {}; r.tell = (e, v) => { r.last[e] = performance.now(); tell(e, v); }; } });
+    if (what === 'miss') await page.evaluate(() => { const r = window.swing.run; r.pace = 1; if (r.skid <= 0) r.tumble(); });
+    const seen = await page.waitForFunction((w) => {
+      const r = window.swing.run, since = (e) => performance.now() - (r.last?.[e] ?? -1e9);
+      return w === 'rope' ? r.hooked && !r.diving && r.lowest < 0 : w === 'drop' ? r.diving || r.slung : w === 'miss' ? since('tumble') < 200 : w === 'blow' ? since('blow') > 40 && since('blow') < 140 : since('skip') > 40 && since('skip') < 140 && since('blow') > 300;
+    }, what, { polling: 'raf', timeout: 8000 }).catch(() => null);
+    if (seen) await snap(`${what}${n}`);
   }
-  if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; if (r.feel.heavy) return want ? r.height < 120 : r.height > 300; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && (!r.feel.skip || r.landing(0.3)); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
+  else if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; if (r.feel.heavy) return want ? r.height < 120 : r.height > 300; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && (!r.feel.skip || r.landing(0.3)); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
   if (shots && !bare) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
   // Through the ceiling, the heaviest moment to draw.
