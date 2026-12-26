@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.0 - 2026-12-26
+
+- Fire is back on the page as the only version, exactly as it was in 0.15.0
+- The hill game of 0.33.0 is gone: it was Dune, not Swing. Its numbers are in `versions/`
+
 ## 0.33.0 - 2026-12-26
 
 - New base with the movement of Tiny Wings, taken from a published rebuild of it: sliding, diving, flying, hills and zoom together. Sources are in the README

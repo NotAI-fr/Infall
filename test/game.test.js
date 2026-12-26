@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FEEL, VERSIONS, SHOWN, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
+import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS } from '../game/land.js';
-import { play, timed, untilLand, reading, tapping, skipping, surfing, SLOPPY } from '../sim/player.js';
+import { play, timed, untilLand, reading, tapping, skipping, SLOPPY } from '../sim/player.js';
 
-const feels = Object.values(VERSIONS).filter((v) => !v.heavy && !v.waves).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
+const feels = Object.values(VERSIONS).filter((v) => !v.heavy).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
 const start = (seed = 1) => new Run({ ...FEEL }, seed);
 // Past the opening dive, with nothing going on.
 const flying = (seed) => { const r = start(seed); Object.assign(r, { opening: false, x: 4000, y: r.land.ground(4000) + 700, vx: 3400, vy: 0 }); return r; };
@@ -1014,87 +1014,3 @@ test('Mix: no switch, alone or with all the others, stalls the ball or bends its
     }
   }
 });
-
-// Wave: the movement of Tiny Wings, with a skip and a rope.
-const WAVE = { ...FEEL, ...VERSIONS.Wave };
-const surf = (seed, thumb, seconds = 40, see) => {
-  const run = new Run(WAVE, seed);
-  while (!run.dead && run.time < seconds) {
-    const want = thumb(run);
-    if (want !== run.held) { if (want) run.press(); else run.release(); }
-    run.step();
-    see?.(run);
-  }
-  return run;
-};
-const average = (thumb, get) => { let sum = 0; for (let seed = 1; seed <= 8; seed++) sum += get(surf(seed, thumb())); return sum / 8; };
-const pace = (r) => r.x / r.time;
-
-test('Wave: reading the land is far faster than holding, tapping or doing nothing', () => {
-  const read = average(() => surfing(), pace);
-  for (const [name, thumb] of [['nothing', () => () => false], ['holding', () => () => true], ['tapping', () => (r) => r.time % 0.6 < 0.1]]) {
-    assert.ok(average(thumb, pace) < read * 0.7, name);
-  }
-});
-
-test('Wave: skips and throws pay on top of a good ride', () => {
-  const score = (r) => r.score / r.time;
-  assert.ok(average(() => surfing(), score) > 1.4 * average(() => surfing({ taps: false }), score));
-});
-
-test('Wave: speed rises and falls, starts with a launch, and the ball never stops', () => {
-  for (let seed = 1; seed <= 8; seed++) {
-    const speeds = [];
-    let first = 0;
-    surf(seed, surfing(), 40, (r) => { speeds.push(r.speed); if (r.time < 2) first = Math.max(first, r.speed); });
-    speeds.sort((a, b) => a - b);
-    assert.ok(first > 6000, `opens fast: ${first}`);
-    assert.ok(speeds[speeds.length * 0.9 | 0] > 1.6 * speeds[speeds.length * 0.1 | 0]);
-    assert.ok(speeds[0] > 1900);
-  }
-});
-
-test('Wave: nothing holds the ball on the land: with no thumb it leaves a crest it is too fast for', () => {
-  for (let seed = 1; seed <= 8; seed++) {
-    const run = surf(seed, (r) => r.time < 0.8, 0.8);
-    run.release();
-    let up = 0;
-    for (let i = 0; i < 480; i++) { run.step(); up = Math.max(up, run.height); }
-    assert.ok(up > 300, `seed ${seed}: ${up}`);
-  }
-});
-
-test('Wave: off the land and off the rope the ball always falls the same way, slowed only by the air', () => {
-  const w = WAVE.waves, pull = w.gravity * w.unit * w.clock ** 2;
-  let was = null;
-  surf(3, surfing(), 40, (r) => {
-    if (was && !was.busy && !r.riding && !r.held && r.vy < was.vy) assert.ok(Math.abs((was.vy - r.vy) / STEP - pull - w.drag * w.clock * was.vy) < 0.02 * pull, `${(was.vy - r.vy) / STEP} at ${was.vy}, ${r.height}, ${r.time}`);
-    was = { vy: r.vy, busy: r.riding || r.held || r.armed || r.height < BALL + 60 };
-  });
-});
-
-test('Wave: every hill is whole, and none is too steep', () => {
-  for (let seed = 1; seed <= 6; seed++) {
-    const { land } = new Run(WAVE, seed);
-    let flat = 0;
-    for (let x = 6000; x < 200000; x += 60) {
-      const slope = land.slopeAt(x);
-      assert.ok(Math.abs(slope) < 1.15, `${slope}`);
-      flat = Math.abs(slope + w0) < 0.02 ? flat + 60 : 0;
-      assert.ok(flat < 400, `flat at ${x}`);
-    }
-  }
-});
-const w0 = WAVE.waves.down;
-
-test('Wave: a miss costs speed, two in a row while slow end the run, and doing nothing ends it too', () => {
-  let ends = 0;
-  for (let seed = 1; seed <= 8; seed++) if (surf(seed, () => false, 120).dead) ends++;
-  assert.ok(ends >= 7, `${ends}`);
-  for (let seed = 1; seed <= 8; seed++) assert.ok(!surf(seed, surfing(), 60).dead);
-  let dead = 0;
-  for (let seed = 1; seed <= 8; seed++) if (surf(seed, surfing({ late: 0.1 }), 30).dead) dead++;
-  assert.ok(dead <= 2, `a slow thumb gets time to learn: ${dead}`);
-});
-
-test('Wave: the only version on the page', () => assert.deepEqual(SHOWN, ['Wave']));

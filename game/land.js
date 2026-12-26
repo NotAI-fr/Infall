@@ -64,42 +64,6 @@ export class Land {
     this.newHill(this.from);
   }
 
-  // Wave: hills in the shapes of Tiny Wings. From crest to valley and back, each
-  // step random in length and height, in stretches with their own kind of hills.
-  roll(waves) {
-    this.waves = waves;
-    this.level = [0];
-    this.hills = [waves.start.tall];
-    this.legs = [];
-    this.wave = 7000;
-    // Every run opens on the way down a long slope.
-    const { long, tall } = waves.start;
-    this.leg = { from: tall, to: 0, long, at: 0 };
-    this.legs.push({ x: this.from, kind: 'start' });
-    this.from = -900;
-    this.zones[0].x = this.from;
-    this.left = 0;
-  }
-  nextLeg(x) {
-    const { waves } = this, size = waves.point * this.stretch;
-    if (this.left <= 0) { // another kind of hills
-      const names = Object.keys(waves.kinds).filter((n) => n !== this.kindName);
-      this.kindName = this.kindName ? names[Math.floor(this.random() * names.length)] : 'rolls';
-      this.left = waves.kinds[this.kindName].legs;
-      this.legs.push({ x, kind: this.kindName });
-    }
-    this.left--;
-    if (x > this.zoneEnd) this.newHill(x); // on to the next place
-    const [dx, moreX, dy, moreY] = waves.kinds[this.kindName].hills, was = this.leg.to, down = this.leg.to > this.leg.from;
-    const long = (dx + moreX * this.random()) * size;
-    let tall = (dy + moreY * this.random()) * size;
-    tall = Math.min(tall, (long * waves.steepest * 2) / Math.PI);
-    // Every hill is a whole one: valleys keep about one level, crests rise from there.
-    const to = down ? (this.random() - 0.5) * 0.3 * dy * size : was + tall;
-    const drop = down && waves.kinds[this.kindName].fall ? waves.kinds[this.kindName].fall * size : 0;
-    this.leg = { from: was, to, long, at: 0, drop };
-  }
-
   // The land of the next floor, with its surface at (x, y).
   static above(old, x, y, kind) {
     const land = new Land(Math.floor(old.random() * 2 ** 32));
@@ -194,15 +158,6 @@ export class Land {
 
   build(x) {
     while (this.from + (this.level.length - 3) * GRID < x) {
-      if (this.waves) {
-        const { leg } = this, ease = (at) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, at / leg.long)), was = ease(leg.at);
-        leg.at += GRID;
-        const now = ease(leg.at);
-        this.level.push(this.level.at(-1) - this.waves.down * GRID - (leg.drop || 0) * (now - was));
-        this.hills.push(leg.from + (leg.to - leg.from) * now);
-        if (leg.at >= leg.long) this.nextLeg(this.from + this.level.length * GRID);
-        continue;
-      }
       if (this.shapes) {
         this.buildShape();
         continue;

@@ -153,7 +153,7 @@ function adapt() {
 }
 // The choices show between runs only.
 const choice = setupChoice(SHOWN, LABELS, (name) => {
-  store('swing.choice.33', name);
+  store('swing.choice.34', name);
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
@@ -198,7 +198,7 @@ window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
-choice.choose(load('swing.choice.33'));
+choice.choose(load('swing.choice.34'));
 
 // For the automatic browser check.
 window.swing = { get run() { return run; }, get state() { return state; }, get seen() { return view.seen; }, wardrobe };
