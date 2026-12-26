@@ -13,6 +13,9 @@ const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36]; // ha
 const MISSES = ['tumble', 'scrape', 'crash'];
 const share = (v) => Math.min(1, Math.max(0, v));
 
+// hard: how well a throw or swing was done. Every hit counts for something, and speed adds a little.
+const force = (run, hard) => 0.15 + 0.2 * share((run.pace || 0) / 1.4) + 0.65 * hard;
+
 export class Combo {
   constructor() {
     this.links = 0; // in a row
@@ -26,7 +29,7 @@ export class Combo {
     this.level = 0; // 0 to 5
     this.fill = 0; // 0 to 1, on the way to the next level
     this.rose = false; // the last link reached a new level
-    this.fresh = false; // the last link was another move, or a quick one, and not a plain repeat
+    this.force = 0; // how hard the last hit was by itself, 0 to 1, repeated or not
     this.move = ''; // swing, skip or throw
     this.touched = -9; // when the last skip was
     this.quick = 0; // quick skips in a row
@@ -34,6 +37,10 @@ export class Combo {
 
   // The note of the last link, in half tones. It climbs with the combo.
   get note() { return SCALE[Math.min(SCALE.length - 1, Math.floor((this.sum / STEPS.at(-1)) * (SCALE.length - 1)))]; }
+
+  // How much the world and the sound should make of the last hit: its force,
+  // times what the combo makes of it. 0.15 for the lightest without a combo, up to 4.
+  get shock() { return this.force * (1 + 0.5 * (this.level + this.fill)); }
 
   // Takes what a run reports. Returns { hit: 0 to 1 } for a link,
   // { lost: 0 to 1 } when something broke, and otherwise null.
@@ -48,16 +55,19 @@ export class Combo {
       const quick = share((QUICK[1] - (run.time - this.touched)) / (QUICK[1] - QUICK[0]));
       this.quick = quick > 0 ? this.quick + quick : 0;
       this.touched = run.time;
+      this.force = force(run, blow);
       return this.link(move, 0.45 * blow + 0.4 * Math.min(3, this.quick), quick);
     }
-    if (event === 'good' && !run.skipped) return this.link('swing', 0.5 * strength, 0);
+    if (event === 'good' && !run.skipped) {
+      this.force = force(run, share((strength - 0.2) / 0.7));
+      return this.link('swing', 0.5 * strength, 0);
+    }
     return null;
   }
 
   link(move, power, quick) {
     const fresh = this.move ? Math.max(move === this.move ? AGAIN[move] : 1, quick) : 0.5;
     const worth = fresh * (1 + power);
-    this.fresh = move !== this.move || quick > 0.4;
     this.move = move;
     this.links++;
     this.sum += worth;
