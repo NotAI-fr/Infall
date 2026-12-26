@@ -130,6 +130,10 @@ export function hook() {
   tone('triangle', 180, 240, 0.07, 0.3);
   buzz(12);
 }
+export function lift(row) { // a tap near the land: a light pluck that climbs with every tap in a row
+  tone('triangle', 260 + 200 * row, 390 + 300 * row, 0.12, 0.35);
+  buzz(8);
+}
 export function cut() {
   tone('triangle', 240, 200, 0.12, 0.3);
 }

@@ -10,8 +10,8 @@ export function setupPanel(feel, resized) {
   let undo = null; // the same from before a reset
   let base = FEEL; // the numbers of this version, unchanged
   let version = '';
-  const key = () => `swing.tune.24.${version}`;
-  const rows = SLIDERS.map(({ id, name, min, max }) => {
+  const key = () => `swing.tune.25.${version}`;
+  const rows = SLIDERS.map(({ id, name, min, max, needs }) => {
     const label = document.createElement('label'), value = document.createElement('output'), input = document.createElement('input');
     Object.assign(input, { type: 'range', id, min, max, step: 5 });
     label.append(name, value, input);
@@ -21,13 +21,14 @@ export function setupPanel(feel, resized) {
       undo = null;
       apply();
     });
-    return { id, name, input, value };
+    return { id, name, input, value, label, needs };
   });
   const at = (id) => set[id] ?? 100;
 
   function apply() {
     tune(feel, base, set);
-    for (const { id, input, value } of rows) {
+    for (const { id, input, value, label, needs } of rows) {
+      label.hidden = Boolean(needs && !base[needs]);
       input.value = at(id);
       value.textContent = at(id);
     }
@@ -41,7 +42,7 @@ export function setupPanel(feel, resized) {
     apply();
   });
   $('copy').addEventListener('click', async () => {
-    const text = `${version}: ${rows.map(({ id, name }) => `${name} ${at(id)}`).join(', ')}`;
+    const text = `${version}: ${rows.filter(({ label }) => !label.hidden).map(({ id, name }) => `${name} ${at(id)}`).join(', ')}`;
     try { await navigator.clipboard.writeText(text); } catch {
       // The older way, for where the first is not allowed.
       const field = document.createElement('textarea');

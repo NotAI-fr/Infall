@@ -464,7 +464,7 @@ test('Rush: a good hold never hits the land, one that is too late costs pace bef
   until(run, (r) => r.scraped);
   assert.ok(run.scraped && !run.dead && run.pace < 0.6);
 });
-test('Rush: the same bounce as Low at every pace, only longer', () => {
+test('Rush: the same bounce at every pace, only longer, and a little lower than David\'s settings gave', () => {
   const feel = (version, thumb) => {
     const gaps = [], heights = [];
     for (let seed = 1; seed <= 5; seed++) {
@@ -477,9 +477,62 @@ test('Rush: the same bounce as Low at every pace, only longer', () => {
     const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
     return [middle(gaps), middle(heights)];
   };
-  const [beat, height] = feel(LOW, timed(0.26));
-  for (const thumb of [timed(0.26), eye(0.4)]) {
+  const [beat, height] = feel(RUSH, timed(0.26));
+  const [, before] = feel({ ...RUSH, cutAngle: 16.15, bend: 1.3, rest: 0.9 }, timed(0.26));
+  assert.ok(height < before * 0.95 && height > before * 0.7, `${height} ${before}`);
+  for (const thumb of [eye(0.4), eye(0.7)]) {
     const [b, h] = feel(RUSH, thumb);
-    assert.ok(Math.abs(b / beat - 1) < 0.2 && Math.abs(h / height - 1) < 0.25, `${b} ${beat} ${h} ${height}`);
+    assert.ok(Math.abs(b / beat - 1) < 0.25 && Math.abs(h / height - 1) < 0.25, `${b} ${beat} ${h} ${height}`);
   }
+});
+
+// Coming down to the land at a good pace, a moment before the touch.
+const gliding = (height) => {
+  const run = new Run(RUSH, 3);
+  Object.assign(run, { opening: false, x: 4000, vx: 6000, pace: 0.8 });
+  run.y = run.land.ground(4000) + BALL + height;
+  run.vy = 6000 * run.slope(4000) - 1500;
+  return run;
+};
+const tap = (run, length = 0.08) => {
+  run.press();
+  for (let t = 0; t < length; t += 1 / 240) run.step();
+  run.release();
+};
+test('Rush: a tap near the land lifts the ball a little and keeps pace and speed', () => {
+  for (const height of [120, 200, 320]) {
+    const run = gliding(height), { speed } = run;
+    let top = 0;
+    tap(run);
+    until(run, (r) => { top = Math.max(top, r.height); return !r.lifting && r.falling; });
+    assert.ok(!run.dead && top > 150 && top < 600, `${height}: ${top}`);
+    assert.equal(run.pace, 0.8);
+    assert.ok(run.speed > speed * 0.9);
+  }
+});
+test('Rush: a tap on the way up or high in the air changes nothing much, and a longer hold is a swing', () => {
+  const run = gliding(200);
+  run.vy = 6000 * run.slope(run.x) + 1500;
+  const { vx } = run;
+  tap(run);
+  assert.ok(!run.lifting && !run.hooked && run.vx === vx);
+  const swing = gliding(200);
+  swing.press();
+  until(swing, (r) => r.lowest >= 0 && r.time - r.heldAt > RUSH.tapTime);
+  swing.release();
+  assert.ok(!swing.lifting && swing.moves === 1);
+});
+test('Rush: well-timed taps keep you gliding and keep your pace, but only swings build it', () => {
+  const taps = (from) => {
+    let glide = from === 0;
+    return { hold: (r, off, free) => { if (r.pace > from) glide = true; return timed(0.12).hold(r, off, free); }, go: (r, held) => (glide ? held > 0.09 : r.lowest >= 0 && r.angle > 0.12) };
+  };
+  for (let seed = 1; seed <= 5; seed++) {
+    const heights = [];
+    const run = play(RUSH, seed, taps(0.6), { maxTime: 30, thumb: 0.015, watch: (r) => { if (r.taps > 2) heights.push(r.height); } });
+    assert.ok(!run.dead && run.pace > 0.55, `${seed}: ${run.time} ${run.pace}`);
+    assert.ok(Math.max(...heights) < 800);
+  }
+  const score = (thumb) => total(RUSH, thumb, { maxTime: 30 }, (r) => r.score);
+  assert.ok(score(taps(0)) < score(timed(0.2)) * 0.5);
 });

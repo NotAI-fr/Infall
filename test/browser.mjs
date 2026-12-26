@@ -71,7 +71,7 @@ try {
   // A steady player, using real pointer events, on a processor six times slower.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
-  await page.evaluate(() => {
+  const startBot = () => page.evaluate(() => {
     const c = document.getElementById('game');
     const send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
     window.work.length = 0;
@@ -91,6 +91,27 @@ try {
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
+  await startBot();
+  if (version === 'Rush') { // real taps near the land lift the ball
+    const taps = await page.evaluate(async () => {
+      const c = document.getElementById('game'), send = (type) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: 180, clientY: 600 }));
+      clearInterval(window.bot);
+      const { run } = window.swing;
+      const start = performance.now();
+      while (performance.now() - start < 6000 && run.taps < 3 && !run.dead) {
+        if (!run.held && run.falling && run.height < 330 && !run.opening) {
+          send('pointerdown');
+          await new Promise((ok) => setTimeout(ok, 70));
+          send('pointerup');
+        }
+        await new Promise((ok) => setTimeout(ok, 5));
+      }
+      return run.taps;
+    });
+    assert.ok(taps > 0, `taps lift: ${taps}`);
+    await snap('glide');
+    await startBot();
+  }
   if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && (!r.feel.skip || r.landing(0.3)); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
   if (shots && !bare) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
@@ -119,7 +140,7 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > ({ Rush: 0.14, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it
+  assert.ok(result.flight.secondsAhead > ({ Rush: 0.11, Low: 0.28 }[version] ?? 0.34), 'the way ahead shows in flight'); // calm land needs less of it, and David chose the close view of Rush
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
@@ -156,6 +177,7 @@ try {
   assert.equal(await state(), 'play', 'the run goes on');
   await page.waitForTimeout(300);
   await snap('panel');
+  assert.equal(await page.locator('#lift').isVisible(), false, 'no slider that does nothing');
   const [land, top] = await page.evaluate(() => [document.getElementById('game').getBoundingClientRect().bottom, document.getElementById('panel').getBoundingClientRect().top]);
   assert.ok(Math.abs(land - top) < 2, `the game ends where the panel begins: ${land} ${top}`);
   await page.locator('#weight').fill('150');
