@@ -68,6 +68,19 @@ export function skip(chain, skips) { // a stone off water: a hard slap, then a r
   tone('sine', f * 3, f * 3, 0.6, 0.1 + 0.15 * chain);
   buzz([35, 20, 20 + 30 * chain]);
 }
+export function ignite(level) { // a whoosh with a chord, longer and higher with every stage
+  const stage = Math.round(level * 3);
+  tone('sawtooth', 70, 300 + 200 * stage, 0.6, 0.35 + 0.08 * stage);
+  tone('sine', 130, 32, 0.8, 1);
+  [0, 7, 12, 16].slice(0, stage + 1).forEach((n) => {
+    const f = 220 * 2 ** ((n + 2 * stage) / 12);
+    tone('triangle', f, f, 0.8, 0.35);
+  });
+  buzz(stage === 1 ? [30, 30, 70] : stage === 2 ? [30, 25, 40, 25, 90] : [30, 20, 40, 20, 50, 20, 130]);
+}
+export function cool() { // the fire shrinks: the whoosh, backwards
+  tone('sawtooth', 260, 50, 0.45, 0.25);
+}
 export function scrape() {
   tone('sawtooth', 320, 60, 0.3, 0.4);
   buzz(60);

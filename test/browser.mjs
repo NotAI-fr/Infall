@@ -56,6 +56,7 @@ try {
     window.work.length = 0;
     window.bottoms = [];
     window.flights = [];
+    window.stages = new Set();
     window.bot = setInterval(() => {
       const r = window.swing.run;
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
@@ -63,6 +64,7 @@ try {
       const want = r.held
         ? r.hooked && (r.lowest < 0 || r.angle < Math.atan(r.land.slopeAt(r.x)) + 0.12)
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.bare && r.vy < 0 && r.late > 0.1); // skips off the land
+      window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
       if (r.time > 3) (r.hooked && r.lowest >= 0 ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.vx / wide]);
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
@@ -70,6 +72,7 @@ try {
   });
   if (shots) for (let i = 0; i < 7; i++) { await page.waitForFunction((want) => { const r = window.swing.run; return want ? r.hooked && r.lowest >= 0 : !r.hooked && r.vy < 0 && r.landing(0.3); }, i % 2 === 0, { polling: 'raf' }); await snap(`swing${i}`); }
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(1100); await snap(`play${i}`); }
+  if (shots) for (const stage of [1, 2, 3]) for (const wait of [60, 350]) { if (await page.waitForFunction((n) => { const r = window.swing.run; return r.stage === n && r.boost > 0.4; }, stage, { polling: 'raf', timeout: 15000 }).catch(() => null)) { await page.waitForTimeout(wait); await snap(`fire${stage}-${wait}`); } }
   await page.waitForTimeout(500);
   const result = await page.evaluate(() => {
     clearInterval(window.bot);
@@ -77,12 +80,12 @@ try {
     const middle = (list, i) => Number(list.map((v) => v[i]).sort((a, b) => a - b)[list.length >> 1].toFixed(2));
     const view = (list) => ({ unitsAcross: middle(list, 0), secondsAhead: middle(list, 1), screensPerSecond: middle(list, 2) });
     const w = window.work.slice().sort((a, b) => a - b);
-    const { score, good, pace, mostSkips } = window.swing.run;
-    return { score, good, pace, mostSkips, bottom: view(window.bottoms), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
+    const { score, good, pace, mostSkips, stage } = window.swing.run;
+    return { score, good, pace, mostSkips, stage, stages: [...window.stages].join(), bottom: view(window.bottoms), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`Script time per frame at 6x slowdown, ms:`, result);
-  assert.ok(result.frames > 300 && result.mostSkips > 0 && result.buzzes > 0);
+  assert.ok(result.frames > 300 && result.mostSkips > 0 && result.stages.includes('1') && result.buzzes > 0);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   assert.ok(result.flight.secondsAhead > 0.38, 'the way ahead shows in flight');
   assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');

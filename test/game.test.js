@@ -218,3 +218,31 @@ test('the lit ground is where the ball touches down', () => {
   until(run, (r) => r.skid > 0);
   assert.ok(spot.from < run.x && run.x < spot.to);
 });
+
+test('fire follows pace: each stage comes once, with a burst that carries on after the release', () => {
+  const far = (stage) => {
+    const run = flying();
+    Object.assign(run, { pace: 0.7, stage, time: 10, edge: 0.5, vy: 2000 });
+    run.judge(true);
+    for (let i = 0; i < 130; i++) run.step();
+    return run;
+  };
+  const lit = far(0), burning = far(1);
+  assert.ok(lit.stage === 1 && burning.stage === 1);
+  assert.ok(lit.speed > burning.speed + 1200, `${lit.speed} ${burning.speed}`);
+});
+
+test('fire holds a little below its stage, shrinks with lost pace and goes out in a fall', () => {
+  const run = flying();
+  const told = [];
+  run.tell = (event) => told.push(event);
+  Object.assign(run, { stage: 2, pace: 0.95 });
+  run.step();
+  assert.equal(run.stage, 2);
+  run.pace = 0.7;
+  run.step();
+  assert.equal(run.stage, 1);
+  until(run, (r) => r.bare);
+  run.step();
+  assert.ok(run.stage === 0 && told.includes('cool'));
+});
