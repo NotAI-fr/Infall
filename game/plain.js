@@ -28,7 +28,6 @@ let detail = Math.min(2, window.devicePixelRatio || 1);
 let glow = 0; // 1 after a release on the edge, then fading
 let climb = 0; // world units the view still has to catch up with after breaking through
 let ballX = 0, ballY = 0; // on screen
-let shadow = 0; // how far ahead of the ball its shadow lies
 let key = '';
 let color = [];
 export const seen = { wide: 0, ahead: 0 };
@@ -50,7 +49,7 @@ export function lowerDetail() {
   return true;
 }
 export function resetView() {
-  glow = climb = shadow = 0;
+  glow = climb = 0;
   clear();
   resetBall();
   for (const b of bits) b.life = 0;
@@ -267,17 +266,14 @@ export function draw(run, x, y, dt, state, best) {
 
   const bx = ballX = sx(x), by = ballY = sy(y), r = BALL * k * 1.45; // a little larger than it plays, to be seen
   const gap = Math.max(0, y - land.ground(x) - BALL);
-  // The shadow says how far the land is. With spot it lies where the ball will
-  // land, wide and faint while that is far off, and closes in until they meet.
-  const coming = run.feel.spot && state === 'play' && gap > 5 ? run.landing(1.1) : null;
-  const far = coming ? Math.min(1, coming.time / 0.8) : Math.min(1, gap / 900);
-  const lead = coming ? Math.max(0, coming.x - run.x) : 0;
-  shadow = state === 'play' ? shadow + (lead - shadow) * (1 - Math.exp(-dt * 30)) : lead;
-  const under = run.feel.spot ? x + shadow : x;
+  // The shadow says how far the land is. It is always straight under the ball
+  // and only follows its height, so no hold can move it. With spot it is wide
+  // and faint from high up, and closes in to the size of the ball as they meet.
+  const { spot } = run.feel, far = spot ? Math.sqrt(Math.min(1, gap / 1600)) : Math.min(1, gap / 900);
   g.fillStyle = WHITE;
-  g.globalAlpha = run.feel.spot ? 0.95 - 0.6 * far : 0.75 - 0.5 * far;
+  g.globalAlpha = spot ? 1 - 0.55 * far : 0.75 - 0.5 * far;
   g.beginPath();
-  g.ellipse(sx(under), sy(land.ground(under)) + 1, r * (run.feel.spot ? 1.2 + 2.2 * far : 1.5 - 0.7 * far), Math.max(1.5, r * (run.feel.spot ? 0.42 - 0.2 * far : 0.25)), -Math.atan(land.slopeAt(under)), 0, 6.2832);
+  g.ellipse(bx, sy(land.ground(x)) + 1, r * (spot ? 1.1 + 2.6 * far : 1.5 - 0.7 * far), Math.max(1.5, r * (spot ? 0.45 - 0.2 * far : 0.25)), -Math.atan(land.slopeAt(x)), 0, 6.2832);
   g.fill();
   g.globalAlpha = 1;
 
@@ -322,7 +318,26 @@ export function draw(run, x, y, dt, state, best) {
     g.stroke();
     g.globalAlpha = 1;
   }
+  const heavy = run.feel.heavy && state === 'play' ? run.load : 0;
+  if (heavy > 0.05 && !run.riding) { // it falls through the air above it
+    g.strokeStyle = WHITE;
+    g.lineWidth = 2.5;
+    g.globalAlpha = 0.85 * heavy;
+    g.beginPath();
+    for (const i of [-1, 0, 1]) {
+      g.moveTo(bx + i * r * 0.8, by - r * (1.5 - 0.3 * Math.abs(i)));
+      g.lineTo(bx + i * r * 0.8, by - r * (1.5 + (3.4 - 1.4 * Math.abs(i)) * heavy));
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
   drawBall(g, { run, x, y, bx, by, r, dt, playing: state === 'play', sx, sy, flash: glow });
+  if (heavy > 0.05) { // a heavy ball is solid, a light one dark
+    g.fillStyle = WHITE;
+    g.globalAlpha = Math.min(1, heavy * 1.2);
+    dot(bx, by, r * 0.8);
+    g.globalAlpha = 1;
+  }
   if (breaks) drawShatter(g, dt);
   text(run, state, best);
 }
@@ -336,7 +351,7 @@ function text(run, state, best) {
   g.font = '500 17px system-ui, sans-serif';
   if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
   if (state === 'ready') {
-    const lines = run.feel.heavy ? ['Tap as you touch the ground', 'Hold to get heavy'] : run.feel.spot ? ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
+    const lines = run.feel.heavy ? ['Tap as you land to skip', 'Or hold to drop, and let go as you land'] : run.feel.spot ? ['Tap as you touch the ground', 'Hold to swing'] : run.feel.curve ? ['Hold to curve up, let go to fall', 'The later and lower, the faster'] : ['Hold on the way down', 'Let go at the bottom'];
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));

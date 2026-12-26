@@ -734,7 +734,7 @@ test('Weight: a throw comes down sooner and harder, and only when you ask', () =
   for (let seed = 1; seed <= 12; seed++) {
     const run = heavy(seed, () => false, { maxTime: 5 });
     run.release();
-    until(run, (r) => r.skid > 0 || (falling(r) && !r.held));
+    until(run, (r) => r.skid > 0 || (falling(r) && !r.held && !r.landing(0.15)));
     if (run.skid > 0) continue;
     const go = (held) => {
       const r = Object.assign(Object.create(Run.prototype), run, { swing: { ...run.swing }, tell: null });
@@ -778,4 +778,98 @@ test('Weight: tapping wildly does not pay, and no odd thumb breaks the ball', ()
   // Not lower: a stricter rule against tapping also cut the kick of honest throws.
   assert.ok(tapped < 0.7 * [1, 2, 3, 4, 5, 6].reduce((sum, seed) => sum + heavy(seed, () => false, { maxTime: 30 }).score, 0) / 6);
   for (const name of Object.keys(SLOPPY)) play(HEAVY, 3, SLOPPY[name], { maxTime: 20, watch: (r) => { assert.ok(r.dead || (r.vx > 1400 && r.height < 6000 && r.height > BALL - 1), `${name} ${r.vx} ${r.height}`); } });
+});
+test('Weight: after a miss there is time for a tap, and a hasty press does not take it away', () => {
+  for (let seed = 1; seed <= 20; seed++) for (const hold of [0, 0.08, 9]) {
+    const run = heavy(seed, () => false, { maxTime: 6 });
+    run.release();
+    let missed = 0;
+    run.tell = (event) => { if (event === 'tumble') missed = run.time; };
+    until(run, () => missed);
+    const from = run.time;
+    until(run, (r) => {
+      const past = r.time - from;
+      if (past > 0.12 && past < 0.12 + hold && !r.held) r.press();
+      if (past >= 0.12 + hold && r.held) r.release();
+      return past > 0.05 && (r.riding || r.skid > 0 || r.dead);
+    });
+    assert.ok(!run.dead && run.time - from > 0.6, `seed ${seed}, held ${hold}: ${run.time - from}`);
+  }
+});
+test('Weight and Fixed: a tap after a throw skips, a little early or late, and never grabs the rope', () => {
+  for (const feel of [HEAVY, FIXED]) for (const off of [-0.18, -0.1, 0, 0.09]) {
+    let skips = 0, throws = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = new Run(feel, seed);
+      let tap = 0, done = 0, result = '', thrown = 0, lands = 0, tapped = false;
+      run.tell = (event) => { if (event === 'skip') done++; if (lands && !result && ['skip', 'hop', 'tumble', 'scrape', 'slam', 'good', 'cut', 'crash'].includes(event)) result = event; };
+      run.press();
+      run.release();
+      while (!run.dead && run.time < 20 && !result) {
+        tap -= STEP;
+        if (tap <= 0 && run.held && !thrown) run.release();
+        if (!thrown && done > 2 && !run.held && !run.hooked && run.skid <= 0 && run.vy < 0 && run.height > 350) {
+          thrown = run.time;
+          run.press();
+        } else if (!thrown && !run.opening && !run.held && run.landing(0.02)) {
+          run.press();
+          tap = 0.07;
+        } else if (thrown && !lands && run.time - thrown > 0.2) {
+          if (run.riding || run.lowest >= 0) break; // too low for a throw of this length
+          run.release();
+          throws++;
+          const free = Object.assign(Object.create(Run.prototype), run, { tell: null, armed: false, swing: { ...run.swing }, touch() { this.dead = true; } });
+          until(free, (r) => r.dead);
+          lands = free.time;
+        } else if (lands && !tapped && run.time >= lands + off) {
+          run.press();
+          tapped = true;
+          tap = 0.07;
+        } else if (tapped && tap <= 0 && run.held) run.release();
+        run.step();
+      }
+      if (result === 'skip') skips++;
+    }
+    assert.ok(throws > 8 && skips >= throws * 0.9, `${feel === HEAVY ? 'Weight' : 'Fixed'} ${off}: ${skips} of ${throws}`);
+  }
+});
+test('Weight: one motion is enough: hold to drop, let go as it lands, and it skips', () => {
+  for (const off of [-0.05, 0, 0.08]) {
+    let skips = 0, throws = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = heavy(seed, () => false, { maxTime: 6 });
+      run.release();
+      until(run, (r) => r.skid > 0 || r.riding || (r.vy < 0 && r.height > 300));
+      if (run.skid > 0 || run.riding) continue;
+      run.press();
+      const copy = Object.assign(Object.create(Run.prototype), run, { tell: null, swing: { ...run.swing } });
+      until(copy, (r) => r.riding || r.skid > 0);
+      const lands = copy.time, { skips: before } = run;
+      if (lands - run.time < 0.2) continue;
+      throws++;
+      until(run, (r) => r.time >= lands + off);
+      run.release();
+      until(run, (r) => r.skips > before || r.time > lands + 0.3);
+      if (run.skips > before) skips++;
+    }
+    assert.ok(throws > 5 && skips >= throws * 0.9, `${off}: ${skips} of ${throws}`);
+  }
+});
+test('Weight and Fixed: drumming on the screen loses to well timed taps', () => {
+  const drum = (feel, beat) => {
+    let sum = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const run = new Run(feel, seed);
+      while (!run.dead && run.time < 30) {
+        const on = run.time % beat < beat / 2;
+        if (on && !run.held) run.press();
+        else if (!on && run.held) run.release();
+        run.step();
+      }
+      sum += run.score;
+    }
+    return sum / 4;
+  };
+  const taps = [1, 2, 3, 4].reduce((sum, seed) => sum + heavy(seed, () => false, { maxTime: 30 }).score, 0) / 4;
+  for (const beat of [0.12, 0.2, 0.24, 0.3]) for (const feel of [HEAVY, FIXED]) assert.ok(drum(feel, beat) < taps * 0.5, `${beat}`);
 });
