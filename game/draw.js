@@ -407,27 +407,27 @@ function drawMarks(run, left, right, k, sx, sy) {
   }
   g.fill();
 }
-// The skip sign, straight under the ball and the same in every look: a quiet
-// sliver of light on the land that closes in as it comes near. While a tap skips
-// the surface is white-hot, and its heat soaks into the land.
+// The skip sign, in the land straight under the ball and the same in every look.
+// Cold while the ball rises or swings. As it falls the land warms, from high up:
+// dull and wide first, then hotter and tighter. White only while a tap skips.
+const WARMS = 2400; // from this high above the land
 let ready = 0; // 1 while a tap skips, eased so it pops
+let warmth = 0; // 0 to 1, eased
 function drawShadow(run, x, y, dt, sx, sy) {
-  const up = Math.max(0, y - run.land.ground(x) - BALL), near = Math.exp(-up / 700);
-  const now = run.skid > 0 || (!run.hooked && run.vy < 0 && up < 1600 && run.landing(run.window.early));
+  const up = Math.max(0, y - run.land.ground(x) - BALL), falls = !run.hooked && run.vy < 0;
+  const now = run.skid > 0 || (falls && up < 1600 && run.landing(run.window.early));
   ready = now ? Math.min(1, ready + dt / 0.05) : 0;
-  const hot = run.stage ? HEAT[run.stage - 1] : '#ffd9a0';
-  if (!now) { // quiet, and it closes in as the ball comes down
-    g.fillStyle = hot;
-    g.globalAlpha = 0.25 + 0.45 * near;
-    seam(run.land, x, BALL * (5 - 3.2 * near), 2.5 + 2 * near, sx, sy);
-    g.globalAlpha = 1;
-    return;
-  }
-  const pop = 1 - (1 - ready) ** 2, top = sy(run.land.ground(x)), warm = g.createLinearGradient(0, top - 4, 0, top + 25);
-  warm.addColorStop(0, hot);
-  warm.addColorStop(1, `${hot}00`);
-  g.fillStyle = warm;
-  seam(run.land, x, BALL * (4 + 2.2 * pop), 25, sx, sy);
+  warmth += ((falls ? Math.max(0, 1 - up / WARMS) : 0) - warmth) * (1 - Math.exp(-dt * 12));
+  if (!now && warmth < 0.02) return;
+  const hot = run.stage ? HEAT[run.stage - 1] : '#ffb066', top = sy(run.land.ground(x)), pop = 1 - (1 - ready) ** 2;
+  const deep = now ? 26 : 15 + 11 * warmth, soak = g.createLinearGradient(0, top - 4, 0, top + deep);
+  soak.addColorStop(0, hot);
+  soak.addColorStop(1, `${hot}00`);
+  g.fillStyle = soak;
+  g.globalAlpha = now ? 1 : Math.min(1, warmth * 5) * (0.3 + 0.55 * warmth ** 2);
+  seam(run.land, x, BALL * (now ? 4 + 2.2 * pop : 6 - 3.2 * warmth), deep, sx, sy);
+  g.globalAlpha = 1;
+  if (!now) return;
   g.fillStyle = WHITE;
   seam(run.land, x, BALL * (3 + 1.8 * pop), 8, sx, sy);
 }

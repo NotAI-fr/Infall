@@ -2,7 +2,7 @@
 
 ## 0.38.1 - 2026-12-26
 
-- New skip indicator, the same in every look: the surface of the land turns white-hot under the ball, and the heat soaks in. No outline. When it turns on has not changed
+- New skip indicator, the same in every look and without an outline. While the ball falls, the land under it warms up from high above, dull and wide first, then hotter and tighter. It flashes white-hot only while a tap skips, at the same moments as before. While the ball rises or swings the land stays cold
 
 ## 0.38.0 - 2026-12-26
 
