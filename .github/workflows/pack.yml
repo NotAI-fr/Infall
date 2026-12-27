@@ -1,14 +1,37 @@
-# Packs the game and plays it on a real Windows and in an Android emulator.
-# Only when the packing changes, or by hand: it takes a few minutes.
-name: Pack
+# Goes through the setup and plays what it makes: on Linux, on a real Windows and
+# in an Android emulator. Only when the setup changes, or by hand.
+name: Setup
 on:
   workflow_dispatch:
   pull_request:
-    paths: [make.py, make.bat, 'wrap/**', test/window.mjs, test/android.sh, .github/workflows/pack.yml]
+    paths: [install.sh, 'wrap/**', test/setup.sh, test/window.mjs, test/android.sh, .github/workflows/pack.yml]
 permissions:
   contents: read
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: wrap/go.mod
+          cache-dependency-path: wrap/go.sum
+      - run: sh wrap/build.sh
+      - run: bash test/setup.sh
+      - run: xvfb-run -a node test/window.mjs dist/swing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          retention-days: 1
+          path: |
+            tools
+            install.exe
   windows:
+    needs: linux
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -16,41 +39,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Pack on a Windows without Python, as double-clicking does
-        shell: cmd
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+      - name: Install it, and make an Android app too
+        shell: bash
         run: |
-          set "PATH=C:\Windows\System32"
-          echo y| call make.bat all
-          if errorlevel 1 exit /b 1
-          dir dist
-      - name: Play it in its window
-        run: node test/window.mjs dist/Swing.exe window.png
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows
-          path: window.png
-  linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: python3 make.py linux
-      - name: Play it in its window
-        run: xvfb-run -a node test/window.mjs dist/swing window.png
+          printf '1\nn\n\n' | ./install.exe
+          printf '2\n2\n%s\n\n' "$(command -v adb >/dev/null && echo 3)" | ./install.exe
+          test -s dist/swing.apk
+          test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing.lnk"
+      - run: node test/window.mjs "$env:LocalAppData/swing-game/Swing.exe"
   android:
+    needs: linux
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: python3 make.py android
-      - name: Play it in an emulator
-        run: bash test/android.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
-          name: android
-          path: '*.png'
+          name: built
+      - run: bash test/android.sh

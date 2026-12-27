@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs dist/swing.apk in an Android 15 emulator, plays it, updates it and
+# Makes the app with install.sh, installs it in an Android 15 emulator, plays it, updates it and
 # checks that the best score is still there. Made for a GitHub machine, which has the SDK.
 set -euo pipefail
 sdk=$ANDROID_HOME image='system-images;android-35;default;x86_64'
@@ -16,7 +16,6 @@ until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2
 sleep 15
 adb root >/dev/null; sleep 3; adb wait-for-device
 app=fr.notai.swing
-"$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
 
 play() {
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
@@ -27,6 +26,8 @@ play() {
 }
 best() { adb shell "grep -ac swing.best /data/data/$app/app_webview/Default/Local\ Storage/leveldb/*.log" | tr -d '\r' | awk -F: '{n += $NF} END {print n + 0}'; }
 
+printf '2\n2\n\n' | PATH=/usr/bin:/bin ./install.sh
+"$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
 adb install dist/swing.apk
 adb logcat -c
 play first
@@ -36,7 +37,7 @@ adb exec-out screencap -p > first-over.png
 adb shell input keyevent HOME; sleep 3
 [ "$(best)" -gt 0 ] || { echo 'no best score was saved'; exit 1; }
 
-python3 make.py android # an update, signed with the same key
+printf '2\ny\n\n' | PATH=/usr/bin:/bin ./install.sh # an update, signed with the same key
 adb install -r dist/swing.apk
 [ "$(best)" -gt 0 ] || { echo 'the update lost the best score'; exit 1; }
 play update

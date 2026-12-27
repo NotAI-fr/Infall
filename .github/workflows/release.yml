@@ -1,0 +1,44 @@
+# Prepares a release of the version at the top of the changelog: the whole folder,
+# and the ready Windows and Linux games. It stays a draft until install.sh, on the
+# computer that has the key, adds the signed Android app and publishes it.
+name: Release
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: wrap/go.mod
+          cache-dependency-path: wrap/go.sum
+      - run: sh wrap/build.sh
+      - name: Put the files together
+        run: |
+          version=$(sed -n 's/^## \([0-9.]*\) .*/\1/p' CHANGELOG.md | head -1)
+          echo "version=$version" >> "$GITHUB_ENV"
+          name=Swing-$version
+          mkdir -p out "work/$name"
+          printf '3\n1\n' | ./install.sh
+          printf '3\n2\n' | ./install.sh
+          mv dist/Swing.exe "out/$name-windows.exe"
+          tar -czf "out/$name-linux.tar.gz" -C dist swing
+          git archive HEAD | tar -x -C "work/$name"
+          cp -r tools install.exe "work/$name"
+          (cd work && zip -qr "../out/$name-folder.zip" "$name")
+          ls -l out
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "- Android: the .apk. Open it on the phone or tablet."
+            echo "- Windows: the .exe. Linux: unpack the .tar.gz and start swing."
+            echo "- To change things or build it yourself: the folder. Unzip it, then run ./install.sh, or double-click install.exe on Windows."
+            echo
+            sed -n '/^## /{:a;n;/^## /q;p;ba}' CHANGELOG.md
+          } > notes.md
+          gh release create "v$version" out/* --draft --target "$GITHUB_SHA" --title "Swing $version" --notes-file notes.md

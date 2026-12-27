@@ -1,5 +1,5 @@
 // Plays the packed game in its real window: node test/window.mjs dist/swing   (or dist/Swing.exe)
-// Run python3 make.py linux (or windows) first. Needs Node 22 and a Chromium-type browser.
+// Needs Node 22 and a Chromium-type browser.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
