@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.53.2 - 2026-12-27
+
+- The glide over mirrors is a little louder. On real mirrors, at real speed, it stood out less than in the test before
+
 ## 0.53.1 - 2026-12-27
 
 - Five buttons between runs fit side by side on a narrow phone
