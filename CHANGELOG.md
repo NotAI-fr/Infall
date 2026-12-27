@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.46.3 - 2026-12-27
+
+- The sound for charged ground, which comes next: five hits, one for each skip in a row, every one higher and heavier, the fifth just under a big throw. Nothing plays them yet
+
 ## 0.46.2 - 2026-12-27
 
 - Lands becomes the main game next. Its numbers are saved, and a test fails if its movement changes, breaks included. Nothing in the game is different yet

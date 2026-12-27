@@ -87,6 +87,12 @@ test('sound: breaking through the ground is a tear, a hit, and no pulse until th
   assert.deepEqual(during(() => { sound.deeper(1); sound.hurl(1); }), ['deeper', 'hurl']);
 });
 
+test('sound: every skip in a row on charged ground has its own, bigger hit', () => {
+  const run = ball();
+  sound.live(run);
+  for (let n = 1; n <= 5; n++) assert.deepEqual(during(() => { sound.skip(0.5); sound.zap(n / 5); }).filter((s) => !/^(soft|hard|pass)/.test(s)).map((s) => s.replace(/^skip\d/, 'skip')), ['skip', `zap${n}`]);
+});
+
 test('sound: the volume sliders reach what they are for', () => {
   const has = (value) => gains.some((g) => Math.abs(g.gain.value - value) < 1e-9);
   sound.setVolume('volume', 80);
