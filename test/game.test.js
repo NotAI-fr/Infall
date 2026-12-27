@@ -92,9 +92,10 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
-      const edge = r.land.places.find((p) => p.kind === 'drop' && r.x > p.from && r.x < p.to + 6000); // the land falling away is not the ball going up
+      const fell = r.land.places.filter((p) => r.x > p.from && r.x < p.to + (p.dip ? 0 : 6000)) // the land falling away is not the ball going up
+        .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height - (edge?.tall ?? 0) < (feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      assert.ok(r.height - fell < (feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
       if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       moves = r.moves;
