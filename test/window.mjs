@@ -52,7 +52,7 @@ await w.playing();
 await wait(500); // the browser drops clicks until it has shown the page once
 const [wide, high] = await w.ask('[innerWidth, innerHeight]');
 for (const type of ['mousePressed', 'mouseReleased']) await w.send('Input.dispatchMouseEvent', { type, x: wide / 2, y: high * 0.7, button: 'left', clickCount: 1 });
-assert.equal(await w.ask('window.swing.state'), 'play', 'a click starts it');
+assert.equal(await w.ask('window.swing.state'), 'dive', 'a click starts it');
 await w.until("window.swing.state === 'dead'", 'the run ends');
 const score = await w.ask(best);
 assert.ok(Number(score) > 0, 'a score is saved');

@@ -11,6 +11,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ink{pointer-events:none}
 #panel{position:fixed;inset:auto 0 0;max-width:640px;max-height:60%;overflow-y:auto;margin:0 auto;padding:6px 16px max(10px,env(safe-area-inset-bottom));background:var(--bg);border:solid var(--soft);border-width:2px 0 0;visibility:hidden;transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .22s}
 #panel.open{visibility:visible;transform:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 #sliders{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
@@ -45,10 +46,17 @@ button#done{background:var(--ink);color:var(--bg)}
 #looks [aria-pressed=true]{background:#fff;color:#000}
 #looks [aria-disabled=true]{border:2px dashed #fff8}
 @media(prefers-reduced-motion:reduce){#panel,#panel.open,#choice,#choice[inert],#look,#look[inert],#looks,#looks.open{transition:none}}
+/* quiet black and white */
+body{font-family:Outfit,system-ui,sans-serif}
+#tune,#look{top:max(14px,env(safe-area-inset-top));min-height:44px;padding:4px 20px;border:0;border-radius:22px;background:#0006;color:#fff;font-weight:600;font-size:15px;translate:0;transition:opacity .18s,visibility 0s}
+#look{left:16px;right:auto}#tune{right:16px}
+#tune[inert]{opacity:0;visibility:hidden}
+#panel,#looks{z-index:2}
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Swing. Hold to swing, let go just past the bottom to stay low and fast."></canvas>
+<canvas id="ink" aria-hidden="true"></canvas>
 <div id="choice" role="group" aria-label="Version"></div>
 <button id="tune" aria-expanded="false" aria-controls="panel">Tune</button>
 <button id="look" aria-expanded="false" aria-controls="looks">Look</button>

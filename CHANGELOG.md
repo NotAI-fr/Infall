@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.56.0 - 2026-12-27
+
+- New start: the ball hangs in space and dives through clouds onto the land, already fast. Hold to dive harder, let go and tap as you land for a huge first skip. One tap restarts.
+- New end screen: your whole run as one line, with its hottest parts glowing.
+- Breaking through: the old ground is a thick layer you go through and leave above you, with the hole you made.
+- Focus moments for the first full charge, the last stage and new lands: time slows, the background blurs and a few words say what is new. The first time they wait for a tap.
+- Taps and holds made while time is slow are kept instead of lost.
+- Text and signs are always as sharp as the screen, also when the game lowers its detail.
+- New app icon on Android, Windows and Linux, with a single-colour version for Android's themed icons.
+- The movement is the same as in 0.55.0.
+
 ## 0.55.0 - 2026-12-27
 
 - The download for Windows and Linux has two programs: Play Swing just plays, Install Swing puts it in the menu, for you only and without administrator rights. Installing a newer one keeps the best score
