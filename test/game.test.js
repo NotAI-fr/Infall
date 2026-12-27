@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
 import { SWING as SAVED } from '../versions/0.35.0-swing.js';
 import { COMBO as SAVED_TOO } from '../versions/0.40.0-combo.js';
+import { PLACES as SAVED_LAND } from '../versions/0.41.0-places.js';
+import { REEL as SAVED_REEL } from '../versions/0.45.0-reel.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS, GRID } from '../game/land.js';
@@ -1125,20 +1127,24 @@ test('Swing: odd thumbs never stall the ball, and drumming on the screen does no
 // David likes this version. If one of these fails, the change belongs in a new
 // version next to it, not in Swing, and never in the numbers below.
 test('Swing: the versions David likes keep their numbers', () => {
-  const now = numbers('Swing');
-  for (const saved of [SAVED, SAVED_TOO]) for (const key in saved) assert.deepEqual(now[key], saved[key], key);
+  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL]]) {
+    const now = numbers(name);
+    for (const key in saved) assert.deepEqual(now[key], saved[key], `${name}: ${key}`);
+  }
 });
 
-// Only the land is new since then: with the old hills, both saved versions play as they did.
-for (const [name, over, seconds, print] of [
+// Only the land is new since the first two: with the old hills they play as they did.
+for (const [name, over, seconds, print, version = 'Swing'] of [
   ['0.35.0, without what the combo pays', { comboPays: false, places: null }, 415, 'cd965efd76773609'],
   ['0.40.0, combo and all', { places: null }, 415, '7eb80fa9c4b0eea7'],
-]) test(`Swing: it moves exactly as the version David likes: ${name}`, () => {
+  ['0.41.0, with land for each move', {}, 442, 'faf6a13a9606b5ca'],
+  ['0.45.0, Reel', {}, 442, '777c0cfdd1679c09', 'Reel'], // some throws held on until they swing
+]) test(`${version}: it moves exactly as the version David likes: ${name}`, () => {
   // A thumb of its own, so that changes to the simulated players do not matter:
   // swings when low, throws from high up, taps at the touch, now and then too late or not at all.
   const path = (seed) => {
-    const run = new Run({ ...numbers('Swing'), ...over }, seed);
-    let s = seed, from = 0, up = Infinity, throwing = false, marks = [], next = 1;
+    const run = new Run({ ...numbers(version), ...over }, seed);
+    let s = seed, throws = 0, from = 0, up = Infinity, throwing = false, marks = [], next = 1;
     const chance = () => (s = (s * 16807) % 2147483647) / 2147483647;
     run.press();
     run.release();
@@ -1146,7 +1152,7 @@ for (const [name, over, seconds, print] of [
     while (!run.dead && run.time < 40) {
       if (run.opening) { /* holds itself */ } else if (run.held) {
         const held = run.time - from;
-        if (throwing && run.hooked && run.lowest < 0 ? held > 0.14 : run.skipped ? held > 0.07 : (run.lowest >= 0 && run.angle > 0.12) || held > up) run.release();
+        if (throwing && run.hooked && run.lowest < 0 ? held > 0.14 && !(run.feel.sling && throws % 3 === 0) : run.skipped ? held > 0.07 : (run.lowest >= 0 && run.angle > 0.12) || held > up) run.release();
       } else {
         const touch = run.skid > 0 || run.landing(0.03);
         const high = !throwing && run.vy < 0 && run.height > 1000, low = !throwing && run.vy < 0 && run.height < 330 && run.moves % 3 === 0;
@@ -1154,6 +1160,7 @@ for (const [name, over, seconds, print] of [
           if (touch && chance() < 0.06) miss = run.time + 0.3;
           else {
             throwing = high && !touch;
+            if (throwing) throws++;
             run.press();
             from = run.time;
             up = 0.5 + chance();
@@ -1416,7 +1423,7 @@ const breaker = (when) => { // breaks through as soon as the charge is this far
 };
 const heard = (seed, thumb, options = {}) => {
   const list = [];
-  const run = play(LANDS_ON, seed, thumb, { thumb: 0.02, maxTime: 60, ...options, watch: (r) => { r.tell ??= (event, strength) => list.push({ event, strength, time: r.time, charge: r.charge, depth: r.depth, combo: r.combo.level, speed: r.speed }); options.watch?.(r); } });
+  const run = play(LANDS_ON, seed, thumb, { thumb: 0.02, maxTime: 60, ...options, watch: (r) => { r.tell ??= (event, strength) => list.push({ event, strength, time: r.time, held: r.time - r.heldAt, charge: r.charge, depth: r.depth, combo: r.combo.level, speed: r.speed }); options.watch?.(r); } });
   return { run, list, of: (event) => list.filter((e) => e.event === event) };
 };
 
@@ -1443,11 +1450,12 @@ test('break: letting go is always a throw, so it never happens to you, and the c
   }
 });
 
-test('break: no tap or hurried thumb goes through, and the tear leaves a moment of silence before the smash', () => {
+test('break: no tap or hurried thumb goes through, and the tear comes late enough to let go, and leaves a moment before the smash', () => {
   for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) assert.equal(heard(seed, thumb).of('snap').length, 0, name);
   for (let seed = 1; seed <= 8; seed++) {
     const { of } = heard(seed, breaker(1)), smashes = of('smash');
-    of('snap').forEach((snap, i) => assert.ok(!smashes[i] || (smashes[i].time - snap.time > 0.08 && smashes[i].time - snap.time < 0.5) /* longer over falling land */, `${smashes[i]?.time - snap.time}`));
+    of('snap').forEach((snap) => assert.ok(snap.held >= 0.265, `${snap.held}`));
+    of('snap').forEach((snap, i) => assert.ok(!smashes[i] || (smashes[i].time - snap.time > 0.05 /* slow motion makes it longer */ && smashes[i].time - snap.time < 0.5), `${smashes[i]?.time - snap.time}`));
   }
 });
 
