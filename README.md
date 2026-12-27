@@ -70,6 +70,27 @@ On a website: upload `index.html` and the `game` folder, side by side, to any st
 
 Opening `index.html` by double-clicking does not work: browsers refuse to load a page's scripts and sounds straight from the disk, so it needs a server, even a local one.
 
+## Pack it for a device
+
+`make.py` puts the current game into a file for one kind of device. It only needs Python 3, no Android tools and no internet. Download and unzip the project as above, then in that folder:
+
+- On Linux: `python3 make.py`
+- On Windows: double-click `make.bat`. If the computer has no Python, it offers to fetch a copy into this folder (15 MB download).
+
+It asks what to make, or you name it, for example `python3 make.py android`. The result is in the folder `dist`:
+
+- `android`: `swing.apk`, for phones and tablets with Android 8 or newer. Copy it to the device, open it there and allow the install. A new version installs over the old one and keeps the best score.
+- `windows`: `Swing.exe`. Double-click it. Windows may warn that it does not know the maker: choose More info, then Run anyway.
+- `linux`: `swing`. Double-click it, or run `./swing`.
+- `web`: the folder `web`, and it prints the commands to run the server.
+- `all`: all of them.
+
+All four hold the same game files. The Windows and Linux ones, for normal 64-bit PCs, open the game in a window of its own, without tabs or an address bar; F11 is full screen. The window is drawn by a Chromium-type browser that is already there: Edge or Chrome on Windows, and on Linux your default browser if it is one, or Helium, Chromium, Chrome, Brave, Vivaldi or Edge. It is separate from that browser's own tabs, settings and extensions. With only Firefox, the game opens full screen; with none of these, in a normal tab.
+
+The first Android build makes a key on this computer, in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`). Android only accepts an update signed with the same key, so keep that file, and never share it. With another key, the old app has to be uninstalled first, and its best score goes with it.
+
+How it works: `wrap/shells` holds small programs without a game in them, built by `wrap/build.sh` from the code in `wrap/android` and `wrap/pc`. `make.py` adds the game files, and for Android `wrap/apk.py` signs the result.
+
 ## Tuning
 
 **Tune**, at the top right, opens the volume and the feel sliders below the running game. 100 is the start value. Changes act at once and are remembered on this device. Copy gives all of it as text, Reset goes back to 100.
@@ -96,6 +117,7 @@ Opening `index.html` by double-clicking does not work: browsers refuse to load a
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
+- `make.py`, `make.bat`, `wrap/`: pack the game for Android, Windows, Linux or the web
 - `sim/`: simulated thumbs, from exact to sloppy
 
 There are no libraries in the game. It uses what the browser has built in: Canvas, Web Audio and Vibration.
@@ -113,3 +135,4 @@ The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`
 - `npm test`: the automatic tests
 - `npm run simulate`: 40 runs for each kind of thumb, for every version
 - `node test/browser.mjs`: plays the real page in a browser (needs Playwright). `LOOK=storm` in front plays it in that look, `VERSION=Floors` that version
+- `node test/window.mjs dist/swing`: plays the packed game in its window. GitHub runs it on Windows and Linux, and `test/android.sh` in an Android emulator, when the packing changes

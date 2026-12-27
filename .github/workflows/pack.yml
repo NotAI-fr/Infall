@@ -1,0 +1,56 @@
+# Packs the game and plays it on a real Windows and in an Android emulator.
+# Only when the packing changes, or by hand: it takes a few minutes.
+name: Pack
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [make.py, make.bat, 'wrap/**', test/window.mjs, test/android.sh, .github/workflows/pack.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pack on a Windows without Python, as double-clicking does
+        shell: cmd
+        run: |
+          set "PATH=C:\Windows\System32"
+          echo y| call make.bat all
+          if errorlevel 1 exit /b 1
+          dir dist
+      - name: Play it in its window
+        run: node test/window.mjs dist/Swing.exe window.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: window.png
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 make.py linux
+      - name: Play it in its window
+        run: xvfb-run -a node test/window.mjs dist/swing window.png
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 make.py android
+      - name: Play it in an emulator
+        run: bash test/android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: '*.png'

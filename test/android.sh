@@ -1,0 +1,47 @@
+#!/bin/bash
+# Installs dist/swing.apk in an Android 15 emulator, plays it, updates it and
+# checks that the best score is still there. Made for a GitHub machine, which has the SDK.
+set -euo pipefail
+sdk=$ANDROID_HOME image='system-images;android-35;default;x86_64'
+export PATH=$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH
+export ANDROID_AVD_HOME=$PWD/avd # avdmanager and the emulator do not agree on where to look by themselves
+mkdir -p "$ANDROID_AVD_HOME"
+sudo chmod 666 /dev/kvm
+yes | sdkmanager "$image" emulator platform-tools >/dev/null || true
+echo no | avdmanager create avd -n swing -k "$image" -d pixel_4a --force >/dev/null
+emulator -avd swing -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect >emulator.log 2>&1 &
+trap 'code=$?; [ $code = 0 ] || tail -40 emulator.log; adb emu kill >/dev/null 2>&1 || true; exit $code' EXIT
+timeout 90 adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+sleep 15
+adb root >/dev/null; sleep 3; adb wait-for-device
+app=fr.notai.swing
+"$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
+
+play() {
+  adb shell am start -W -n $app/.Game | grep 'Status: ok'
+  sleep 8
+  adb exec-out screencap -p > "$1-ready.png"
+  for i in 1 2 3 4 5 6; do adb shell input tap 500 1500; sleep 0.3; done
+  adb exec-out screencap -p > "$1-play.png"
+}
+best() { adb shell "grep -ac swing.best /data/data/$app/app_webview/Default/Local\ Storage/leveldb/*.log" | tr -d '\r' | awk -F: '{n += $NF} END {print n + 0}'; }
+
+adb install dist/swing.apk
+adb logcat -c
+play first
+adb shell dumpsys media.audio_flinger | grep -c "$(adb shell pidof $app | tr -d '\r')" || { echo 'no sound is playing'; exit 1; }
+sleep 12 # with nobody holding, the run ends and the score is saved
+adb exec-out screencap -p > first-over.png
+adb shell input keyevent HOME; sleep 3
+[ "$(best)" -gt 0 ] || { echo 'no best score was saved'; exit 1; }
+
+python3 make.py android # an update, signed with the same key
+adb install -r dist/swing.apk
+[ "$(best)" -gt 0 ] || { echo 'the update lost the best score'; exit 1; }
+play update
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
+adb exec-out screencap -p > sideways.png
+if adb logcat -d | grep -E 'FATAL EXCEPTION|INFO:CONSOLE.*(Error|blocked by CORS)'; then exit 1; fi
+adb logcat -d | grep 'INFO:CONSOLE' || true
+echo 'Android check passed'
