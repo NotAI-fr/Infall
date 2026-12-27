@@ -206,7 +206,7 @@ export const FEEL = {
   slingEarly: 0, // how early a tap counts after letting go on the way down
   charged: null, // charged.js: every: one climb in so many has it. kick, pace: speed and pace for the first skip, twice that for the second and so on up to most. miss: what a miss leaves of the pace on top of the usual
   looksDown: false, // draw.js: the view follows long steep slopes down, and keeps every drop in mind, not only the last one built
-  mirror: null, // skim.js: every: one long low place in so many has it. kick, pace: as for charged, for low swings in a row. least: what the highest of them still gets of it
+  mirror: null, // skim.js: every: one long low place in so many has it. apart: seconds between two swings that count, at least. kick, pace: as for charged, for low swings in a row. least: what the highest of them still gets of it
   missAir: 0, // seconds in the air after a miss, at least
   mood: false, // draw.js: the colours of the whole scene follow the ball
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
@@ -357,7 +357,7 @@ export function numbers(name, on = {}) {
 VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endless: true, lift: { per: 130, upTo: 1000 }, more: [1.5, 12] } };
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
-VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
+VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
 for (const [name, start] of [['Cliffs', 5], ['Ridges', 6], ['Chutes', 7], ['Mixed', 8]]) VERSIONS[name] = { ...VERSIONS.Wild, lands: { ...VERSIONS.Wild.lands, start } };
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Endless']; // the buttons between runs, the first one on at the start
