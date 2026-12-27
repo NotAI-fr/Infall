@@ -4,6 +4,7 @@ import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
 import { drawBackdrop, resetBackdrop, sag, link, broke } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
+import { CHARGE, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
@@ -111,6 +112,7 @@ export function resetView(run) {
   clear();
   zoom = 2400;
   beyond = 0;
+  resetCharge();
   near = hit = kick = 0;
   cruise = run.vx;
   ahead = catchUp = punch = over = burn = 0;
@@ -186,32 +188,23 @@ export function burst(run) {
   punch = 1.3;
   for (let i = 0; i < 30; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.9 * Math.random()), 3200 * (Math.random() - 0.3), i % 3 > 0);
 }
-// Through the ground. Called while the old land is still on the canvas. The
-// next one is far below, and the view starts from where it was.
-export function smash(run, size) {
-  shatter(canvas, w, h, ballX, ballY, color[7] || WHITE);
-  lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep);
-  shake = 10 + 10 * size;
-  punch = 1 + 0.6 * size;
+// The charge got full: the light runs out through the ground.
+export function charged(run) {
+  full(run);
+  punch = 0.6;
 }
-export function snap() { punch = 0.8; }
-// A plain stand-in for the charge: light in the cracks of the land under the ball.
-function drawCharge(run, k, sx, sy) {
-  const { land, x, charge } = run, far = 500 + 900 * charge;
-  g.strokeStyle = color[7];
-  for (let n = Math.ceil((x - far) / 160); n * 160 < x + far; n++) {
-    const at = n * 160, near = 1 - Math.abs(at - x) / far;
-    if (near < 0.05) continue;
-    const deep = (120 + 420 * hash(n)) * Math.min(1.4, charge) * near, top = land.ground(at);
-    g.globalAlpha = Math.min(1, near * 1.6) * (charge < 1 ? 0.55 : 0.85 + 0.15 * Math.sin(clock * 14));
-    g.lineWidth = (charge < 1 ? 1.5 : 3) + (run.breaking ? 1.5 : 0);
-    g.beginPath();
-    g.moveTo(sx(at), sy(top - 12));
-    g.lineTo(sx(at + 60 * (hash(n + 7) - 0.5)), sy(top - deep * 0.5));
-    g.lineTo(sx(at + 120 * (hash(n + 3) - 0.5)), sy(top - deep));
-    g.stroke();
-  }
-  g.globalAlpha = 1;
+export function snap(run) { // the rope tears, no way back
+  tear(run);
+  shake = 6;
+}
+// Through the ground, called while the old land is still on the canvas. The
+// pieces fly up, because the ball falls away from them.
+export function smash(run, strength) {
+  shatter(canvas, w, h, ballX, ballY, CHARGE, true);
+  breakOpen(run, strength);
+  lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
+  shake = 12 + 6 * strength;
+  punch = 1 + 0.5 * strength;
 }
 // A tap on steep land: the ball digs in, and earth flies up in front of it.
 export function dig(run) {
@@ -325,8 +318,8 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
+  drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy });
   drawGlow(g, { w, k, left, dt, sx, sy, ground: (wx) => course.ground(wx) });
-  if (run.charge > 0 && state === 'play') drawCharge(run, k, sx, sy);
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
@@ -338,6 +331,7 @@ export function draw(run, x, y, dt, state, best) {
   const bx = sx(x);
   const by = sy(y);
   if (look) paintTrail(g, look);
+  drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
 
   ballX = bx;
@@ -345,6 +339,7 @@ export function draw(run, x, y, dt, state, best) {
   drawShatter(g, dt);
   if (fear > 0.01) drawChaser(run, bx);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
+  drawTear(g, dt, sx, sy);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
@@ -492,10 +487,10 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const { aim } = run;
   if (aim) { // a throw being wound up: the rope holds on to the land where letting go sends you, and tightens
     const tx = sx(aim.x), ty = sy(aim.y);
-    g.strokeStyle = run.breaking ? color[7] : WHITE; // in the colour of the charge it will go through
-    g.lineWidth = 2 + 4 * run.wound + (run.breaking ? 2 : 0);
+    g.strokeStyle = run.breaking ? CHARGE : WHITE; // this one goes through the ground
+    g.lineWidth = (run.breaking ? 4 : 2) + 4 * run.wound;
     g.beginPath();
-    const strain = f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
+    const strain = run.breaking ? 7 * Math.sin(run.time * 130) : f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
     g.moveTo(bx, by);
     g.quadraticCurveTo((bx + tx) / 2 + strain, (by + ty) / 2 + strain, tx, ty);
     g.stroke();

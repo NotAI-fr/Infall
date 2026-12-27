@@ -60,9 +60,10 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/draw.js`: screen and camera
 - `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays
 - `sound/`: makes `game/sounds.json`
-- `game/shatter.js`: the ceiling breaking
+- `game/shatter.js`: a ceiling or the ground breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: the layers behind the land in the default look, and the shock of each hit that runs through them
+- `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
