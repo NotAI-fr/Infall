@@ -111,6 +111,16 @@ def deeper():  # over the edge: the floor goes, softly
 def hurl():  # a wound-up throw lets go: the string kicks, and air rips after it
     x = unit(cello(57, 2)); x = cut(x[max(0, np.argmax(np.abs(x) > .5) - 100):], .3, .6)
     return front(both((x, .8, 0), (cut(piano(50, .6), .4), .5, 0), (body(200, 73.4, .2, .025, 2.5), .7, 0), (cut(W('whooshes/whoosh-fast-hard'), .45), .6, 0)), .9)
+def zap(n):  # charged ground lets go into the ball: a crackle running up into a struck string, each of the five higher, wider and heavier
+    g = np.random.default_rng(60 + n); u = n / 4; parts = []
+    for i in range(6 + 7 * n):  # sparks, dense at the start and thinning out
+        side = g.uniform(.15, .85); x = snap(g.uniform(.6, 2.2), 1400, 9500, 70 + i); parts.append((np.stack([x * np.sqrt(1 - side), x * np.sqrt(side)]), (.45 + .75 * u) * g.uniform(.4, 1), (.06 + .3 * u) * g.random() ** 1.8))
+    top = [62, 66, 69, 74, 78][n]; string = unit(cello(top, 2)); string = cut(string[max(0, np.argmax(np.abs(string) > .5) - 100):], .22 + .1 * u, .6)
+    string = np.tanh((2 + 3 * u) * string)  # torn wider open with every step
+    c = chord([[50, 62], [50, 62, 66], [50, 57, 66, 69], [50, 57, 66, 69, 74], [43, 50, 62, 69, 74, 78]][n], .5 + .5 * u, 1.3)
+    parts += [(string, .5 + .2 * u, 0), (unit(piano(top, .5)), .4, 0), (body(180 + 60 * u, 73.4 - 24 * u, .16 + .2 * u, .025, 2.5), .5 + .5 * u, 0), (hall(c / np.abs(c).max(), 1 + u, .5), .2 + .25 * u, .003)]
+    if n > 1: parts.append((cut(W('impacts/impact-heavy-hard'), .3), .25 * (n - 1), 0))
+    return front(both(*parts), .7 + .5 * u)
 def hook(): return hall(both((pulse(74, 1), .5, 0), (snap(4, 2500, 9000), .4, 0)), .5, .15)
 def passing(n):  # something goes by: a sharp swell, high coming and low going, from right to left
     secs = .3; t = T(secs) - .11; v = [16, 24, 34][n]; d = np.sqrt(1 + (v * t) ** 2); near = d ** -2.2; drop = 1 - .42 * v * t / d; x = nz(len(t) + 4096, 20 + n)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.1 - 2026-12-27
+
+- The sound for charged ground, which comes next: five hits, one for each skip in a row, every one higher and heavier, the fifth just under a big throw. Nothing plays them yet
+
 ## 0.48.0 - 2026-12-27
 
 - Lands is the main game: charge the ball with clean links and smash through into the next land. The game before it stays saved as `Main`, `versions/0.46.0-main.js`
