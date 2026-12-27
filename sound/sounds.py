@@ -116,9 +116,10 @@ def zap(n):  # charged ground lets go into the ball: a crackle running up into a
     for i in range(6 + 7 * n):  # sparks, dense at the start and thinning out
         side = g.uniform(.15, .85); x = snap(g.uniform(.6, 2.2), 1400, 9500, 70 + i); parts.append((np.stack([x * np.sqrt(1 - side), x * np.sqrt(side)]), (.45 + .75 * u) * g.uniform(.4, 1), (.06 + .3 * u) * g.random() ** 1.8))
     top = [62, 66, 69, 74, 78][n]; string = unit(cello(top, 2)); string = cut(string[max(0, np.argmax(np.abs(string) > .5) - 100):], .22 + .1 * u, .6)
+    # the push is the same as in the skip that plays with it, so that the two add up
     string = np.tanh((2 + 3 * u) * string)  # torn wider open with every step
     c = chord([[50, 62], [50, 62, 66], [50, 57, 66, 69], [50, 57, 66, 69, 74], [43, 50, 62, 69, 74, 78]][n], .5 + .5 * u, 1.3)
-    parts += [(string, .5 + .2 * u, 0), (unit(piano(top, .5)), .4, 0), (body(180 + 60 * u, 73.4 - 24 * u, .16 + .2 * u, .025, 2.5), .5 + .5 * u, 0), (hall(c / np.abs(c).max(), 1 + u, .5), .2 + .25 * u, .003)]
+    parts += [(string, .5 + .2 * u, 0), (unit(piano(top, .5)), .4, 0), (body(170, 73.4, .24 + .18 * u, .03, 2.2), .8 + .9 * u, 0), (hall(c / np.abs(c).max(), 1 + u, .5), .2 + .25 * u, .003)]
     if n > 1: parts.append((cut(W('impacts/impact-heavy-hard'), .3), .25 * (n - 1), 0))
     return front(both(*parts), .7 + .5 * u)
 def hook(): return hall(both((pulse(74, 1), .5, 0), (snap(4, 2500, 9000), .4, 0)), .5, .15)

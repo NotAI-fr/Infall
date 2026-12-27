@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.49.1 - 2026-12-27
+
+- The hits on charged ground, measured in real runs: the later ones had less body than a plain skip and were louder than a throw on a phone. Now each keeps the push of the skip under it, they rise evenly, and none is louder than a throw
+
 ## 0.49.0 - 2026-12-27
 
 - Charged ground, a version of its own next to the main game: stretches of land where every skip in a row kicks harder and a miss costs more. Swinging across is safe. Its drawing is a stand-in. The main game is unchanged
