@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.0 - 2026-12-27
+
+- Reel, the throw David picked, is in the main game, moving exactly as on the throw page: a hold from high up hauls the ball down to the land ahead, letting go gives the kick, and holding on turns into a low swing
+- Reel and the main game before it are saved, each with a test that fails if its movement changes
+- Lands uses Reel too. Only a full charge changes it: a hold from high up that is not let go breaks through instead of swinging. The rope tears a little later, so there is time to let go, and time hangs for a moment before the smash
+- The browser check now really plays the versions that are off the main page
+
 ## 0.44.2 - 2026-12-27
 
 - Breaking through the ground: everything goes quiet for a real moment after the rope tears, and the smash is the loudest sound in the game, also on a phone speaker. The pulse no longer comes back before a long fall has ended

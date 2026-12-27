@@ -9,14 +9,14 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Swing'; // and which version
-const bare = !['Swing', 'Fire', 'Slingshot', 'Lands'].includes(version); // no looks, and a view that never changes scale
+const version = process.env.VERSION || 'Reel'; // and which version
+const bare = !['Swing', 'Reel', 'Fire', 'Slingshot', 'Lands'].includes(version); // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
   try {
     const name = q.url === '/' ? 'index.html' : q.url.slice(1);
     let body = await readFile(new URL(name, root), 'utf8');
-    if (name === 'game/feel.js') body = body.replace(/SHOWN = \[.*?\]/, "SHOWN = ['Swing', 'Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // also those off the page
+    if (name === 'game/feel.js') body = body.replace(/SHOWN = \[.*?\]/, "SHOWN = ['Reel', 'Swing', 'Lands', 'Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // also those off the page
     a.writeHead(200, { 'content-type': types[name.split('.').pop()] }).end(body);
   } catch { a.writeHead(404).end(); }
 }).listen(0);
@@ -98,7 +98,7 @@ try {
     }, 8);
   });
   await startBot();
-  if (shots && ['Swing', 'Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
+  if (shots && ['Swing', 'Reel', 'Lands', 'Fixed', 'Mix'].includes(version)) for (const what of ['rope', 'drop', 'blow', 'skip', 'miss']) for (const n of [1, 2]) {
     await page.evaluate(() => { const r = window.swing.run; if (!r.spied) { r.spied = true; const { tell } = r; r.last = {}; r.tell = (e, v) => { r.last[e] = performance.now(); tell(e, v); }; } });
     if (what === 'miss') await page.evaluate(() => { const r = window.swing.run; r.pace = 1; if (r.skid <= 0) r.tumble(); });
     const seen = await page.waitForFunction((w) => {
@@ -133,7 +133,7 @@ try {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`${version}, ${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
   assert.ok(result.frames > 300 && result.buzzes > 0);
-  assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && result.stages.includes('1'));
+  assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && /[1-4]/.test(result.stages) /* a hard hit can skip the first */);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   assert.ok(result.flight.secondsAhead > 0.34, 'the way ahead shows in flight');
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');

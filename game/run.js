@@ -768,6 +768,7 @@ export class Run {
       this.haul(dt);
       this.swing.angle = Math.atan2(this.vy, this.vx);
       this.rope = this.reach;
+      if (this.breaking) return deeper.watch(this); // this one goes through the ground
       if (this.vy < 0 && this.trace(this.rope * f.sling.save) <= 60) { // as late as it can still save you
         this.catch();
         this.tight = 0; // it pays as a safe swing, not as a daring late one
