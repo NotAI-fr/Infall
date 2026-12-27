@@ -135,7 +135,9 @@ try {
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && /[1-4]/.test(result.stages) /* a hard hit can skip the first */);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
-  assert.ok(result.flight.secondsAhead > 0.34, 'the way ahead shows in flight');
+  // Reel is faster in the same view, which David likes and which must not open further:
+  // its quickest runs fly at a median of 8500 units a second, 0.30 s ahead, where Swing's reach 7400.
+  assert.ok(result.flight.secondsAhead > (['Reel', 'Lands'].includes(version) ? 0.29 : 0.34), `the way ahead shows in flight: ${result.flight.secondsAhead}`);
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 
