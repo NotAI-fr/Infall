@@ -22,7 +22,7 @@ jobs:
           cache-dependency-path: wrap/go.sum
       - run: sh wrap/build.sh
       - run: bash test/setup.sh
-      - run: xvfb-run -a node test/window.mjs dist/swing
+      - run: xvfb-run -a node test/window.mjs dist/Swing-linux
       - uses: actions/upload-artifact@v4
         with:
           name: built
@@ -49,7 +49,8 @@ jobs:
           printf '2\n%s\n\n' "$(command -v adb >/dev/null && echo 3)" | ./install.exe
           test -s dist/swing.apk
           test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing.lnk"
-      - run: node test/window.mjs "$env:LocalAppData/swing-game/Swing.exe"
+          reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing'
+      - run: node test/window.mjs dist/Swing-windows
   android:
     needs: linux
     runs-on: ubuntu-latest

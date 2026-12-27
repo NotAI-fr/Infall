@@ -72,13 +72,20 @@ Opening `index.html` by double-clicking does not work: browsers refuse to load a
 
 ## Install it, or pass it on
 
-Every [release](https://github.com/NotAI-fr/Swing/releases) has the ready game for Android (`.apk`), Windows (`.exe`) and Linux (`.tar.gz`), and the whole folder for changing things and building your own.
+Every [release](https://github.com/NotAI-fr/Swing/releases) has the ready game for Android (`.apk`), Windows (`.zip`) and Linux (`.tar.gz`), and the whole folder for changing things and building your own.
 
-In that folder, run `./install.sh`, or double-click `install.exe` on Windows. It asks where you want to play and does the rest. Nothing else has to be installed.
+On a PC, unpack the download. It has two programs:
 
-- On this computer: puts Swing in the app menu or Start menu, as a game in its own window.
+- Play Swing: just plays. It adds nothing to the computer but a small folder with the best score and settings.
+- Install Swing: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. For an update, do the same with the new download; the best score stays.
+
+The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Swing settings and in the list of installed apps. In a terminal: `swing`, `swing settings`, `swing uninstall`, and `swing --fullscreen` or `--window`. The program is `~/.local/bin/swing`, or `%LOCALAPPDATA%\swing-game\Swing.exe`.
+
+To change things, in the whole folder run `./install.sh`, or double-click `install.exe` on Windows. It asks where you want to play and does the rest. Nothing else has to be installed.
+
+- On this computer: installs Swing as above.
 - On an Android phone or tablet: makes the app, signs it, and gets it there by USB or over Wi-Fi.
-- On another computer: makes one file for Windows or Linux.
+- On another computer: makes the two programs for Windows or Linux.
 - In a browser: serves the game to every device on the same Wi-Fi.
 
 Changes in the folder `game` are in whatever you make next. Things to know:
@@ -136,4 +143,4 @@ The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`
 - `npm run simulate`: 40 runs for each kind of thumb, for every version
 - `node test/browser.mjs`: plays the real page in a browser (needs Playwright). `LOOK=storm` in front plays it in that look, `VERSION=Floors` that version
 - `bash test/setup.sh`: goes through the setup with throwaway keys, after `sh wrap/build.sh` (needs Go, a JDK and the Android SDK)
-- `node test/window.mjs dist/swing`: plays the packed game in its window. GitHub does this on Windows and Linux, and `test/android.sh` in an Android emulator, when the setup changes
+- `node test/window.mjs dist/Swing-linux`: plays the packed game in its window. GitHub does this on Windows and Linux, and `test/android.sh` in an Android emulator, when the setup changes

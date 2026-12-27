@@ -97,3 +97,16 @@ func findKey() (*key, error) {
 	}
 	return openKey(path)
 }
+
+// Where the key is kept.
+func dataFolder() (string, error) {
+	home, err := os.UserHomeDir()
+	base := os.Getenv("XDG_DATA_HOME")
+	if windows {
+		base = os.Getenv("LocalAppData")
+	}
+	if base == "" {
+		base = filepath.Join(home, ".local", "share")
+	}
+	return filepath.Join(base, "swing-game"), err
+}

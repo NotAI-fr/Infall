@@ -24,8 +24,9 @@ jobs:
           mkdir -p out "work/$name"
           printf '3\n1\n' | ./install.sh
           printf '3\n2\n' | ./install.sh
-          mv dist/Swing.exe "out/$name-windows.exe"
-          tar -czf "out/$name-linux.tar.gz" -C dist swing
+          (cd dist/Swing-windows && zip -q "../../out/$name-windows.zip" *)
+          mv dist/Swing-linux "dist/$name"
+          tar -czf "out/$name-linux.tar.gz" -C dist "$name"
           git archive HEAD | tar -x -C "work/$name"
           cp -r tools install.exe "work/$name"
           (cd work && zip -qr "../out/$name-folder.zip" "$name")
@@ -36,7 +37,7 @@ jobs:
         run: |
           {
             echo "- Android: the .apk. Open it on the phone or tablet."
-            echo "- Windows: the .exe. Linux: unpack the .tar.gz and start swing."
+            echo "- Windows: unpack the .zip. Linux: unpack the .tar.gz. Then double-click Play Swing, or Install Swing to have it in your menu."
             echo "- To change things or build it yourself: the folder. Unzip it, then run ./install.sh, or double-click install.exe on Windows."
             echo
             sed -n '/^## /{:a;n;/^## /q;p;ba}' CHANGELOG.md

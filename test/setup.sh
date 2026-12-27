@@ -44,10 +44,10 @@ for no in CHANGELOG.md play/CHANGELOG.md play/../install.sh play/game/ game/main
 wait; echo 'Wi-Fi: ok'
 
 # Other computers, and this one
-printf '3\n1\n' | setup > /dev/null; printf '3\n2\n' | setup > /dev/null; ls "$work/swing/dist/Swing.exe" "$work/swing/dist/swing" > /dev/null
+printf '3\n1\n' | setup > /dev/null; printf '3\n2\n' | setup > /dev/null; ls "$work/swing/dist/Swing-windows/Play Swing.exe" "$work/swing/dist/Swing-windows/Install Swing.exe" "$work/swing/dist/Swing-linux/Install Swing" > /dev/null
 printf '1\nn\n' | setup > /dev/null
-game=$work/home/.local/share/swing-game/swing
+game=$work/home/.local/bin/swing
 grep -q "Exec=\"$game\"" "$work/home/.local/share/applications/swing-game.desktop"
-mkdir -p "$root/dist"; cp "$game" "$root/dist/swing"; cp "$app" "$root/dist/swing.apk"
+mkdir -p "$root/dist"; cp -r "$work/swing/dist/Swing-linux" "$root/dist"; cp "$app" "$root/dist/swing.apk"
 ! grep -aq "$work/home" "$game" "$app" || { echo 'a path from this computer is in the game'; exit 1; }
 echo 'Setup check passed'
