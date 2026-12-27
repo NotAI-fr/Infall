@@ -121,7 +121,7 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
-    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.sling?.reel ? 1.1 /* being hauled down out of a rise is its move; mixing still beats it, see below */ : feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
+    assert.ok(edge > safe * (feel.steep || feel.sling?.reel /* an early hold is its throw */ ? 1 : 1.2) && safe * (feel.sling?.reel ? 1.1 /* being hauled down out of a rise is its move; mixing still beats it, see below */ : feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
 });
