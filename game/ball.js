@@ -94,6 +94,7 @@ export function crack(run, size) { // size: 0 to 1
   c.y.fill(NaN); // the height of the land there, read when it comes into view
   const seed = Math.floor(run.x), long = (0.55 + 0.45 * size) * (0.75 + 0.25 * level);
   let vein = 0;
+  const axis = run.feel.mood ? clamp(heading, 0.15, 1.25) : 0; // the way it came in: a throw splits the land downwards, a skip along
   const grow = (x, deep, angle, reach, far) => {
     const id = vein++;
     c.far[id] = far;
@@ -106,14 +107,22 @@ export function crack(run, size) { // size: 0 to 1
     return id * POINTS * 2;
   };
   for (let b = 0; b < BRANCHES; b++) { // most of them run ahead with the ball, where they can be seen
-    const angle = 0.08 + 0.3 * b + 0.2 * hash(seed + b), reach = (b < 4 ? 2300 - 400 * b : 700) * long, main = grow(run.x + 40 * (3 - b), 55, angle, reach, 0);
+    const angle = axis ? axis + (b % 2 ? 0.17 : -0.17) * Math.ceil(b / 2) * (1 + hash(seed + b)) : 0.08 + 0.3 * b + 0.2 * hash(seed + b);
+    const reach = (axis ? (2500 - 330 * b) * (0.45 + 0.8 * size) : b < 4 ? 2300 - 400 * b : 700) * long, main = grow(run.x + 40 * (3 - b), 55, angle, reach, 0);
     for (let n = 0; n < TWIGS; n++) {
       const from = 2 + n * 2, side = (b + n) % 2 ? 0.8 : -0.7;
       grow(c.at[main + from * 2], c.at[main + from * 2 + 1], angle + side, reach * 0.36, from / BENDS);
     }
   }
 }
-function drawCracks(g, { w, k, sx, sy, ground, dt }) {
+// One crack as a splinter: broad at the touch, a point at its end. foot: half its width there.
+const edge = new Float32Array(POINTS * 2);
+function splinter(g, many, foot) {
+  const [dx, dy] = [edge[many * 2 - 2] - edge[0], edge[many * 2 - 1] - edge[1]], long = Math.hypot(dx, dy) || 1, ax = -dy / long, ay = dx / long;
+  for (let i = 0; i < many; i++) { const s = foot * (1 - i / (many - 1)); g[i ? 'lineTo' : 'moveTo'](edge[i * 2] + ax * s, edge[i * 2 + 1] + ay * s); }
+  for (let i = many - 2; i >= 0; i--) { const s = foot * (1 - i / (many - 1)); g.lineTo(edge[i * 2] - ax * s, edge[i * 2 + 1] - ay * s); }
+}
+function drawCracks(g, { w, k, sx, sy, ground, dt, sharp }) {
   g.lineCap = 'butt';
   g.lineJoin = 'miter';
   for (const c of cracks) {
@@ -125,7 +134,7 @@ function drawCracks(g, { w, k, sx, sy, ground, dt }) {
       for (let id = 0; id < VEINS; id += veins) {
         const out = clamp((grown * 1.4 - c.far[id]) / 0.9) * upTo * BENDS; // twigs start once the branch got there
         if (out <= 0) continue;
-        let wasX = 0, wasY = 0;
+        let wasX = 0, wasY = 0, points = 0;
         for (let i = 0; i <= Math.min(BENDS, Math.ceil(out)); i++) {
           const n = id * POINTS + i, wx = c.at[n * 2];
           let x = sx(wx);
@@ -135,11 +144,12 @@ function drawCracks(g, { w, k, sx, sy, ground, dt }) {
           let y = sy(c.y[n]);
           const part = out - (i - 1);
           if (i && part < 1) { x = wasX + (x - wasX) * part; y = wasY + (y - wasY) * part; }
-          if (i) g.lineTo(x, y); else g.moveTo(x, y);
+          if (sharp) { edge[points++] = x; edge[points++] = y; } else if (i) g.lineTo(x, y); else g.moveTo(x, y);
           wasX = x; wasY = y;
         }
+        if (points > 2) splinter(g, points / 2, g.lineWidth * (id % (TWIGS + 1) ? 0.4 : 0.75));
       }
-      g.stroke();
+      if (sharp) { g.fillStyle = g.strokeStyle; g.fill(); } else g.stroke();
     };
     const thick = (26 + 16 * c.size) * k;
     g.strokeStyle = SCORCH; // burnt
@@ -250,8 +260,8 @@ export function drawDim(g, w, h, bx, by) {
 }
 
 // After the land. ground(x): height of the land. w: width of the screen, left: world x of its left side.
-export function drawGlow(g, { w, k, left, sx, sy, ground, dt }) {
-  drawCracks(g, { w, k, sx, sy, ground, dt });
+export function drawGlow(g, { w, k, left, sx, sy, ground, dt, sharp = false }) {
+  drawCracks(g, { w, k, sx, sy, ground, dt, sharp });
   if (burn < 0.05) return;
   // A thin edge, so the land stays clear of the dark behind it.
   const gap = Math.max(12, w / 60);
