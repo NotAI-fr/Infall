@@ -1627,3 +1627,60 @@ test('charged ground: mixing moves is still far faster than only skipping', () =
   };
   assert.ok(pace('mixed') > 1.2 * pace('skips'));
 });
+
+const alone = (start) => { const f = numbers('Endless'); return { ...f, lands: { ...f.lands, start, lasts: 999 } }; }; // one land that does not end
+const measured = (feel, move, runs = 5) => {
+  let far = 0, time = 0, swings = 0, hard = 0;
+  for (let seed = 1; seed <= runs; seed++) {
+    const r = play(feel, seed, MOVES[move](), { thumb: 0.03, maxTime: 40, watch: (r) => {
+      r.tell ??= (event, strength) => { if (event === 'good' && !r.skipped) swings++; if (event === 'blow' && strength > 0.7) hard++; };
+    } });
+    far += r.x;
+    time += r.time;
+  }
+  return { speed: far / time, swings: swings / time, hard: hard / time };
+};
+
+test('lands: mixing moves wins in every one of them, however deep', () => {
+  for (const start of [3, 4, 5, 6, 7, 14]) {
+    const mixed = measured(alone(start), 'mixed').speed;
+    for (const move of ['skips', 'swings']) assert.ok(mixed > 1.1 * measured(alone(start), move).speed, `land ${start}, ${move}`);
+  }
+});
+
+test('lands: Basins asks for low swings more than the others', () => {
+  const [hills, steps, basins] = [1, 3, 4].map((start) => measured(alone(start), 'mixed'));
+  assert.ok(basins.swings > 1.2 * hills.swings && basins.swings > 1.2 * steps.swings);
+  assert.ok(basins.hard < hills.hard);
+});
+
+test('lands: Steps leaves you higher above the land than the others, which is room for a hard throw', () => {
+  const tops = (start) => { // how high a ball that only skips gets, in the best tenth of its time
+    const high = [];
+    for (let seed = 1; seed <= 5; seed++) play(alone(start), seed, MOVES.skips(), { maxTime: 40, watch: (r) => high.push(r.height) });
+    return high.sort((a, b) => a - b)[Math.floor(high.length * 0.9)];
+  };
+  const steps = tops(3);
+  for (const start of [1, 2, 4]) assert.ok(steps > 1.15 * tops(start), `land ${start}: ${steps} against ${tops(start)}`);
+});
+
+test('lands: each one deeper needs more charge and lifts a slow ball, but never a fast one', () => {
+  const at = (start, pace) => { const run = new Run(alone(start), 1); run.pace = pace; return run; };
+  assert.ok(at(5, 0).topSpeed > at(1, 0).topSpeed + 400);
+  assert.equal(at(40, 0).topSpeed - at(1, 0).topSpeed, numbers('Endless').lands.lift.upTo);
+  assert.equal(at(5, numbers('Endless').mostPace).topSpeed, at(1, numbers('Endless').mostPace).topSpeed);
+  const links = (start) => { // until it is full
+    const run = at(start, 1);
+    let n = 0;
+    while (run.charge < 1) { n++; run.time += 1.5; run.say(n % 2 ? 'skip' : 'good', 0.5); }
+    return n;
+  };
+  assert.ok(links(1) < links(4) && links(4) < links(9));
+  assert.equal(links(20), links(30));
+});
+
+test('lands: they keep coming, and every new start is in the land it names', () => {
+  for (const [name, land] of [['Endless', 'hills'], ['Steps', 'steps'], ['Basins', 'basins'], ['Deep', 'shelves and basins']]) assert.equal(new Run(numbers(name), 1).land.name, land);
+  const run = play(numbers('Endless'), 2, breaker(1), { thumb: 0.02, maxTime: 200 });
+  assert.ok(run.depth > 6 && !run.dead, `${run.depth}`);
+});

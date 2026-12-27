@@ -38,7 +38,10 @@ export const PLACES = {
   shelf: { tall: 2300, long: 11000, bend: 0 },
   drop: { tall: 2300, long: 5500 },
   slide: { tall: -2400, long: 11000, bend: 0 },
+  step: { tall: 3000, long: 3600 }, // a drop, shorter and steeper
+  basin: { tall: 0, long: 19000, dip: 1700, foot: 0.36 }, // down fast and up slowly: the longest way low over the land. foot: where it is deepest
 };
+const FALLS = ['drop', 'step']; // these leave you high above the land
 
 // What each land is made of: the places in a round, and the hills between them
 // (at first, later on). Without one, a round is one of each.
@@ -46,6 +49,21 @@ export const LANDS = [
   { name: 'hills', round: null, often: [2, 1] },
   { name: 'shelves', round: ['shelf', 'shelf', 'slide', 'shelf', 'drop'], often: [1, 0] },
 ];
+// With feel.lands.endless these two follow, and then every land mixes the
+// places of two of them. hills: what lies between the places.
+const STEPS = { name: 'steps', round: ['step', 'step', 'step', 'shelf', 'step', 'step'], often: [1, 0], hills: { name: 'treads', wave: 0.75, tall: 0.35, every: 0 } };
+const BASINS = { name: 'basins', round: ['basin', 'basin', 'drop', 'basin', 'shelf'], often: [0, 0], hills: { name: 'rims', wave: 0.9, tall: 0.45, every: 0 } };
+const ALL = [...LANDS, STEPS, BASINS];
+const MIXES = [[2, 1], [3, 2], [1, 3]]; // steps with shelves, basins with steps, shelves with basins
+
+// The plan of a land. depth: 1 for the first.
+export function planOf(depth, endless) {
+  if (!endless) return LANDS[(depth - 1) % LANDS.length];
+  if (depth <= ALL.length) return ALL[depth - 1];
+  const deep = depth - ALL.length, [a, b] = MIXES[(deep - 1) % MIXES.length].map((i) => ALL[i]);
+  const round = a.round.flatMap((kind, i) => [kind, b.round[i % b.round.length]]);
+  return { name: `${a.name} and ${b.name}`, round, often: [0, 0], hills: a.hills || b.hills, hard: 1 - 0.75 ** deep };
+}
 const EDGE = { tall: 4200, long: 5500 }; // where a land ends and falls away to the next
 
 export class Land {
@@ -78,6 +96,8 @@ export class Land {
     this.after = 1; // how many hills behind the climb it goes on for
     this.climbs = 0; // so far
     this.charged = []; // all of it so far: { from, to, row: skips on it since the last miss }
+    this.name = LANDS[0].name;
+    this.hard = 0; // 0 to 1: how much closer together its falls and basins are built
     this.edge = null; // the end of this land, once it is coming: { next, from, to }
     this.bowl = null; // the next one, or the one you are in: { from, to, deep, long }. It knows its end once built
     this.shapes = false; // built from shapes instead of hills
@@ -119,12 +139,18 @@ export class Land {
   // The land under this one, with its surface at height y below x.
   static below(old, x, y, plan) {
     const land = Land.above(old, x, y, KINDS[0]);
-    land.often = plan.often;
-    land.round = plan.round;
+    land.follow(plan);
     land.every = old.every;
     land.after = old.after;
     land.wait = 1;
     return land;
+  }
+  follow(plan) {
+    this.name = plan.name;
+    this.often = plan.often;
+    this.round = plan.round;
+    if (plan.hills) this.kind = plan.hills;
+    this.hard = plan.hard || 0;
   }
   // This land ends as soon as the hill being built is done, and the next begins below.
   end(next) { this.edge = { next }; this.wait = Math.min(this.wait, 0); this.bag = []; }
@@ -209,8 +235,8 @@ export class Land {
       this.place = { kind: 'edge', from: at, to, tall: EDGE.tall };
       this.places.push(this.place);
       this.falls.push(this.place);
-      this.often = next.often;
-      this.round = next.round;
+      this.kind = KINDS[0];
+      this.follow(next);
       this.wait = 1;
       this.zoneEnd = at; // and its own colours
       return;
@@ -221,14 +247,16 @@ export class Land {
       this.bag.splice(Math.floor(this.random() * 3), 0, 'slide');
       if (this.bag[0] === this.places.at(-1)?.kind) this.bag.push(this.bag.shift());
     }
-    const kind = this.bag.shift(), { tall, long } = PLACES[kind], size = 0.85 + 0.35 * this.random();
-    const place = { kind, from: at, to: at + long * size * (kind === 'drop' ? Math.sqrt(this.stretch) : this.stretch), tall: tall * size * (kind === 'drop' ? 1 : Math.min(1, this.stretch / 1.6)) }; // never a wall at low speed
+    const kind = this.bag.shift(), falls = FALLS.includes(kind), { tall, long, dip = 0 } = PLACES[kind], size = 0.85 + 0.35 * this.random();
+    const gentle = falls ? 1 : Math.min(1, this.stretch / 1.6); // never a wall at low speed
+    const place = { kind, from: at, to: at + long * size * (falls ? Math.sqrt(this.stretch) : this.stretch) * (falls || dip ? 1 - 0.15 * this.hard : 1), tall: tall * size * gentle * (falls ? 1 + 0.25 * this.hard : 1) };
+    if (dip) place.dip = dip * size * gentle;
     this.place = place;
     this.places.push(place);
     if (this.every) lay(this, place);
-    if (kind === 'drop') this.falls.push(place);
+    if (falls) this.falls.push(place);
     const [early, late] = this.often;
-    this.wait = kind === 'shelf' && this.bag[0] === 'drop' ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
+    this.wait = kind === 'shelf' && FALLS.includes(this.bag[0]) ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
   }
   // Flat at both ends, so it runs smoothly on from one valley and into the next.
   buildPlace() {
@@ -236,7 +264,10 @@ export class Land {
     const [was, now] = [at - GRID, at].map((x) => Math.min(1, Math.max(0, (x - from) / (to - from)))), ease = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
     const valley = this.slope * GRID;
     let up;
-    if (kind !== 'drop' && kind !== 'edge') { // straight, with a round foot and a round edge
+    if (this.place.dip) {
+      const { foot } = PLACES[kind], { dip } = this.place, down = (p) => (p < foot ? ease(p / foot) : 1 - ease((p - foot) / (1 - foot)));
+      up = valley - dip * (down(now) - down(was));
+    } else if (!FALLS.includes(kind) && kind !== 'edge') { // straight, with a round foot and a round edge
       // The climb steepens all the way by this much, so the skips on it come quicker and quicker.
       const { bend } = PLACES[kind], e = 0.12;
       const straight = (p) => (p < e ? (p * p) / (2 * e) : p > 1 - e ? 1 - e - ((1 - p) ** 2) / (2 * e) : p - e / 2) / (1 - e);
