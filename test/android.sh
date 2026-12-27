@@ -16,7 +16,7 @@ until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2
 sleep 15
 adb root >/dev/null; sleep 3; adb wait-for-device
 app=fr.notai.swing
-"$sdk"/build-tools/35*/apksigner verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
+"$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
 
 play() {
   adb shell am start -W -n $app/.Game | grep 'Status: ok'

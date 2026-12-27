@@ -32,6 +32,9 @@ async function open() {
 let { send, ask, close } = await open();
 for (let i = 0; i < 40 && !(await ask('window.swing?.state')); i++) await wait(250);
 assert.equal(await ask('window.swing.state'), 'ready');
+// The browser drops clicks until it has shown the page once, long before a person could click.
+for (let i = 0; i < 40 && !(await ask("performance.getEntriesByType('paint').length")); i++) await wait(250);
+await wait(500);
 const size = await ask('[innerWidth, innerHeight]');
 const mouse = (type) => send('Input.dispatchMouseEvent', { type, x: size[0] / 2, y: size[1] * 0.7, button: 'left', clickCount: 1 });
 await mouse('mousePressed'); await mouse('mouseReleased');
