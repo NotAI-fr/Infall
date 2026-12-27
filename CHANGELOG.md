@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.56.1 - 2026-12-27
+
+- New app icon on Android, Windows and Linux: the ball from the start screen in black and white, with glowing spikes.
+
 ## 0.56.0 - 2026-12-27
 
 - New start: the ball hangs in space and dives through clouds onto the land, already fast. Hold to dive harder, let go and tap as you land for a huge first skip. One tap restarts.
