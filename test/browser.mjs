@@ -93,7 +93,8 @@ try {
         : r.skid > 0 || (r.landing(0.12)?.time < 0.05) || (r.feel.skip ? r.bare && r.vy < 0 && r.late > 0.1 : r.vy < 0 && r.height < 420); // skips off the land
       window.stages.add(r.stage);
       const { wide, ahead } = window.swing.seen;
-      if (r.time > 3) ((r.feel.heavy ? r.height < 250 : r.hooked && r.lowest >= 0) ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.dash / wide]);
+      if (!r.hooked && r.vy < 0) window.above = wide;
+      if (r.time > 3) ((r.feel.heavy ? r.height < 250 : r.hooked && r.lowest >= 0) ? window.bottoms : r.hooked ? [] : window.flights).push([wide, ahead, r.dash / wide, wide / (window.above || Infinity)]);
       if (want !== r.held) send(want ? 'pointerdown' : 'pointerup');
     }, 8);
   });
@@ -128,7 +129,7 @@ try {
     const view = (list) => ({ unitsAcross: middle(list, 0), secondsAhead: middle(list, 1), screensPerSecond: middle(list, 2) });
     const w = window.work.slice().sort((a, b) => a - b);
     const { score, good, pace, mostSkips, stage } = window.swing.run;
-    return { score, good, pace, mostSkips, stage, stages: [...window.stages].join(), bottom: view(window.bottoms), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
+    return { score, good, pace, mostSkips, stage, stages: [...window.stages].join(), bottom: view(window.bottoms), dive: middle(window.bottoms, 3), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`${version}, ${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
@@ -139,7 +140,7 @@ try {
   // its quickest runs fly at a median of 8500 units a second, 0.30 s ahead, where Swing's reach 7400.
   assert.ok(result.flight.secondsAhead > (['Main', 'Reel', 'Lands', 'Charged'].includes(version) ? 0.29 : 0.34), `the way ahead shows in flight: ${result.flight.secondsAhead}`);
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
-  else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
+  else assert.ok(result.dive < 1, `the view dives in at the bottom, against the fall into that same swing: ${result.dive}`); // over a whole run, how fast it was would blur this
 
   // A tap between runs switches the version, and never starts a run.
   if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
