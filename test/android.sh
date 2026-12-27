@@ -26,7 +26,7 @@ play() {
 }
 best() { adb shell "grep -ac swing.best /data/data/$app/app_webview/Default/Local\ Storage/leveldb/*.log" | tr -d '\r' | awk -F: '{n += $NF} END {print n + 0}'; }
 
-printf '2\n2\n\n' | PATH=/usr/bin:/bin ./install.sh
+printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh
 "$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
 adb install dist/swing.apk
 adb logcat -c
@@ -42,9 +42,13 @@ echo "sound after $i tries"
 sleep 12 # with nobody holding, the run ends and the score is saved
 adb exec-out screencap -p > first-over.png
 adb shell input keyevent HOME; sleep 3
+for i in $(seq 8); do # a slow machine plays slower, so wait for the run to end
+  [ "$(best)" = 0 ] || break
+  adb shell am start -W -n $app/.Game >/dev/null; sleep 2; adb shell input tap 500 1500; sleep 15; adb shell input keyevent HOME; sleep 3
+done
 [ "$(best)" -gt 0 ] || { echo 'no best score was saved'; exit 1; }
 
-printf '2\ny\n\n' | PATH=/usr/bin:/bin ./install.sh # an update, signed with the same key
+printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh # an update, signed with the same key
 adb install -r dist/swing.apk
 [ "$(best)" -gt 0 ] || { echo 'the update lost the best score'; exit 1; }
 play update

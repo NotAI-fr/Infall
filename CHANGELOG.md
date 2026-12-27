@@ -2,7 +2,7 @@
 
 ## 0.54.0 - 2026-12-27
 
-- `./install.sh`, or `install.exe` on Windows, asks where you want to play and does the rest. It replaces `make.py` and needs no Python. The Android app is signed with your own key file; its password is never saved
+- `./install.sh`, or `install.exe` on Windows, asks where you want to play and does the rest. It replaces `make.py` and needs no Python. An Android app made there is signed with a key of your own, made for you the first time
 - Releases hold the ready game for Android, Windows and Linux, and the whole folder to change and build yourself. The game itself is unchanged
 
 ## 0.53.4 - 2026-12-27

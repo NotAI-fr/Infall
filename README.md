@@ -84,10 +84,10 @@ In that folder, run `./install.sh`, or double-click `install.exe` on Windows. It
 Changes in the folder `game` are in whatever you make next. Things to know:
 
 - The game window needs a Chromium-type browser on the computer: Edge or Chrome on Windows, and on Linux your default browser if it is one, or Helium, Chromium, Chrome, Brave, Vivaldi or Edge. The window is separate from that browser's tabs, settings and extensions. With only Firefox the game opens full screen; with none of these, in a normal tab. 64-bit PCs only.
-- Android needs version 8 or newer. It takes an update only if it is signed with the same key as before. The setup uses your own key file (`.jks`, `.keystore`, `.p12` or `.pfx`) or makes one. It remembers where the file is, in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`), and never the password.
+- Android needs version 8 or newer. It takes an update only if it is signed with the same key as before. The setup makes a key for you the first time and keeps it in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`), so an app you build can update your own earlier one, but not the official one: remove that from the phone first. To use a key you already have: `./install.sh --key FILE` (`.jks`, `.keystore`, `.p12` or `.pfx`). The password is never saved.
 - Windows may warn that it does not know the maker: choose More info, then Run anyway.
 
-To make a release: run the Release workflow on GitHub, which prepares a draft without the Android app. Download its folder on the computer that has the key, run `./install.sh` and choose the last option. It signs the app, shows what would be uploaded, and publishes after a yes.
+To make a release: run the Release workflow on GitHub, which prepares a draft without the Android app. That one is signed on David's computer, which has the key, then added before the release is published.
 
 How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one.
 

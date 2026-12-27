@@ -1,6 +1,6 @@
 # Prepares a release of the version at the top of the changelog: the whole folder,
-# and the ready Windows and Linux games. It stays a draft until install.sh, on the
-# computer that has the key, adds the signed Android app and publishes it.
+# and the ready Windows and Linux games. It stays a draft until the signed Android
+# app is added: the key for that is only on David's computer.
 name: Release
 on: workflow_dispatch
 permissions:

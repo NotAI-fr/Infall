@@ -25,11 +25,6 @@ var (
 )
 
 func main() {
-	if windows { // started by a double click, from any folder
-		if self, err := os.Executable(); err == nil {
-			os.Chdir(filepath.Dir(self))
-		}
-	}
 	err := setup()
 	if err != nil {
 		fmt.Println("\nThat did not work:", err)
@@ -43,22 +38,28 @@ func main() {
 }
 
 func setup() error {
+	if len(os.Args) > 1 && (len(os.Args) != 3 || os.Args[1] != "--key") {
+		return errors.New("the only option is --key FILE, to sign the Android app with a key you already have")
+	}
+	if len(os.Args) == 3 { // before leaving the folder it was typed in
+		os.Args[2], _ = filepath.Abs(os.Args[2])
+	}
+	if self, err := os.Executable(); err == nil { // started from any folder
+		os.Chdir(filepath.Join(filepath.Dir(self), map[bool]string{true: ".", false: ".."}[windows]))
+	}
 	if _, err := os.Stat("game/main.js"); err != nil {
 		return errors.New("the game files are not here. Unzip the whole folder first, then start this from inside it")
 	}
 	fmt.Println("Swing setup")
-	switch choose("Where do you want to play?", "On this computer", "On an Android phone or tablet, as an app", "On another computer", "In a browser, on any device on this Wi-Fi",
-		"Nowhere: add the Android app to the GitHub release (for the maker of Swing)") {
+	switch choose("Where do you want to play?", "On this computer", "On an Android phone or tablet, as an app", "On another computer", "In a browser, on any device on this Wi-Fi") {
 	case 0:
 		return here()
 	case 1:
 		return android()
 	case 2:
 		return other()
-	case 3:
-		return share("")
 	default:
-		return release()
+		return share("")
 	}
 }
 
@@ -208,7 +209,7 @@ func other() error {
 	return nil
 }
 
-// Where installed things and the path of the key are kept.
+// Where installed things and the key are kept.
 func dataFolder() (string, error) {
 	home, err := os.UserHomeDir()
 	base := os.Getenv("XDG_DATA_HOME")

@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           printf '1\nn\n\n' | ./install.exe
-          printf '2\n2\n%s\n\n' "$(command -v adb >/dev/null && echo 3)" | ./install.exe
+          printf '2\n%s\n\n' "$(command -v adb >/dev/null && echo 3)" | ./install.exe
           test -s dist/swing.apk
           test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing.lnk"
       - run: node test/window.mjs "$env:LocalAppData/swing-game/Swing.exe"

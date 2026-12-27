@@ -74,7 +74,7 @@ func share(app string) error {
 	}
 	fmt.Println("If it does not load, this computer's firewall is probably blocking it.")
 	if app != "" {
-		fmt.Println("\nIf the phone refuses to update the app: " + strings.ReplaceAll(otherKey, "\n", " "))
+		fmt.Println("\n" + otherKey)
 	}
 	ask("\nKeep this open while you use it. Press Enter to stop.")
 	return nil
