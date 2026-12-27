@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.46.1 - 2026-12-27
+
+- David likes 0.46.0. Its numbers are saved, and a test fails if its movement changes. Nothing in the game is different
+
 ## 0.46.0 - 2026-12-27
 
 - A low swing on a climb takes off as clearly as anywhere. It used to leave almost along the land, because its height was limited without counting the climb. Throws there gain the same, skips a little
