@@ -67,7 +67,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `sound/`: makes `game/sounds.json`
 - `game/shatter.js`: a ceiling or the ground breaking
 - `game/looks/`: the looks, how each is earned, and the picker
-- `game/backdrop.js`: the layers behind the land in the default look, and the shock of each hit that runs through them
+- `game/backdrop.js`: the layers behind the land in the default look, shaped like the land you are in, and the shock of each hit that runs through them
 - `game/mood.js`: one set of colours for the whole scene, led by the ball. The version `Before` shows the colours up to 0.46.0
 - `game/field.js`: charged ground, its strands and filings of light
 - `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one

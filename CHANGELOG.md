@@ -5,6 +5,11 @@
 - New lands, as versions next to the main game: Steps, a staircase of drops made for hard throws, Basins, wide bowls made for low swings, and after those lands that keep coming, each a mix of two and each asking for more
 - `Steps`, `Basins` and `Deep` start further down, to try them quickly. The main game is unchanged
 
+## 0.50.1 - 2026-12-27
+
+- In the default look the hills behind you take the shape of the land you are in: round hills, long level ledges for shelves, stairs for steps, wide bowls for basins. A mix of two lands has one shape in front and the other behind. One shape turns into the next when a land changes. Colour still shows speed
+- Hills looks as it did, and lands without a name are drawn as hills. How the ball moves is unchanged
+
 ## 0.50.0 - 2026-12-27
 
 - Charged ground is in the main game. Its numbers are saved in `versions/0.49.2-charged.js`, and a test fails if its movement changes

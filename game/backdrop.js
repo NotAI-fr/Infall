@@ -12,6 +12,30 @@ const SHAPES = [ // outlines of the hills
   (p) => 1 / (1 + Math.exp(-9 * (Math.sin(2 * Math.PI * p) + 0.25))),
   (p) => { const t = Math.abs((p % 1) * 2 - 1); return 0.85 * t + 0.15 * t * t; },
 ];
+// The hills take the shape of the land you are in, so you know it at a glance.
+// Colour stays with speed. A mix has one shape in front and the other behind.
+const FORMS = {
+  hills: null, // the outlines above
+  shelves: (p) => { // low, long and level, one ledge above the other
+    const q = p / 1.7, i = Math.floor(q), high = (n) => (n % 2 ? 0.62 : 0.22) + 0.16 * hash(n);
+    return high(i - 1) + (high(i) - high(i - 1)) * ramp((q - i) / 0.07);
+  },
+  steps: (p) => { // stairs that go down the way you go, then a cliff up to the next
+    const f = p / 1.5 - Math.floor(p / 1.5);
+    if (f < 0.07) return 0.05 + 1.3 * (f / 0.07);
+    const n = ((f - 0.07) / 0.93) * TREADS, i = Math.floor(n);
+    return 1.35 - (1.3 / TREADS) * (i + clamp((n - i - 0.74) / 0.26));
+  },
+  basins: (p) => { // round bowls side by side, with narrow rims
+    const f = Math.abs(2 * (p / 1.15 - Math.floor(p / 1.15)) - 1);
+    return 0.22 + 0.68 * (1 - Math.sqrt(1 - 0.94 * f * f)) / (1 - Math.sqrt(0.06));
+  },
+};
+const TREADS = 4, MORPH = 0.9; // how fast one shape turns into the next, a second
+const ramp = (t) => { const c = clamp(t); return c * c * (3 - 2 * c); };
+const forms = [{ hills: 1 }, { hills: 1 }]; // how much of each shape the near and the far hills have
+let fresh = true;
+
 const WHITE = '#fff', STEP = 9, LEVELS = 6;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
@@ -42,6 +66,7 @@ export function broke() {
 export function resetBackdrop() {
   for (const v of waves) v.age = 9;
   combo = flat = still = 0;
+  fresh = true;
 }
 
 // One blow: up at once and down again, without swinging back and forth. A light
@@ -68,13 +93,14 @@ export const sag = (px, h) => clamp(-heave(px, 0) * h * 0.5, -3, 60);
 
 const LAYERS = 5; // near hills, far hills, three edges in the sky
 const crest = Array.from({ length: LAYERS }, () => new Float32Array(260)), lit = new Float32Array(260);
-// One layer: at(px) is its resting edge, much: how strongly it takes a shock.
-function layer(g, w, h, n, much, at) {
+// One layer: at(px) is its resting edge, much: how strongly it takes a shock,
+// from: where its first point lies. Hills keep their points as they pass, so steep edges hold still.
+function layer(g, w, h, n, much, at, from = 0) {
   const y = crest[n - 1], roll = 0.0012 * h * combo * (1 - flat);
   let i = 0;
   g.beginPath();
-  g.moveTo(0, h);
-  for (let px = 0; ; px += STEP) {
+  g.moveTo(from, h);
+  for (let px = from; ; px += STEP) {
     y[i] = at(px) - much * h * heave(px, n) - roll * Math.sin(px / 60 - time * 3 + n * 0.9);
     g.lineTo(px, y[i++]);
     if (px > w || i === y.length) break;
@@ -84,18 +110,18 @@ function layer(g, w, h, n, much, at) {
   return i;
 }
 // The front of the shock is a fold of light along each edge, thick where it is strongest.
-function fold(g, h, n, many) {
+function fold(g, h, n, many, from = 0) {
   const y = crest[n - 1];
   let most = 0;
   for (let i = 0; i < many; i++) {
-    const v = heave(i * STEP, n);
+    const v = heave(from + i * STEP, n);
     lit[i] = v > 0 ? Math.min(16, v * h * 0.13) : 0;
     most = Math.max(most, lit[i]);
   }
   if (most < 0.4) return;
   g.beginPath();
-  for (let i = 0; i < many; i++) g[i ? 'lineTo' : 'moveTo'](i * STEP, y[i] - 0.5);
-  for (let i = many - 1; i >= 0; i--) g.lineTo(i * STEP, y[i] + lit[i]);
+  for (let i = 0; i < many; i++) g[i ? 'lineTo' : 'moveTo'](from + i * STEP, y[i] - 0.5);
+  for (let i = many - 1; i >= 0; i--) g.lineTo(from + i * STEP, y[i] + lit[i]);
   g.fill();
 }
 
@@ -114,13 +140,23 @@ function mix(a, b, t) { // two colours as rgb(), t rounded and remembered
 // dim: draws the dark of the ball's stage over what is there so far.
 // mood: the colours follow the ball already, so there is no dark to add. tilt: the slope
 // of the land, which the hills lean with. swell: how much the sun has grown.
-export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0 }) {
+// land: the name of the land, 'steps' or 'steps and shelves', or nothing for plain hills.
+export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills' }) {
   wide = w; ballX = bx;
   time += dt;
   for (const v of waves) v.age += dt;
   combo += ((now ? Math.min(LEVELS, now.level + now.fill) : 0) - combo) * (1 - Math.exp(-dt * 5));
   still -= dt;
   flat += ((still > 0 ? 1 : 0) - flat) * (1 - Math.exp(-dt * (still > 0 ? 14 : 2.5)));
+  const [first, second = first] = land.split(' and ');
+  forms.forEach((form, i) => {
+    const to = i ? second : first;
+    for (const name in FORMS) {
+      const goal = name === to ? 1 : 0, was = form[name] ?? 0;
+      form[name] = fresh ? goal : was + clamp(goal - was, -dt * MORPH, dt * MORPH);
+    }
+  });
+  fresh = false;
   const tall = (1 + (0.9 * combo) / LEVELS) * (1 - 0.85 * flat);
 
   // The sky: broad layers with soft edges like far land.
@@ -154,15 +190,20 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
   for (let n = 5; n > 2; n--) fold(g, h, n, many);
   g.globalAlpha = 1;
   const hill = (n, much, shift, wave, base, size) => {
+    const form = forms[n - 1], from = -(((shift % STEP) + STEP) % STEP), lean = tilt * much * (0.2 + 0.3 * ramp(form.hills));
     many = layer(g, w, h, n, much, (px) => {
       const p = (px + shift) / wave + 50;
       let v = 0;
-      for (let i = 0; i < 3; i++) if (hills[i] > 0.02) v += hills[i] * SHAPES[i](p);
-      return base - (px - bx) * tilt * much * 0.5 - size * tall * (0.65 + 0.35 * Math.sin(p * 2.1)) * v;
-    });
+      if (form.hills > 0) {
+        for (let i = 0; i < 3; i++) if (hills[i] > 0.02) v += hills[i] * SHAPES[i](p);
+        v *= ramp(form.hills) * (0.65 + 0.35 * Math.sin(p * 2.1));
+      }
+      for (const name in FORMS) if (FORMS[name] && form[name] > 0) v += ramp(form[name]) * FORMS[name](p);
+      return base - (px - bx) * lean - size * tall * v;
+    }, from);
     g.fillStyle = color[2];
     g.globalAlpha = 0.75;
-    fold(g, h, n, many);
+    fold(g, h, n, many, from);
     g.globalAlpha = 1;
   };
   g.fillStyle = shade(color[3]);
