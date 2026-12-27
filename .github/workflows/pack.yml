@@ -50,6 +50,7 @@ jobs:
           test -s dist/swing.apk
           test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing.lnk"
           reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing'
+          rm "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing"*.lnk # the next step starts without it
       - run: node test/window.mjs dist/Swing-windows
   android:
     needs: linux
