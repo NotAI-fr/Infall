@@ -6,6 +6,7 @@ import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from '
 import { ZONES, GRID, BLEND } from './land.js';
 import { mood, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
+import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
@@ -117,6 +118,7 @@ export function resetView(run) {
   beyond = 0;
   resetCharge();
   resetMood();
+  resetField();
   leaning = 0;
   near = hit = kick = 0;
   cruise = run.vx;
@@ -218,6 +220,13 @@ export function smash(run, strength) {
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
   punch = 1 + 0.5 * strength;
+}
+// A skip on charged ground, stronger with every one in a row.
+export function zap(run, strength) {
+  zapField(run.x, strength);
+  punch = Math.max(punch, 0.9 + 0.9 * strength);
+  shake = Math.max(shake, 8 + 8 * strength);
+  if (strength > 0.5) flare();
 }
 // A tap on steep land: the ball digs in, and earth flies up in front of it.
 export function dig(run) {
@@ -339,7 +348,7 @@ export function draw(run, x, y, dt, state, best) {
   if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
-  if (f.charged) drawCharged(run, left, right, k, sx, sy);
+  if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? scene.light : color[7], core: scene ? scene.core : WHITE });
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
   drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
   drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), sx, sy, ground: (wx) => course.ground(wx) });
@@ -625,47 +634,6 @@ function drawSkip(run, spot, course, k, sx, sy) {
     g.lineTo(px + half, py);
   }
   g.fill();
-}
-
-// A stand-in for charged ground: bars of light in the land, a glow standing over
-// it, and the same glow at the edge of the view while it is still on its way.
-function drawCharged(run, left, right, k, sx, sy) {
-  const { land } = run, light = scene ? scene.light : color[7], core = scene ? scene.core : WHITE;
-  for (const c of land.charged) {
-    if (c.to < left) continue;
-    if (c.from > right) {
-      const soon = 1 - (c.from - run.x) / Math.max(3000, run.dash) / 2;
-      if (soon <= 0) continue;
-      const wide = w * (0.06 + 0.16 * soon), glow = g.createLinearGradient(w - wide, 0, w, 0);
-      glow.addColorStop(0, 'transparent');
-      glow.addColorStop(1, light);
-      g.globalAlpha = 0.55 * soon;
-      g.fillStyle = glow;
-      g.fillRect(w - wide, 0, wide, h);
-      continue;
-    }
-    const from = Math.max(c.from, left - 300), to = Math.min(c.to, right + 300), power = Math.min(1, c.row / run.feel.charged.most);
-    g.fillStyle = light; // the glow over it
-    for (const tall of [260, 520]) {
-      g.globalAlpha = 0.1 + 0.1 * power;
-      g.beginPath();
-      for (let at = from; at <= to; at += 180) g.lineTo(sx(at), sy(land.ground(at)));
-      for (let at = to; at >= from; at -= 180) g.lineTo(sx(at), sy(land.ground(at) + tall * (1 + 0.6 * power)));
-      g.fill();
-    }
-    g.strokeStyle = power > 0.5 ? core : light; // the bars, clear of the surface
-    g.globalAlpha = 0.65 + 0.35 * power;
-    g.lineWidth = (70 + 60 * power) * k;
-    g.lineCap = 'butt';
-    g.beginPath();
-    for (let at = Math.ceil(from / 300) * 300; at < to; at += 300) {
-      const y = land.ground(at);
-      g.moveTo(sx(at), sy(y - 70));
-      g.lineTo(sx(at - 150), sy(y - 330));
-    }
-    g.stroke();
-  }
-  g.globalAlpha = 1;
 }
 
 function drawLand(course, speed, left, right, k, sx, sy) {
