@@ -30,6 +30,16 @@ const FORMS = {
     const f = Math.abs(2 * (p / 1.15 - Math.floor(p / 1.15)) - 1);
     return 0.22 + 0.68 * (1 - Math.sqrt(1 - 0.94 * f * f)) / (1 - Math.sqrt(0.06));
   },
+  cliffs: (p) => { // ramps that curve up and end over a sheer drop
+    const f = p / 1.45 - Math.floor(p / 1.45);
+    return f < 0.93 ? 0.1 + 1.35 * (f / 0.93) ** 2.2 : 1.45 - 1.35 * ((f - 0.93) / 0.07);
+  },
+  ridges: (p) => 0.2 + 0.95 * (1 - Math.abs(2 * (p / 0.42 - Math.floor(p / 0.42)) - 1)), // narrow, tall and all alike
+  chutes: (p) => { // long straight slopes down into a deep, narrow ravine
+    const f = p / 1.8 - Math.floor(p / 1.8);
+    if (f < 0.8) return 1.25 - 0.85 * (f / 0.8);
+    return f < 0.86 ? 0.4 - 0.75 * ((f - 0.8) / 0.06) : -0.35 + 1.6 * Math.min(1, (f - 0.86) / 0.1);
+  },
 };
 const TREADS = 4, MORPH = 0.9; // how fast one shape turns into the next, a second
 const ramp = (t) => { const c = clamp(t); return c * c * (3 - 2 * c); };
@@ -148,7 +158,7 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
   combo += ((now ? Math.min(LEVELS, now.level + now.fill) : 0) - combo) * (1 - Math.exp(-dt * 5));
   still -= dt;
   flat += ((still > 0 ? 1 : 0) - flat) * (1 - Math.exp(-dt * (still > 0 ? 14 : 2.5)));
-  const [first, second = first] = land.split(' and ');
+  const [first, second = first] = land.split(' and ').map((name) => (name in FORMS ? name : 'hills'));
   forms.forEach((form, i) => {
     const to = i ? second : first;
     for (const name in FORMS) {
