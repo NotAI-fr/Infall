@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.41.0 - 2026-12-27
+
+- Land that suits one move each, between the hills. A climb, where the land rises to meet the ball and skips come in quick succession. A drop, with height to throw yourself down. A long gentle slide for low swings
+- They come in changing order and size, about every second hill at first and closer together later. Every kind comes up before one returns, and a drop often follows a climb
+- A fall steeper than usual keeps its line when you hold. Beside the new drops it bent all at once
+- The version David likes is saved with its combo, and two tests fail if its movement changes
+
 ## 0.40.0 - 2026-12-26
 
 - The combo pays in speed. From its first level on, every clean link gives an extra kick right at the hit, harder with every level and for a better link. Plain repeated taps get next to nothing

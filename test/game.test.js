@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
 import { SWING as SAVED } from '../versions/0.35.0-swing.js';
+import { COMBO as SAVED_TOO } from '../versions/0.40.0-combo.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
-import { Land, KINDS } from '../game/land.js';
+import { Land, KINDS, GRID } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, skipping, SLOPPY, MOVES } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).filter((v) => !v.heavy).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
@@ -86,8 +87,9 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
+      const edge = r.land.places.find((p) => p.kind === 'drop' && r.x > p.from && r.x < p.to + 6000); // the land falling away is not the ball going up
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height < (feel.shapes ? 9000 : feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      assert.ok(r.height - (edge?.tall ?? 0) < (feel.shapes ? 9000 : feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
       if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       moves = r.moves;
@@ -1121,16 +1123,20 @@ test('Swing: odd thumbs never stall the ball, and drumming on the screen does no
 
 // David likes this version. If one of these fails, the change belongs in a new
 // version next to it, not in Swing, and never in the numbers below.
-test('Swing: the version David likes keeps its numbers', () => {
+test('Swing: the versions David likes keep their numbers', () => {
   const now = numbers('Swing');
-  for (const key in SAVED) assert.deepEqual(now[key], SAVED[key], key);
+  for (const saved of [SAVED, SAVED_TOO]) for (const key in saved) assert.deepEqual(now[key], saved[key], key);
 });
 
-test('Swing: without what the combo pays, it moves exactly as the version David likes', () => {
+// Only the land is new since then: with the old hills, both saved versions play as they did.
+for (const [name, over, seconds, print] of [
+  ['0.35.0, without what the combo pays', { comboPays: false, places: null }, 415, 'cd965efd76773609'],
+  ['0.40.0, combo and all', { places: null }, 415, '7eb80fa9c4b0eea7'],
+]) test(`Swing: it moves exactly as the version David likes: ${name}`, () => {
   // A thumb of its own, so that changes to the simulated players do not matter:
   // swings when low, throws from high up, taps at the touch, now and then too late or not at all.
   const path = (seed) => {
-    const run = new Run({ ...numbers('Swing'), comboPays: false }, seed);
+    const run = new Run({ ...numbers('Swing'), ...over }, seed);
     let s = seed, from = 0, up = Infinity, throwing = false, marks = [], next = 1;
     const chance = () => (s = (s * 16807) % 2147483647) / 2147483647;
     run.press();
@@ -1159,9 +1165,9 @@ test('Swing: without what the combo pays, it moves exactly as the version David 
     return marks;
   };
   const digest = createHash('sha256');
-  let seconds = 0;
-  for (let seed = 1; seed <= 12; seed++) { const marks = path(seed); seconds += marks.length; digest.update(marks.join('\n')); }
-  assert.deepEqual([seconds, digest.digest('hex').slice(0, 16)], [415, 'cd965efd76773609']);
+  let total = 0;
+  for (let seed = 1; seed <= 12; seed++) { const marks = path(seed); total += marks.length; digest.update(marks.join('\n')); }
+  assert.deepEqual([total, digest.digest('hex').slice(0, 16)], [seconds, print]);
 });
 
 // The combo
@@ -1292,4 +1298,60 @@ test('combo: a bigger throw hits harder, only a miss breaks it, and time does no
   assert.ok(combo.hear('tumble', 1, fake()).lost > 0.6);
   assert.deepEqual([combo.level, combo.fill, combo.links], [0, 0, 0]);
   assert.equal(combo.hear('scrape', 1, fake()), null, 'nothing left to break');
+});
+
+// Places: land made for one move
+
+const PLAYED = (() => { // lands as they are built while playing, at every kind of speed
+  const all = [];
+  for (let seed = 1; seed <= 8; seed++) all.push(play(SWING, seed, MOVES[seed % 2 ? 'mixed' : 'skips'](), { thumb: 0.02, maxTime: 50 }));
+  return all;
+})();
+
+test('places: shelves, drops and slides keep coming, in changing order, with hills in between', () => {
+  const orders = new Set();
+  for (const { land, x } of PLAYED) {
+    const seen = land.places.filter((p) => p.to < x);
+    assert.ok(seen.length >= 5, `${seen.length}`);
+    for (const kind of ['shelf', 'drop', 'slide']) assert.ok(seen.some((p) => p.kind === kind), kind);
+    orders.add(seen.slice(0, 6).map((p) => p.kind).join(' '));
+    for (let i = 1; i < seen.length; i++) {
+      assert.notEqual(seen[i].kind, seen[i - 1].kind);
+      if (!(seen[i - 1].kind === 'shelf' && seen[i].kind === 'drop')) assert.ok(seen[i].from - seen[i - 1].to > 4000);
+    }
+  }
+  assert.ok(orders.size >= 5, `${orders.size}`);
+});
+
+test('places: the land runs smoothly into and out of every one, and no slope jumps out', () => {
+  for (const { land, x } of PLAYED) for (const p of land.places) {
+    if (p.to > x) continue;
+    for (let at = p.from - 600; at < p.to + 600; at += GRID) {
+      assert.ok(Math.abs(land.slopeAt(at + GRID) - land.slopeAt(at)) < 0.09, `${p.kind} ${land.slopeAt(at)} ${land.slopeAt(at + GRID)}`);
+      if (p.kind !== 'drop') assert.ok(Math.abs(land.slopeAt(at)) < 0.5, p.kind);
+    }
+  }
+});
+
+test('places: skips come quicker on a shelf than on the hills, and tapping alone is still slow', () => {
+  const gaps = { shelf: [], hills: [] };
+  const speed = (name) => {
+    let x = 0, time = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      let last = 0;
+      const run = play(SWING, seed, MOVES[name](), { thumb: 0.02, maxTime: 40, watch: (r) => { r.tell ??= (event) => {
+        if (event !== 'skip') return;
+        const on = r.land.places.find((p) => r.x > p.from && r.x < p.to);
+        if (name === 'mixed' && last && (!on || on.kind === 'shelf')) gaps[on ? 'shelf' : 'hills'].push(r.time - last);
+        last = r.time;
+      }; } });
+      x += run.x;
+      time += run.time;
+    }
+    return x / time;
+  };
+  const [skips, mixed] = [speed('skips'), speed('mixed')];
+  const quick = (list) => list.filter((gap) => gap < 1.15).length / list.length; // counts as quick for the combo
+  assert.ok(quick(gaps.shelf) > 2 * quick(gaps.hills) && quick(gaps.shelf) > 0.2, `${quick(gaps.shelf)} ${quick(gaps.hills)}`);
+  assert.ok(mixed > 1.1 * skips, `${mixed} ${skips}`);
 });
