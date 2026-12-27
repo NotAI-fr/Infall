@@ -16,6 +16,7 @@ export class Run {
     this.land.drops = feel.drops;
     this.land.shapes = feel.shapes;
     this.land.shapely = feel.shapely;
+    this.land.often = feel.places;
     if (feel.calm) this.land.calm(feel.calm);
     this.awake = 0; // the light in the ball, 0 to 3, where a ceiling asks for it
     this.dents = 0; // throws this ceiling has taken
@@ -248,7 +249,7 @@ export class Run {
       this.peak = Math.max(this.peak, this.y);
     }
     if (f.throwFall) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
-    if (f.drops) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
+    if (f.drops || f.places) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     if (f.breaks) this.watchBowl();
     if (this.thrown && !this.bending && this.vy < 0) this.fallShort();
     this.move(dt);
@@ -688,7 +689,7 @@ export class Run {
     const f = this.feel;
     const was = this.speed, y = this.y;
     const weight = f.glide ? f.fallWeight + (f.diveWeight - f.fallWeight) * Math.min(1, (this.time - this.heldAt) / 0.15) : f.diveWeight;
-    const steepest = f.steepThrow ? Math.min(this.vy, -1.3 * this.vx) : -1.3 * this.vx; // a steeper fall goes on as it is
+    const steepest = f.steepThrow || f.places /* drops are steep */ ? Math.min(this.vy, -1.3 * this.vx) : -1.3 * this.vx; // a steeper fall goes on as it is
     this.vy = Math.max(this.vy - this.pull * weight * dt, steepest);
     this.x += this.dash * dt;
     this.y += this.vy * dt;

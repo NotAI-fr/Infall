@@ -27,6 +27,17 @@ export const KINDS = [
   { name: 'long', wave: 1.7, tall: 1.9, every: 0 }, // long heavy hills, made for swinging
 ];
 
+// Places: stretches between the hills that each suit one move. A shelf climbs
+// towards the ball, steeper and steeper, so it touches down again sooner every
+// time: skips in quick succession. A drop leaves you high above the land: a throw. A slide falls
+// gently away from the ball, so a skip flies long: low swings. long grows with speed, so a place always takes about as
+// much time, and tall does not, so its touches come in the same beat at any speed.
+export const PLACES = {
+  shelf: { tall: 2300, long: 11000, bend: 0 },
+  drop: { tall: 2300, long: 5500 },
+  slide: { tall: -2400, long: 11000, bend: 0 },
+};
+
 export class Land {
   constructor(seed) {
     this.state = seed >>> 0;
@@ -47,6 +58,11 @@ export class Land {
     this.drops = null; // big drops between the sets: [height at no stretch, added per stretch, length]
     this.fall = null; // the one being built
     this.falls = []; // all so far, { from, to, tall }
+    this.often = null; // hills between two places: [at first, later on], or none at all
+    this.places = []; // all so far, { kind, from, to, tall }
+    this.place = null; // the one being built
+    this.wait = 3; // hills until the next one
+    this.bag = []; // what comes next
     this.bowl = null; // the next one, or the one you are in: { from, to, deep, long }. It knows its end once built
     this.shapes = false; // built from shapes instead of hills
     this.speed = 4000; // of the ball, which the shapes stretch with
@@ -156,10 +172,47 @@ export class Land {
   // Steep land and the ground under it, where nothing grows.
   bareAt(x) { return this.shapes && this.falls.some((f) => x > f.from && x < f.bare); }
 
+  // Every kind comes up before one comes again, and a drop likes to follow a shelf.
+  nextPlace(at) {
+    if (!this.bag.length) {
+      this.bag = this.random() < 0.6 ? ['shelf', 'drop'] : ['drop', 'shelf'];
+      this.bag.splice(Math.floor(this.random() * 3), 0, 'slide');
+      if (this.bag[0] === this.places.at(-1)?.kind) this.bag.push(this.bag.shift());
+    }
+    const kind = this.bag.shift(), { tall, long } = PLACES[kind], size = 0.85 + 0.35 * this.random();
+    const place = { kind, from: at, to: at + long * size * (kind === 'drop' ? Math.sqrt(this.stretch) : this.stretch), tall: tall * size * (kind === 'drop' ? 1 : Math.min(1, this.stretch / 1.6)) }; // never a wall at low speed
+    this.place = place;
+    this.places.push(place);
+    if (kind === 'drop') this.falls.push(place);
+    const [early, late] = this.often;
+    this.wait = kind === 'shelf' && this.bag[0] === 'drop' ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
+  }
+  // Flat at both ends, so it runs smoothly on from one valley and into the next.
+  buildPlace() {
+    const { kind, from, to, tall } = this.place, at = this.from + this.level.length * GRID;
+    const [was, now] = [at - GRID, at].map((x) => Math.min(1, Math.max(0, (x - from) / (to - from)))), ease = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
+    const valley = this.slope * GRID;
+    let up;
+    if (kind !== 'drop') { // straight, with a round foot and a round edge
+      // The climb steepens all the way by this much, so the skips on it come quicker and quicker.
+      const { bend } = PLACES[kind], e = 0.12;
+      const straight = (p) => (p < e ? (p * p) / (2 * e) : p > 1 - e ? 1 - e - ((1 - p) ** 2) / (2 * e) : p - e / 2) / (1 - e);
+      const sum = (p) => (1 - bend) * straight(p) + bend * (p - Math.sin(2 * Math.PI * p) / (2 * Math.PI)) ** 2;
+      up = tall * (sum(now) - sum(was)) + valley * Math.min(1, 4 * Math.abs(now - 0.5) ** 2);
+    } else up = valley - tall * (ease(now) - ease(was));
+    this.level.push(this.level.at(-1) + up);
+    this.hills.push(0);
+    if (now === 1) this.place = null;
+  }
+
   build(x) {
     while (this.from + (this.level.length - 3) * GRID < x) {
       if (this.shapes) {
         this.buildShape();
+        continue;
+      }
+      if (this.place) {
+        this.buildPlace();
         continue;
       }
       if (this.fall) { // from one valley straight down to the next, flat at both ends
@@ -177,6 +230,10 @@ export class Land {
         const over = (this.part - 1) * this.wave;
         this.newHill(at);
         this.part = over / this.wave;
+        if (this.often && --this.wait < 0) {
+          this.part = 0;
+          this.nextPlace(at);
+        }
         if (this.drops && this.kind.every && this.count % this.kind.every === 1 % this.kind.every) { // before every new set
           this.part = 0;
           this.fall = { at: 0, tall: this.drops[0] + this.drops[1] * (this.stretch - 1), long: this.drops[2] * Math.sqrt(this.stretch) };

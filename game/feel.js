@@ -81,6 +81,8 @@ export const FEEL = {
   drops: null, // [height, height added as the land stretches with speed, length]
   swingKeeps: false, // a good low swing keeps the skips in a row and the pace past full
 
+  places: null, // stretches made for one move, see land.js: hills between two of them, [at first, later on]
+
   // Core: the angle between your path and the land decides which move pays.
   // Shallower than this, a tap skips. Steeper, only a swing gets you through.
   steep: 0, // degrees; 0 lets every landing skip
@@ -290,7 +292,7 @@ export const VERSIONS = {
     // presses count a little early and a little late, and nothing holds the ball down
     skipEarly: 0.12, skipLate: 0.10, skipTight: 1, slingEarly: 0.24, glance: 0.2, tumbleKeeps: 0.5, missAir: 0.7,
     viewHigh: 3000, ahead: 0.34, viewMost: 3400, leadTime: 0.38, ballAt: 0.25, combo: true, comboPays: true,
-    comboKick: 1300, comboPace: 0.12, comboMost: 0.4, comboFire: 1.9, signs: true, spot: true, posts: true,
+    comboKick: 1300, comboPace: 0.12, comboMost: 0.4, comboFire: 1.9, places: [2, 1], signs: true, spot: true, posts: true,
   },
   Mix: {}, // Old Fire again, with SWITCHES on top
   Weight: {

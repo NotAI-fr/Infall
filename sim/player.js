@@ -56,7 +56,7 @@ export const tapping = {
 // The three moves of Swing, each alone and the way they are meant: a throw from
 // high up, a swing when low, a skip in between. Every call gives a fresh thumb.
 const touching = (r, off) => (r.skid > 0 ? r.window.late - r.skid >= off - 0.01 : (r.landing(0.2)?.time ?? 1) <= 0.01 - off);
-const swinging = (r, off) => r.vy < 0 && untilLand(r) < 0.16 + off;
+const swinging = (r, off) => (r.vy < 0 ? untilLand(r) < 0.16 + off : touching(r, off)); // land that comes up at you leaves only a tap
 const mover = (pick) => () => {
   let throwing = false;
   return {
