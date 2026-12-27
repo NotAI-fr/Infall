@@ -330,7 +330,7 @@ export function draw(run, x, y, dt, state, best) {
       stars = scene.night;
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
-    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0 });
+    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined });
   }
 
   // High line, following the land.
