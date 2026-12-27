@@ -32,6 +32,6 @@ export function hear(run, event) {
 
 // Lists the stretch that a new place brings: every so many climbs, and on over the land behind it.
 export function lay(land, place) {
-  if (place.kind !== 'shelf' || land.climbs++ % land.every) return;
+  if (place.kind !== 'shelf' || land.climbs++ % (land.each || land.every)) return;
   land.charged.push({ from: place.from, to: place.to + land.wave * land.after, row: 0 });
 }
