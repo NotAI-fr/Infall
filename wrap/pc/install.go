@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/zip"
+	_ "embed"
 	"errors"
 	"os"
 	"os/exec"
@@ -34,7 +35,8 @@ func installed() string {
 
 // What install puts next to the program, and what 0.54.0 put there.
 func entry() string   { return filepath.Join(dataFolder(), "applications", "swing-game.desktop") }
-func picture() string { return filepath.Join(dataFolder(), "swing-game", "swing.svg") }
+func picture() string { return filepath.Join(dataFolder(), "swing-game", "swing.png") }
+func drawn() string   { return filepath.Join(dataFolder(), "swing-game", "swing.svg") } // up to 0.55.0
 func earlier() string { return filepath.Join(dataFolder(), "swing-game", "swing") }
 
 // Whether that file is this game, and not another program with the same name.
@@ -48,8 +50,8 @@ func isSwing(path string) bool {
 	return err == nil
 }
 
-const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect width="72" height="72" rx="16"/><path d="M50 4 31 40" stroke="#fff" stroke-width="3"/><circle cx="31" cy="43" r="12" fill="#ff6a33"/></svg>
-`
+//go:embed swing.png
+var drawing []byte
 
 func install() error {
 	to := installed()
@@ -79,10 +81,11 @@ Set-ItemProperty $list NoModify 1 -Type DWord
 Set-ItemProperty $list NoRepair 1 -Type DWord`, to).Run()
 	} else {
 		os.Remove(earlier())
+		os.Remove(drawn())
 		text := "[Desktop Entry]\nType=Application\nName=Swing\nExec=\"" + to + "\"\nIcon=" + picture() + "\nCategories=Game;\nStartupWMClass=Swing\nActions=settings;uninstall;\n\n" +
 			"[Desktop Action settings]\nName=Settings\nExec=\"" + to + "\" settings\n\n[Desktop Action uninstall]\nName=Uninstall\nExec=\"" + to + "\" uninstall\n"
 		err = firstError(os.MkdirAll(filepath.Dir(entry()), 0o755), os.MkdirAll(filepath.Dir(picture()), 0o755),
-			os.WriteFile(picture(), []byte(drawing), 0o644), os.WriteFile(entry(), []byte(text), 0o644))
+			os.WriteFile(picture(), drawing, 0o644), os.WriteFile(entry(), []byte(text), 0o644))
 	}
 	return err
 }
@@ -113,7 +116,7 @@ for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $env:SWING_GAME); $i++) {
   Remove-Item -LiteralPath $env:SWING_GAME -ErrorAction SilentlyContinue
 }`, installed()).Start()
 	}
-	for _, path := range []string{entry(), picture(), earlier()} {
+	for _, path := range []string{entry(), picture(), drawn(), earlier()} {
 		os.Remove(path)
 	}
 	if isSwing(installed()) {

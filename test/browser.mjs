@@ -34,6 +34,7 @@ try {
   await page.addInitScript(([on, name]) => {
     if (!localStorage.getItem('swing.choice.35')) localStorage.setItem('swing.choice.35', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
+    if (!localStorage.getItem('swing.known.1')) localStorage.setItem('swing.known.1', JSON.stringify(['charged', 'awake', 'land shelves', 'land steps', 'land basins'])); // seen before, so nothing waits for a tap
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
     const raf = window.requestAnimationFrame.bind(window);
@@ -62,12 +63,20 @@ try {
   }
 
   await page.touchscreen.tap(180, 600);
+  if (!bare) { // it falls through the clouds first, and lands fast
+    assert.equal(await state(), 'dive');
+    await page.waitForTimeout(900);
+    await snap('dive');
+    await page.waitForFunction(() => window.swing.state === 'play', null, { timeout: 8000 });
+    assert.ok(await page.evaluate(() => window.swing.run.speed > 3500 && !window.swing.run.bare), 'the start is fast, and its landing cannot end the run');
+  }
   assert.equal(await state(), 'play');
-  await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 8000 });
+  await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });
   await page.waitForTimeout(600);
   await snap('dead');
   await page.touchscreen.tap(180, 600);
-  assert.equal(await state(), 'play', 'one tap restarts');
+  assert.equal(await state(), bare ? 'play' : 'dive', 'one tap restarts');
+  await page.waitForFunction(() => window.swing.state === 'play', null, { timeout: 3000 });
   assert.equal(await page.locator('#choice').evaluate((e) => e.inert), true, 'nothing over the game in play');
   assert.ok(await page.evaluate(() => ['look', 'looks'].every((id) => document.getElementById(id).inert)));
 
@@ -141,6 +150,29 @@ try {
   assert.ok(result.flight.secondsAhead > (['Main', 'Reel', 'Lands', 'Charged', 'Endless', 'Steps', 'Basins', 'Deep', 'Wild', 'Cliffs', 'Ridges', 'Chutes', 'Mixed'].includes(version) ? 0.29 : 0.34), `the way ahead shows in flight: ${result.flight.secondsAhead}`);
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.dive < 1, `the view dives in at the bottom, against the fall into that same swing: ${result.dive}`); // over a whole run, how fast it was would blur this
+
+  if (!bare) { // the first time, a message slows time down, is sharp and waits for a tap, and that tap moves nothing
+    const fresh = await (await browser.newContext({ viewport: { width: 360, height: 720 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage();
+    await fresh.addInitScript(() => localStorage.setItem('swing.known.1', '[]'));
+    await fresh.goto(page.url());
+    await fresh.waitForTimeout(300);
+    await fresh.touchscreen.tap(180, 600);
+    await fresh.waitForFunction(() => window.swing.state === 'play', null, { timeout: 8000 });
+    const written = () => fresh.evaluate(() => document.getElementById('ink').style.display !== 'none');
+    assert.equal(await written(), false, 'nothing is written in play');
+    await fresh.evaluate(() => { const r = window.swing.run; r.y += 900; r.vy = 900; r.tell('charged', 1); });
+    await fresh.waitForFunction(() => document.getElementById('ink').style.display !== 'none', null, { timeout: 4000 });
+    const at = await fresh.evaluate(() => window.swing.run.time);
+    await fresh.waitForTimeout(1500);
+    if (shots) await fresh.screenshot({ path: `${shots}/focus.png` });
+    assert.equal(await written(), true, 'it waits');
+    assert.ok(await fresh.evaluate((t) => window.swing.run.time - t, at) < 0.3, 'and so does time');
+    assert.ok(await fresh.evaluate(() => { const c = document.getElementById('ink'); return c.width >= c.clientWidth * Math.min(3, devicePixelRatio) - 1; }), 'text is as sharp as the screen');
+    await fresh.touchscreen.tap(180, 600);
+    assert.equal(await fresh.evaluate(() => window.swing.run.held), false, 'the tap only closes it');
+    await fresh.waitForFunction(() => document.getElementById('ink').style.display === 'none' || window.swing.state === 'dead', null, { timeout: 3000 });
+    await fresh.context().close();
+  }
 
   // A tap between runs switches the version, and never starts a run.
   if (await state() === 'play') await page.waitForFunction(() => window.swing.state === 'dead', null, { timeout: 20000 });

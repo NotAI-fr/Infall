@@ -26,9 +26,9 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
 - Looks: Dusk is on from the start, five more are earned and picked between runs. Echo: 3 skips in a row. Storm: reach a new place. Exposure: the hottest fire. Grid: 5000 points in one run. Invert: 6 skips in a row. A look only changes the picture. The rules for making one are at the top of `game/looks/kit.js`.
 - Hits: touching the land without a hold takes all your pace, holding too late takes half. The ball is then small and flickers if the next hit would end the run.
-- During a run nothing is written on the screen. The score shows between runs.
+- During play nothing is written on the screen. Only a focus writes: time nearly stops, the background blurs, and a sign and a few words say what is new (first full charge, last stage, a new land). The first time it waits for a tap, later it is short and passes by itself. Touches made while time is slow are kept and used when it runs again. The rules are in `game/show.js`, and the touches in `hand()` in `game/main.js`.
 - The view closes in at the bottom of every swing and opens in flight.
-- A run opens in a dive, and one tap is enough: the first rope holds itself to the bottom. One tap restarts.
+- A run starts high up: the ball hangs in space and dives through clouds onto the land, already fast (`game/dive.js`). Holding dives harder. Let go and tap as you land for a huge first skip and a head start on the combo. A miss there keeps the speed. One tap restarts, with a shorter dive.
 - Rush, the version being tuned: the bounce of Low, a little gentler, with the same beat at every pace, but the faster you are the more land each swing covers (`stride`). The later you hold, the more pace you build, far past full on the very edge. Short taps near the land lift the ball a little and keep it gliding: they keep the pace, only swings build it. Holding too late scrapes the land and costs half the pace; it ends the run only when there is little left. Posts, stones at the camera, wind lines and spray come with speed.
 - Low, with the numbers David tuned himself: only the swing. Hold on the way down, let go at the bottom. Gravity is strong and grows with your speed, so every flight is short and the beat stays the same. The land is low and even. The view (`game/plain.js`) never changes scale or moves the ball, so speed on screen is real speed. No skips, fire or looks, and a grab let go early earns nothing. Touching the land ends the run.
 - Core: the way you come in decides the move. On grass you come in shallow, and a tap as you touch skips you on, harder the shallower you land. At a drop you come in steep onto bare rock, and only a swing turns the fall into speed, more the deeper you fell. A tap there digs in and costs speed, never the run. The sign is always the move: a lit tuft for a tap, the line of a swing for a hold. The land is made of flats, long slopes onto a shelf, and drops, and they stretch with your speed.
@@ -55,7 +55,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 
 ## Run it anywhere
 
-The whole game is `index.html` and the `game` folder, 1.7 MB together. There is nothing to install or build, and it never needs the internet. The other folders are for development.
+The whole game is `index.html` and the `game` folder, 1.8 MB together. There is nothing to install or build, and it never needs the internet. The other folders are for development.
 
 On a computer with Python 3:
 
@@ -113,6 +113,9 @@ How it works: `wrap/build.sh` builds the setup and small shells without a game i
 - `game/draw.js`: screen and camera
 - `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays
 - `sound/`: makes `game/sounds.json`
+- `game/dive.js`: the start, from space to the land
+- `game/show.js`: focus moments, the way through the ground, and the end screen
+- `game/type.js`, `game/font.js`: all writing, in the Outfit font (SIL Open Font License, `game/Outfit-LICENSE.txt`)
 - `game/shatter.js`: a ceiling or the ground breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: the layers behind the land in the default look, shaped like the land you are in, and the shock of each hit that runs through them
