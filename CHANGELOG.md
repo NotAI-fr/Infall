@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0 - 2026-12-27
+
+- A low swing on a climb takes off as clearly as anywhere. It used to leave almost along the land, because its height was limited without counting the climb. Throws there gain the same, skips a little
+- A hold is a swing. Right after a throw it was always taken for a skip. Held all the way into the land, it was a miss: now the rope takes over from there, which is safe and pays nothing. A skip that is held on to leaves low and flat, like a swing
+- The stage past blue comes within reach of a good run: the higher levels of the combo take less, and each link gives more pace. It still takes a long combo, and a miss still ends it
+- Reel is kept as it was. The main game and Lands use the new version, `Main`
+
 ## 0.45.1 - 2026-12-27
 
 - Breaking through: the rope's strain rises faster and louder, so it is heard in the shorter hold before the tear
