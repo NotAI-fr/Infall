@@ -160,36 +160,30 @@ func each(do func(string) error) error {
 	})
 }
 
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect width="72" height="72" rx="16"/><path d="M50 4 31 40" stroke="#fff" stroke-width="3"/><circle cx="31" cy="43" r="12" fill="#ff6a33"/></svg>
-`
+// The game for a PC: a folder with one program to play and one to install.
+func pc(system string) (string, error) {
+	end := map[bool]string{true: ".exe"}[system == "windows"]
+	folder, _ := filepath.Abs(filepath.Join("dist", "Swing-"+system))
+	if err := fill("shell-"+system, "", filepath.Join(folder, "Play Swing"+end)); err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(filepath.Join("tools", "installer-"+system))
+	if err != nil {
+		return "", err
+	}
+	return folder, os.WriteFile(filepath.Join(folder, "Install Swing"+end), data, 0o755)
+}
 
 func here() error {
-	base, err := dataFolder()
+	folder, err := pc(runtime.GOOS)
 	if err != nil {
 		return err
 	}
-	game := filepath.Join(base, "swing")
-	if windows {
-		game = filepath.Join(base, "Swing.exe")
+	game := filepath.Join(folder, "Play Swing"+map[bool]string{true: ".exe"}[windows])
+	if said, err := exec.Command(game, "install").CombinedOutput(); err != nil { // the game does that itself
+		return fmt.Errorf("%s. If Swing is open, close it first", strings.TrimSpace(string(said)))
 	}
-	if err := fill(map[bool]string{true: "shell-windows", false: "shell-linux"}[windows], "", game); err != nil {
-		return fmt.Errorf("%w. If Swing is open, close it first", err)
-	}
-	if windows {
-		// The names go in through the environment, so that no character in them can break the command.
-		link := exec.Command("powershell", "-NoProfile", "-Command", `$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Swing.lnk')); $s.TargetPath = $env:SWING_GAME; $s.Save()`)
-		link.Env = append(os.Environ(), "SWING_GAME="+game)
-		err = link.Run()
-	} else {
-		menu := filepath.Join(filepath.Dir(base), "applications")
-		picture := filepath.Join(base, "swing.svg")
-		err = errors.Join(os.MkdirAll(menu, 0o755), os.WriteFile(picture, []byte(icon), 0o644),
-			os.WriteFile(filepath.Join(menu, "swing-game.desktop"), []byte("[Desktop Entry]\nType=Application\nName=Swing\nExec=\""+game+"\"\nIcon="+picture+"\nCategories=Game;\nStartupWMClass=Swing\n"), 0o644))
-	}
-	if err != nil {
-		return fmt.Errorf("the game is ready as %s, but could not be added to the menu: %w", game, err)
-	}
-	fmt.Println("\nDone. Swing is now in the " + map[bool]string{true: "Start menu", false: "app menu"}[windows] + ", and this folder is no longer needed.\nF11 is full screen.")
+	fmt.Println("\nDone. Swing is now in your menu, and this folder is no longer needed.")
 	if yes("Start it now?") {
 		return exec.Command(game).Start()
 	}
@@ -197,29 +191,13 @@ func here() error {
 }
 
 func other() error {
-	name, shell := "Swing.exe", "shell-windows"
-	if choose("What does that computer run?", "Windows", "Linux") == 1 {
-		name, shell = "swing", "shell-linux"
-	}
-	to, _ := filepath.Abs(filepath.Join("dist", name))
-	if err := fill(shell, "", to); err != nil {
+	system := []string{"windows", "linux"}[choose("What does that computer run?", "Windows", "Linux")]
+	folder, err := pc(system)
+	if err != nil {
 		return err
 	}
-	fmt.Printf("\nDone. Copy this one file to that computer and double-click it:\n  %s\n", to)
+	fmt.Printf("\nDone. Copy this folder to that computer. It has one program to play and one to install:\n  %s\n", folder)
 	return nil
-}
-
-// Where installed things and the key are kept.
-func dataFolder() (string, error) {
-	home, err := os.UserHomeDir()
-	base := os.Getenv("XDG_DATA_HOME")
-	if windows {
-		base = os.Getenv("LocalAppData")
-	}
-	if base == "" {
-		base = filepath.Join(home, ".local", "share")
-	}
-	return filepath.Join(base, "swing-game"), err
 }
 
 // Copies an Android shell without repacking it, on the 4-byte steps Android asks for.

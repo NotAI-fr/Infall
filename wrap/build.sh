@@ -7,11 +7,15 @@ cd "$(dirname "$0")"
 root=$(cd .. && pwd) out=$root/tools
 mkdir -p "$out"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$out/../wrap/"*/*.syso' EXIT
 
 build() { CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w $5" -o "$4" "$3"; }
+go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico pc/swing.ico -o pc/icon_windows_amd64.syso
+cp pc/icon_windows_amd64.syso installer/
 build linux amd64 ./pc "$out/shell-linux" ''
 build windows amd64 ./pc "$out/shell-windows" -H=windowsgui
+build linux amd64 ./installer "$out/installer-linux" ''
+build windows amd64 ./installer "$out/installer-windows" -H=windowsgui
 build linux amd64 ./setup "$out/setup-linux" ''
 build windows amd64 ./setup "$root/install.exe" ''
 

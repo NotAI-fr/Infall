@@ -1,37 +1,106 @@
 // Swing on Windows and Linux. The setup puts the game files at the end of this
-// program. It serves them to this computer only, and opens them in a window
-// of a browser that is already here. Build: wrap/build.sh
+// program. It serves them to this computer only, and opens them in a window of
+// a browser that is already here. It can also install itself, for this user
+// only. Build: wrap/build.sh
 package main
 
 import (
 	"archive/zip"
 	"bufio"
+	"crypto/rand"
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 	"time"
 )
 
 const address = "127.0.0.1:47811" // never change it: the best score is saved under it
 
-var types = map[string]string{".html": "text/html", ".js": "text/javascript", ".json": "application/json"}
+const help = `swing             play. swing play does the same
+swing install     put it in the menu, for this user only. Also for an update
+swing settings    browser engine, full screen, best score
+swing uninstall   remove it
+Add --fullscreen or --window to choose how it opens.`
+
+var types = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".ico": "image/x-icon"}
+
+//go:embed page.html
+var page string
+
+//go:embed swing.ico
+var icon []byte
+
+var (
+	self   string // this program
+	saves  string // the folder with the best score and the settings
+	chosen struct {
+		Browser    string
+		Fullscreen bool
+	}
+	key    = rand.Text() // only our own pages know it, so no website can press the buttons
+	failed error         // why installing did not work
+	remove string        // what to do once the window is closed: "", "keep" or "all"
+)
 
 func main() {
-	self, err := os.Executable()
+	var err error
+	self, err = os.Executable()
 	check(err)
+	if real, err := filepath.EvalSymlinks(self); err == nil {
+		self = real
+	}
+	saves, err = os.UserConfigDir()
+	check(err)
+	saves = filepath.Join(saves, "swing-game")
+	if data, err := os.ReadFile(filepath.Join(saves, "settings.json")); err == nil {
+		json.Unmarshal(data, &chosen)
+	}
 	pack, err := zip.OpenReader(self)
 	check(err)
+
+	full, show, command, args, extra := chosen.Fullscreen, false, "play", os.Args[1:], []string(nil)
+	if i := slices.Index(args, "--"); i >= 0 { // the rest goes to the browser, for the automatic check
+		args, extra = args[:i], args[i+1:]
+	}
+	for _, word := range args {
+		switch word = strings.TrimLeft(word, "-"); word {
+		case "fullscreen", "window":
+			full = word == "fullscreen"
+		case "show": // the result of installing, in a window
+			show = true
+		case "play", "install", "settings", "uninstall":
+			command = word
+		default:
+			fmt.Println(help)
+			return
+		}
+	}
+	place := ""
+	if command == "install" {
+		failed = install()
+		if !show {
+			check(failed)
+			fmt.Println("Swing is in your menu now. The program is", installed())
+			return
+		}
+		place = "installed"
+	}
+
 	server, err := net.Listen("tcp", address)
 	for i := 0; err != nil && i < 24; i++ { // one that was just closed takes a moment to leave
 		time.Sleep(500 * time.Millisecond)
 		server, err = net.Listen("tcp", address)
 	}
 	check(err)
+	if command == "settings" || command == "uninstall" {
+		place = command
+	}
 	go func() {
 		for {
 			if c, err := server.Accept(); err == nil {
@@ -41,142 +110,115 @@ func main() {
 	}()
 
 	started := time.Now()
-	window := open("http://" + address + "/")
-	if window == nil {
+	shown := window("http://"+address+"/"+place, full && place == "", extra)
+	if shown == nil {
 		fmt.Println("Swing is at http://" + address + "/ for as long as this runs. Ctrl+C stops it.")
 		select {}
 	}
-	window.Args = append(window.Args, os.Args[1:]...) // the automatic check asks for a way in
-	window.Run()
+	shown.Run()
 	time.Sleep(10*time.Second - time.Since(started)) // some browsers hand the window over and return at once
+	if remove != "" {
+		pack.Close()
+		check(uninstall(remove == "all"))
+	}
 }
 
 func check(err error) {
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Swing could not start:", err)
+		fmt.Fprintln(os.Stderr, "Swing:", err)
 		os.Exit(1)
 	}
+}
+
+func keep() error {
+	data, _ := json.Marshal(chosen)
+	return firstError(os.MkdirAll(saves, 0o700), os.WriteFile(filepath.Join(saves, "settings.json"), data, 0o600))
+}
+
+func firstError(all ...error) error {
+	for _, err := range all {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func answer(c net.Conn, pack *zip.Reader) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(30 * time.Second))
-	in := bufio.NewReader(c)
+	in := bufio.NewReader(io.LimitReader(c, 1<<16))
 	first, err := in.ReadString('\n')
+	host := ""
 	for line := first; err == nil && strings.TrimSpace(line) != ""; {
 		line, err = in.ReadString('\n')
+		if name, value, _ := strings.Cut(line, ":"); strings.EqualFold(name, "host") {
+			host = strings.TrimSpace(value)
+		}
 	}
 	words := strings.Fields(first)
-	if err != nil || len(words) < 2 || words[0] != "GET" {
+	if err != nil || len(words) < 2 || host != address {
 		return
 	}
-	name := strings.TrimPrefix(strings.SplitN(words[1], "?", 2)[0], "/")
-	if name == "" {
-		name = "index.html"
+	name, query, _ := strings.Cut(strings.TrimPrefix(words[1], "/"), "?")
+	say := func(status, kind string, body []byte) {
+		fmt.Fprintf(c, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %d\r\nCache-Control: no-cache\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n", status, kind, len(body))
+		c.Write(body)
 	}
+	switch {
+	case words[0] == "POST" && strings.HasPrefix(name, key+"/"):
+		if err := press(strings.TrimPrefix(name, key+"/"), query); err != nil {
+			say("500 Error", "text/plain", []byte(err.Error()))
+		} else {
+			say("200 OK", "text/plain", nil)
+		}
+	case words[0] != "GET":
+		say("405 Method Not Allowed", "text/plain", nil)
+	case name == "installed" || name == "settings" || name == "uninstall":
+		why := ""
+		if failed != nil {
+			why = failed.Error()
+		}
+		facts, _ := json.Marshal(map[string]any{"key": key, "browsers": browsers(), "chosen": chosen, "installed": isSwing(installed()), "failed": why})
+		say("200 OK", types[".html"], []byte(strings.Replace(page, "FACTS", string(facts), 1)))
+	case name == "favicon.ico":
+		say("200 OK", types[".ico"], icon)
+	default:
+		if name == "" {
+			name = "index.html"
+		}
+		if body, err := read(pack, name); err == nil {
+			say("200 OK", types[filepath.Ext(name)], body)
+		} else {
+			say("404 Not Found", "text/plain", nil)
+		}
+	}
+}
+
+func read(pack *zip.Reader, name string) ([]byte, error) {
 	file, err := pack.Open(name)
 	if err != nil {
-		io.WriteString(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-		return
+		return nil, err
 	}
 	defer file.Close()
-	info, _ := file.Stat()
-	fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n", types[filepath.Ext(name)], info.Size())
-	io.Copy(c, file)
+	return io.ReadAll(file)
 }
 
-// Chromium and what is built on it. Only these can show a page as a plain window.
-func browsers() []string {
-	var all []string
-	if runtime.GOOS == "windows" {
-		for _, app := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
-			for _, base := range []string{"ProgramFiles(x86)", "ProgramFiles", "LocalAppData"} {
-				all = append(all, filepath.Join(os.Getenv(base), app))
+// A button on one of our own pages.
+func press(button, value string) error {
+	switch button {
+	case "browser": // its place in the list, or nothing for automatic
+		chosen.Browser = ""
+		for i, name := range browsers() {
+			if fmt.Sprint(i) == value {
+				chosen.Browser = name
 			}
 		}
-		return all
+	case "fullscreen":
+		chosen.Fullscreen = value == "true"
+	case "uninstall":
+		remove = map[bool]string{true: "all", false: "keep"}[value == "all"]
+		return nil
 	}
-	kinds := []string{"helium", "chromium", "chrome", "brave", "vivaldi", "microsoft-edge", "thorium"}
-	if name := defaultBrowser(); name != "" { // wherever it is installed
-		for _, kind := range kinds {
-			if strings.Contains(strings.ToLower(filepath.Base(name)), kind) {
-				all = append(all, name)
-			}
-		}
-	}
-	all = append(all, "helium-browser", "helium", "chromium", "chromium-browser", "google-chrome-stable", "google-chrome",
-		"brave", "brave-browser", "vivaldi-stable", "vivaldi", "microsoft-edge-stable", "microsoft-edge", "/opt/helium-browser-bin/helium-wrapper")
-	home, _ := os.UserHomeDir()
-	for _, folder := range []string{"Applications", "AppImages", ".local/bin", "bin", "Downloads", "Desktop", "."} {
-		found, _ := filepath.Glob(filepath.Join(home, folder, "[Hh]elium*.[Aa]pp[Ii]mage"))
-		all = append(all, found...)
-	}
-	return all
-}
-
-// Helium comes with an ad blocker that takes more memory than the game. This turns
-// it off in the game's own profile only, before the first start.
-func withoutBlocker(profile string) {
-	file := filepath.Join(profile, "Preferences")
-	if _, err := os.Stat(file); err != nil && os.MkdirAll(profile, 0o700) == nil {
-		os.WriteFile(file, []byte(`{"extensions":{"settings":{"blockjmkbacgjkknlgpkjjiijinjdanf":{"disable_reasons":[1]}}}}`), 0o600)
-	}
-}
-
-// The program behind the browser that links open in.
-func defaultBrowser() string {
-	id, err := exec.Command("xdg-settings", "get", "default-web-browser").Output()
-	if err != nil {
-		return ""
-	}
-	home, _ := os.UserHomeDir()
-	folders := []string{os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share")}
-	folders = append(folders, filepath.SplitList(os.Getenv("XDG_DATA_DIRS"))...)
-	for _, folder := range append(folders, "/usr/local/share", "/usr/share") {
-		text, err := os.ReadFile(filepath.Join(folder, "applications", strings.TrimSpace(string(id))))
-		if err != nil {
-			continue
-		}
-		for _, line := range strings.Split(string(text), "\n") {
-			if command, ok := strings.CutPrefix(line, "Exec="); ok {
-				if strings.HasPrefix(command, `"`) {
-					return strings.SplitN(command, `"`, 3)[1]
-				}
-				for _, word := range strings.Fields(command) {
-					if word != "env" && !strings.Contains(word, "=") {
-						return word
-					}
-				}
-			}
-		}
-	}
-	return ""
-}
-
-// A window without tabs or an address bar, with saves of its own, so it never
-// touches the browser's tabs or settings, whether that is running or not.
-func open(url string) *exec.Cmd {
-	saves, err := os.UserConfigDir()
-	check(err)
-	saves = filepath.Join(saves, "swing-game")
-	check(os.MkdirAll(saves, 0o700))
-	for _, name := range browsers() {
-		if path, err := exec.LookPath(name); err == nil {
-			withoutBlocker(filepath.Join(saves, "chromium", "Default"))
-			return exec.Command(path, "--app="+url, "--user-data-dir="+filepath.Join(saves, "chromium"), "--class=Swing", "--window-size=1280,720",
-				"--no-first-run", "--no-default-browser-check", "--disable-background-mode",
-				"--disable-extensions", "--disable-sync", "--disable-component-update", "--disable-background-networking")
-		}
-	}
-	if path, err := exec.LookPath("firefox"); err == nil { // it has no such window, only full screen
-		profile := filepath.Join(saves, "firefox")
-		check(os.MkdirAll(profile, 0o700))
-		return exec.Command(path, "--no-remote", "--profile", profile, "--kiosk", url)
-	}
-	if runtime.GOOS == "windows" {
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-	} else {
-		exec.Command("xdg-open", url).Start()
-	}
-	return nil
+	return keep()
 }

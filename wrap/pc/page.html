@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Swing</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;display:grid;place-content:center;background:#101010;color:#f2f2f2;font:18px/1.5 system-ui,sans-serif}
+main{width:min(440px,100vw - 48px);display:grid;gap:14px;padding:24px 0}
+h1{margin:0;font-size:32px;line-height:1.2}
+p{margin:0;color:#b5b5b5}
+button,select{min-height:52px;padding:8px 18px;border:2px solid #f2f2f2;border-radius:10px;background:none;color:inherit;font:inherit;cursor:pointer}
+select{background:#101010;width:100%}
+.main{background:#ff6a33;border-color:#ff6a33;color:#101010;font-weight:700}
+label{display:grid;gap:6px}
+label.row{display:flex;align-items:center;gap:12px;min-height:44px}
+input{width:22px;height:22px;accent-color:#ff6a33}
+:focus-visible{outline:3px solid #ff6a33;outline-offset:3px}
+</style>
+<main></main>
+<script>
+const facts = FACTS, main = document.querySelector('main');
+const add = (tag, text, more = {}) => main.appendChild(Object.assign(document.createElement(tag), { textContent: text }, more));
+const press = async (what, value = '') => {
+  const r = await fetch(`/${facts.key}/${what}?${value}`, { method: 'POST' });
+  if (!r.ok) { const why = await r.text(); note.textContent = `That did not work: ${why}`; throw new Error(why); }
+};
+const show = (title) => { main.replaceChildren(); add('h1', title); };
+const play = () => location.assign('/');
+let note;
+
+function installed() {
+  show(facts.failed ? 'Swing could not be installed' : 'Swing is installed');
+  add('p', facts.failed || 'You find it in your menu, and Settings and Uninstall there too. The files you downloaded are no longer needed.');
+  add('button', 'Play', { id: 'play', className: 'main', onclick: play });
+}
+
+function settings() {
+  show('Settings');
+  const label = add('label', 'Browser that draws the game'), list = label.appendChild(document.createElement('select'));
+  list.id = 'browser';
+  list.add(new Option('Automatic', ''));
+  facts.browsers.forEach((b, i) => list.add(new Option(b, i, false, b === facts.chosen.Browser)));
+  list.onchange = () => press('browser', list.value).then(() => { note.textContent = 'Used from the next start.'; });
+  const row = add('label', '', { className: 'row' }), box = row.appendChild(Object.assign(document.createElement('input'), { type: 'checkbox', id: 'fullscreen', checked: facts.chosen.Fullscreen }));
+  row.append('Start in full screen');
+  box.onchange = () => press('fullscreen', box.checked);
+  let sure = false;
+  add('button', 'Reset best score', { id: 'reset', onclick() {
+    if (!sure) { sure = true; this.textContent = 'Really reset it?'; return; }
+    for (const k of Object.keys(localStorage)) if (k.startsWith('swing.best')) localStorage.removeItem(k);
+    this.textContent = 'Best score reset';
+    this.disabled = true;
+  } });
+  if (facts.installed) add('button', 'Uninstall', { id: 'uninstall', onclick: uninstall });
+  add('button', 'Play', { id: 'play', className: 'main', onclick: play });
+  note = add('p', '');
+}
+
+function uninstall() {
+  const done = (what) => press('uninstall', what).then(() => { show('Swing is removed'); add('p', 'It is gone once you close this window.'); });
+  show('Uninstall Swing?');
+  add('button', 'Uninstall, keep my best score', { id: 'keep', className: 'main', onclick: () => done('keep') });
+  add('button', 'Uninstall and delete my best score', { id: 'all', onclick: () => done('all') });
+  add('button', 'Cancel', { id: 'cancel', onclick: play });
+  note = add('p', '');
+}
+
+({ '/installed': installed, '/settings': settings, '/uninstall': uninstall })[location.pathname]();
+</script>
+</html>
