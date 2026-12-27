@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.50.0 - 2026-12-27
+
+- Charged ground is in the main game. Its numbers are saved in `versions/0.49.2-charged.js`, and a test fails if its movement changes
+
 ## 0.49.2 - 2026-12-27
 
 - Charged ground has its own drawing, in the version `Charged` only. Five smooth strands run through the land and reach out ahead of it, so you see it coming. Each skip in a row lights one more. Short filings of light float over the land, turn towards the ball and are thrown up at every skip. After a miss they are gone and the strands go dark
