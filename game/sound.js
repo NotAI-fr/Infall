@@ -190,7 +190,7 @@ export function skip(strength) {
 }
 export function zap(strength) { // charged ground under a skip: 0.2 for the first in a row, 1 for the fifth
   const thrown = share((run?.kick ?? 1) - 1); // a throw is already the biggest hit there is
-  if (plain) plain.level.gain.value *= 1 - 0.5 * strength; // the skip gives way, so every step is heard
+  if (plain) plain.level.gain.value *= 1 - 0.35 * strength; // the skip gives way, so every step is heard
   play(`zap${Math.min(5, Math.max(1, Math.round(strength * 5)))}`, { rate: loose(0.008), gain: 1 - 0.5 * thrown });
   buzz([30 + 25 * strength, 15, 20 + 45 * strength, 12, 10 + 40 * strength]);
 }
