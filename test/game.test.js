@@ -1728,6 +1728,15 @@ test('mirrors: any touch starts the row again, and a skip pays nothing extra', (
   }
 });
 
+test('mirrors: hammering over one counts as one swing', () => {
+  const run = overMirror();
+  for (let i = 0; i < 10; i++) { run.say('good', 1); run.time += 0.03; }
+  assert.equal(run.land.mirrors[0].row, 1);
+  run.time += WILD.mirror.apart;
+  run.say('good', 1);
+  assert.equal(run.land.mirrors[0].row, 2);
+});
+
 test('mirrors: never on charged ground, and only where the land suits low swings', () => {
   for (let start = 1; start <= 12; start++) {
     const run = new Run({ ...WILD, lands: { ...WILD.lands, start } }, start);
