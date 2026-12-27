@@ -30,10 +30,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 button{min-height:48px;border:2px solid var(--ink);border-radius:10px;background:none;color:inherit;font:inherit}
 button#done{background:var(--ink);color:var(--bg)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#choice{position:fixed;inset:12px 0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;max-width:440px;margin:0 auto;padding:0 10px;transition:opacity .18s,visibility 0s}
+#choice{position:fixed;inset:12px 0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);gap:6px;max-width:440px;margin:0 auto;padding:0 10px;transition:opacity .18s,visibility 0s}
 #choice[hidden]{display:none}
 #choice[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
-#choice button{padding:4px;border-color:#fff;background:#000c;color:#fff;font-weight:700;touch-action:manipulation}
+#choice button{padding:4px 0;border-color:#fff;background:#000c;color:#fff;font-weight:700;touch-action:manipulation}
 #choice [aria-pressed=true]{background:#fff;color:#000;box-shadow:0 0 0 2px #000}
 #tune{position:fixed;top:68px;right:10px;min-height:44px;padding:4px 14px;border-color:#fff;background:#0008;color:#fff;font-weight:700;touch-action:manipulation}
 #look{position:fixed;top:158px;left:50%;translate:-50% 0;padding:4px 20px;border-color:#fff;background:#000c;color:#fff;font-weight:700;white-space:nowrap;touch-action:manipulation;transition:opacity .18s,visibility 0s}
