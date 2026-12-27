@@ -70,26 +70,26 @@ On a website: upload `index.html` and the `game` folder, side by side, to any st
 
 Opening `index.html` by double-clicking does not work: browsers refuse to load a page's scripts and sounds straight from the disk, so it needs a server, even a local one.
 
-## Pack it for a device
+## Install it, or pass it on
 
-`make.py` puts the current game into a file for one kind of device. It only needs Python 3, no Android tools and no internet. Download and unzip the project as above, then in that folder:
+Every [release](https://github.com/NotAI-fr/Swing/releases) has the ready game for Android (`.apk`), Windows (`.exe`) and Linux (`.tar.gz`), and the whole folder for changing things and building your own.
 
-- On Linux: `python3 make.py`
-- On Windows: double-click `make.bat`. If the computer has no Python, it offers to fetch a copy into this folder (15 MB download).
+In that folder, run `./install.sh`, or double-click `install.exe` on Windows. It asks where you want to play and does the rest. Nothing else has to be installed.
 
-It asks what to make, or you name it, for example `python3 make.py android`. The result is in the folder `dist`:
+- On this computer: puts Swing in the app menu or Start menu, as a game in its own window.
+- On an Android phone or tablet: makes the app, signs it, and gets it there by USB or over Wi-Fi.
+- On another computer: makes one file for Windows or Linux.
+- In a browser: serves the game to every device on the same Wi-Fi.
 
-- `android`: `swing.apk`, for phones and tablets with Android 8 or newer. Copy it to the device, open it there and allow the install. A new version installs over the old one and keeps the best score.
-- `windows`: `Swing.exe`. Double-click it. Windows may warn that it does not know the maker: choose More info, then Run anyway.
-- `linux`: `swing`. Double-click it, or run `./swing`.
-- `web`: the folder `web`, and it prints the commands to run the server.
-- `all`: all of them.
+Changes in the folder `game` are in whatever you make next. Things to know:
 
-All four hold the same game files. The Windows and Linux ones, for normal 64-bit PCs, open the game in a window of its own, without tabs or an address bar; F11 is full screen. The window is drawn by a Chromium-type browser that is already there: Edge or Chrome on Windows, and on Linux your default browser if it is one, or Helium, Chromium, Chrome, Brave, Vivaldi or Edge. It is separate from that browser's own tabs, settings and extensions. With only Firefox, the game opens full screen; with none of these, in a normal tab.
+- The game window needs a Chromium-type browser on the computer: Edge or Chrome on Windows, and on Linux your default browser if it is one, or Helium, Chromium, Chrome, Brave, Vivaldi or Edge. The window is separate from that browser's tabs, settings and extensions. With only Firefox the game opens full screen; with none of these, in a normal tab. 64-bit PCs only.
+- Android needs version 8 or newer. It takes an update only if it is signed with the same key as before. The setup makes a key for you the first time and keeps it in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`), so an app you build can update your own earlier one, but not the official one: remove that from the phone first. To use a key you already have: `./install.sh --key FILE` (`.jks`, `.keystore`, `.p12` or `.pfx`). The password is never saved.
+- Windows may warn that it does not know the maker: choose More info, then Run anyway.
 
-The first Android build makes a key on this computer, in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`). Android only accepts an update signed with the same key, so keep that file, and never share it. With another key, the old app has to be uninstalled first, and its best score goes with it.
+To make a release: run the Release workflow on GitHub, which prepares a draft without the Android app. That one is signed on David's computer, which has the key, then added before the release is published.
 
-How it works: `wrap/shells` holds small programs without a game in them, built by `wrap/build.sh` from the code in `wrap/android` and `wrap/pc`. `make.py` adds the game files, and for Android `wrap/apk.py` signs the result.
+How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one.
 
 ## Tuning
 
@@ -117,7 +117,7 @@ How it works: `wrap/shells` holds small programs without a game in them, built b
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
-- `make.py`, `make.bat`, `wrap/`: pack the game for Android, Windows, Linux or the web
+- `install.sh`, `wrap/`: the setup, and the shells it puts the game into
 - `sim/`: simulated thumbs, from exact to sloppy
 
 There are no libraries in the game. It uses what the browser has built in: Canvas, Web Audio and Vibration.
@@ -135,4 +135,5 @@ The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`
 - `npm test`: the automatic tests
 - `npm run simulate`: 40 runs for each kind of thumb, for every version
 - `node test/browser.mjs`: plays the real page in a browser (needs Playwright). `LOOK=storm` in front plays it in that look, `VERSION=Floors` that version
-- `node test/window.mjs dist/swing`: plays the packed game in its window. GitHub runs it on Windows and Linux, and `test/android.sh` in an Android emulator, when the packing changes
+- `bash test/setup.sh`: goes through the setup with throwaway keys, after `sh wrap/build.sh` (needs Go, a JDK and the Android SDK)
+- `node test/window.mjs dist/swing`: plays the packed game in its window. GitHub does this on Windows and Linux, and `test/android.sh` in an Android emulator, when the setup changes

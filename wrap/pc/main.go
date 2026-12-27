@@ -1,4 +1,4 @@
-// Swing on Windows and Linux. make.py puts the game files at the end of this
+// Swing on Windows and Linux. The setup puts the game files at the end of this
 // program. It serves them to this computer only, and opens them in a window
 // of a browser that is already here. Build: wrap/build.sh
 package main

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.54.0 - 2026-12-27
+
+- `./install.sh`, or `install.exe` on Windows, asks where you want to play and does the rest. It replaces `make.py` and needs no Python. An Android app made there is signed with a key of your own, made for you the first time
+- Releases hold the ready game for Android, Windows and Linux, and the whole folder to change and build yourself. The game itself is unchanged
+
 ## 0.53.4 - 2026-12-27
 
 - `make.py` packs the game: an app for Android phones and tablets, a game in its own window for Windows and Linux, or web files. It needs only Python 3. On Windows, `make.bat` runs it
