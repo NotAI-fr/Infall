@@ -72,7 +72,7 @@ There are no libraries in the game. It uses what the browser has built in: Canva
 
 ## Sound
 
-Everything is in D major and on one pulse. Speed is a pulse of bowed strings and piano that quickens with you, with air tearing past on its beats; holding the rope makes it climb. A skip, a throw and a low swing are each one punch, which restarts the pulse and picks its chord. Every combo link adds a chime a step higher. A miss lets the pulse slow, sink and go dark, then it is almost silent for a moment.
+Everything is in D major and on one pulse. Speed is a pulse of bowed strings and piano that quickens with you, with air tearing past on its beats; holding the rope makes it climb. A skip, a throw and a low swing are each one punch, which restarts the pulse and picks its chord. Every combo link adds a chime a step higher. A miss lets the pulse slow, sink and go dark, then it is almost silent for a moment. Breaking through the ground tears the rope, goes silent, hits, and leaves only air until the landing brings the pulse back.
 
 The sounds load in the background while the page opens. The game never waits for them. In the sliders, Wind is the sound of speed and Effects is everything you do.
 

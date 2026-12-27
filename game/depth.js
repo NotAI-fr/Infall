@@ -22,8 +22,9 @@ export function hear(run, link) {
 export const canBreak = (run) => run.charge >= 1 && run.winds && run.height > run.feel.lands.from;
 
 // Close above the land the rope tears, and from there letting go changes nothing.
+// Never in the first moment of a hold, so a tap or a short throw cannot do it.
 export function watch(run) {
-  if (run.torn || run.height > run.feel.lands.snap || run.vy > 0) return;
+  if (run.torn || run.vy >= 0 || run.time - run.heldAt < run.feel.lands.sure || run.height > -run.vy * run.feel.lands.snap) return;
   run.torn = true;
   run.say('snap', run.charge / run.feel.lands.most);
 }

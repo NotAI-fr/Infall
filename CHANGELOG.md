@@ -6,6 +6,8 @@
 - Letting go is always a throw and keeps the charge, so it never happens by accident. A longer wait makes a bigger break, up to double, and a miss takes all of it
 - The combo stays alive through the fall, and a tap at the landing pays like a full throw
 - Two lands take turns: the hills, and shelves for quick skips. A land that is not broken ends at an edge after about 45 seconds
+- Sounds for breaking through the ground: a chord when the charge is full, a rope that strains higher until it tears, a moment of nothing, the smash with pieces raining past, and only air until the landing brings the pulse back. Going over an edge into the next land is a soft drop
+- A wound-up throw has a sound of its own
 
 ## 0.43.0 - 2026-12-27
 

@@ -14,6 +14,7 @@ def jobs():  # name, what makes it, loudness (above 300 Hz, as a phone plays it)
     for n in range(3): yield f'pass{n + 1}', (s.passing, n), -24
     yield 'level', (s.level,), -15
     yield 'loss', (s.loss,), -19
+    for name, to in dict(charged=-19, tearing=-20, smash=-13, deeper=-20, hurl=-19).items(): yield name, (getattr(s, name),), to
     for n in range(4): yield f'stage{n + 1}', (s.stage, n), -17 + 1.2 * n
     for m in range(62, 107, 4): yield f'chime{m}', (s.chime, m), -21
     for hard, kind in enumerate(('soft', 'hard')):

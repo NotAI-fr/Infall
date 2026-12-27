@@ -1443,6 +1443,14 @@ test('break: letting go is always a throw, so it never happens to you, and the c
   }
 });
 
+test('break: no tap or hurried thumb goes through, and the tear leaves a moment of silence before the smash', () => {
+  for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) assert.equal(heard(seed, thumb).of('snap').length, 0, name);
+  for (let seed = 1; seed <= 8; seed++) {
+    const { of } = heard(seed, breaker(1)), smashes = of('smash');
+    of('snap').forEach((snap, i) => assert.ok(!smashes[i] || (smashes[i].time - snap.time > 0.08 && smashes[i].time - snap.time < 0.5) /* longer over falling land */, `${smashes[i]?.time - snap.time}`));
+  }
+});
+
 test('break: a longer wait makes a bigger one, and a miss takes the whole charge', () => {
   let [soon, late] = [[], []];
   for (let seed = 1; seed <= 6; seed++) {
