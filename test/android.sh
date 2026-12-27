@@ -4,11 +4,14 @@
 set -euo pipefail
 sdk=$ANDROID_HOME image='system-images;android-35;default;x86_64'
 export PATH=$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH
+export ANDROID_AVD_HOME=$PWD/avd # avdmanager and the emulator do not agree on where to look by themselves
+mkdir -p "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 yes | sdkmanager "$image" emulator platform-tools >/dev/null || true
 echo no | avdmanager create avd -n swing -k "$image" -d pixel_4a --force >/dev/null
 emulator -avd swing -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect >emulator.log 2>&1 &
-timeout 300 adb wait-for-device
+trap 'code=$?; [ $code = 0 ] || tail -40 emulator.log; adb emu kill >/dev/null 2>&1 || true; exit $code' EXIT
+timeout 90 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 sleep 15
 adb root >/dev/null; sleep 3; adb wait-for-device
