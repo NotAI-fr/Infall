@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.49.1 - 2026-12-27
+## 0.49.2 - 2026-12-27
 
 - Charged ground has its own drawing, in the version `Charged` only. Five smooth strands run through the land and reach out ahead of it, so you see it coming. Each skip in a row lights one more. Short filings of light float over the land, turn towards the ball and are thrown up at every skip. After a miss they are gone and the strands go dark
 - The rules, how the ball moves and the main game are unchanged
+
+## 0.49.1 - 2026-12-27
+
+- The hits on charged ground, measured in real runs: the later ones had less body than a plain skip and were louder than a throw on a phone. Now each keeps the push of the skip under it, they rise evenly, and none is louder than a throw
 
 ## 0.49.0 - 2026-12-27
 
