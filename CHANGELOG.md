@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.48.0 - 2026-12-27
+
+- Lands is the main game: charge the ball with clean links and smash through into the next land. The game before it stays saved as `Main`, `versions/0.46.0-main.js`
+
 ## 0.47.0 - 2026-12-27
 
 - New colours in the default look: sky, hills, land and the light in the ground share one set of colours, led by the ball: cool and calm while it sleeps, then crimson, amber, blue and violet with its stages. A miss drains the whole scene to ash
