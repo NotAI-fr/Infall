@@ -96,14 +96,14 @@ def charged():  # full: a breath in, then a wide chord that stays open
     rise = sweep(.3, 400, 5000, .45, lambda u: u ** 2 * (1 - u) ** .3 * 2, 8); c = chord([50, 57, 62, 69], 1.3, 1.4); c = c / np.abs(c).max()
     return both((rise, .45, 0), (hall(c, 2, .6), .6, .16), (body(150, 73.4, .3, .03), .5, .17), *[(unit(chime(m)), .3, .17 + .05 * i) for i, m in enumerate((81, 86, 93))])
 def tearing():  # the rope: fibres going one after another, faster and faster, then the crack. No tail, so the silence after it is real
-    parts = [(cut(rate(W('impacts/impact-light-hard'), 1.3 + .1 * i), .05), .3 + .05 * i, .085 * (1 - .62 ** i)) for i in range(8)]
-    string = unit(cello(50, 2)); string = cut(rate(string[max(0, np.argmax(np.abs(string) > .5) - 100):], 1.6), .14, .7)
-    return front(both(*parts, (snap(14, 1200, 9000, 9), .8, .085), (string, .7, .085), (cut(W('impacts/impact-medium-hard'), .1), .9, .085)), .4)
+    parts = [(cut(rate(W('impacts/impact-light-hard'), 1.3 + .1 * i), .05), .3 + .05 * i, .04 * (1 - .62 ** i)) for i in range(8)]
+    string = unit(cello(50, 2)); string = cut(rate(string[max(0, np.argmax(np.abs(string) > .5) - 100):], 1.6), .09, .7)
+    return front(both(*parts, (snap(8, 1200, 9000, 9), .8, .04), (string, .7, .04), (cut(W('impacts/impact-medium-hard'), .07), .9, .04)), .4)
 def smash():  # through the ground: everything at once, then pieces raining past as you fall
-    g = np.random.default_rng(12); parts = [(cut(W('cinematic-hits/cinematic-slam-massive'), 1.2), .9, 0), (cut(W('impacts/impact-heavy-hard'), .4), 1, 0), (cut(rate(W('impacts/impact-deep-hard'), .8), .6), .8, .004), (body(260, 36.7, .8, .05, 3), 1, 0), (snap(28, 700, 8000, 6), .7, 0)]
+    g = np.random.default_rng(12); parts = [(cut(W('cinematic-hits/cinematic-slam-massive'), 1.2), .55, 0), (cut(W('impacts/impact-heavy-hard'), .4), 1.3, 0), (cut(rate(W('impacts/impact-deep-hard'), .8), .6), .8, .004), (body(260, 49, .6, .05, 3), .6, 0), (snap(45, 600, 8000, 6), 1.3, 0)]
     for i in range(46):  # pieces: many and heavy at first, then few and light, each lower than it was
         u = g.random() ** 1.7; k = ('impact-light-hard', 'impact-light-firm', 'impact-medium-firm')[i % 3]; side = g.uniform(.15, .85)
-        x = cut(rate(W(f'impacts/{k}'), g.uniform(.8, 2.6) * (1.2 - .5 * u)), .16); parts.append((np.stack([x * np.sqrt(1 - side), x * np.sqrt(side)]), 1.9 * (1 - u) ** 1.1 * g.uniform(.4, 1), .02 + .85 * u))
+        x = cut(rate(W(f'impacts/{k}'), g.uniform(.8, 2.6) * (1.2 - .5 * u)), .16); parts.append((np.stack([x * np.sqrt(1 - side), x * np.sqrt(side)]), 2.4 * (1 - u) ** 1.1 * g.uniform(.4, 1), .02 + .85 * u))
     c = chord([38, 45, 50, 57, 62, 66], 1.8, 1.4); parts.append((hall(c / np.abs(c).max(), 2.4, .6), .9, .006))
     return front(both(*parts, (sweep(1.2, 2600, 250, .6, lambda u: u ** .5 * (1 - u) ** 1.6, 14), .6, .05)), 1.2)
 def deeper():  # over the edge: the floor goes, softly

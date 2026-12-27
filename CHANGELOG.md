@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.44.2 - 2026-12-27
+
+- Breaking through the ground: everything goes quiet for a real moment after the rope tears, and the smash is the loudest sound in the game, also on a phone speaker. The pulse no longer comes back before a long fall has ended
+- The chord of a full charge is softer
+
 ## 0.44.1 - 2026-12-27
 
 - The charge is light that rises through cracks from deep in the ground. How high it stands under the ball is how full the charge is. Full, it reaches almost to the surface and turns white-hot inside, and any more makes it brighter
