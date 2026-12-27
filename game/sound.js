@@ -200,6 +200,7 @@ export function good(edge) { // a low swing
 }
 export function razor(edge) { play('skip1', { rate: 0.8, gain: 0.5 }); buzz([20, 15, 25 + 35 * edge]); }
 export function hook() { climb = 0; play('hook', { gain: 0.8 }); buzz(12); }
+export function hurl(wound) { play('hook', { rate: 1.35 + 0.35 * wound, gain: 0.6 + 0.5 * wound }); buzz(20 + 35 * wound); } // letting go of a wound-up throw
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }
 export function tumble(lost) { drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
 export function scrape() { drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }
