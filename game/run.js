@@ -2,7 +2,7 @@
 // the phone run exactly the same code.
 import * as charged from './charged.js';
 import * as deeper from './depth.js';
-import { Land, KINDS } from './land.js';
+import { Land, KINDS, planOf } from './land.js';
 import { fly } from './fly.js';
 import { Combo } from './combo.js';
 import * as weight from './weigh.js';
@@ -89,7 +89,8 @@ export class Run {
     this.counted = 0; // how much of the combo is in it,
     this.breaking = false; // held on to, this hold goes through the ground,
     this.torn = false; // and now nothing stops it
-    this.depth = 1; // lands so far
+    this.depth = feel.lands?.start || 1; // lands so far
+    if (this.depth > 1) this.land.follow(planOf(this.depth, feel.lands.endless));
     this.landedAt = 0; // when this one began
     this.grab = null; // where on the land the rope hauls the ball down to,
     this.slung = false; // let go on the way down: the next press skips
@@ -121,7 +122,7 @@ export class Run {
 
   get score() { return Math.floor(this.miles + this.skyPoints + this.bonus); }
   get speed() { return Math.hypot(this.vx, this.vy); }
-  get topSpeed() { return this.feel.topSpeed + this.feel.paceSpeed * Math.min(this.feel.fullPace, this.pace) + this.feel.floorSpeed * (this.floor - 1); }
+  get topSpeed() { return this.feel.topSpeed + this.feel.paceSpeed * Math.min(this.feel.fullPace, this.pace) + this.feel.floorSpeed * (this.floor - 1) + (this.feel.lands?.lift ? deeper.lift(this) : 0); }
   // Pace can stretch every swing forward and leave its height, its beat and its
   // timing as they are. The rules run as if the land were that much shorter.
   get longest() { return 1 + (this.feel.stride * Math.min(this.pace, this.feel.mostPace)) / this.feel.mostPace; } // the stride this pace leads to

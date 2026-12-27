@@ -1,9 +1,17 @@
 // Going deeper. Clean links charge the ball. Once it is full, a hold from high
 // up that is not let go tears the rope and goes through the ground, into the
 // next land far below. A land also ends by itself, at an edge.
-import { Land, LANDS } from './land.js';
+import { Land, planOf } from './land.js';
 
-const full = (run) => run.feel.lands.full;
+// It takes more of them in every land deeper, up to a limit.
+const full = ({ depth, feel: { lands: f } }) => f.full + (f.more ? Math.min(f.more[1], f.more[0] * (depth - 1)) : 0);
+
+// Every land deeper lifts the speed of a slow ball, up to a limit. A fast one
+// is no faster for it: nobody could see what comes.
+export const lift = (run) => {
+  const { per, upTo } = run.feel.lands.lift;
+  return Math.min(upTo, per * (run.depth - 1)) * Math.max(0, 1 - run.pace / run.feel.mostPace);
+};
 
 // Every link counts for the charge what it counted for the combo. A miss empties it.
 export function hear(run, link) {
@@ -33,7 +41,7 @@ export function smash(run) {
   const { feel: f, land: old, x } = run, size = run.charge, { deep, push } = f.lands;
   run.say('smash', size / f.lands.most); // while the old land is still there to be seen
   run.depth++;
-  run.land = Land.below(old, x, run.y - deep, LANDS[(run.depth - 1) % LANDS.length]);
+  run.land = Land.below(old, x, run.y - deep, planOf(run.depth, f.lands.endless));
   run.landedAt = run.time;
   run.breaking = run.torn = run.held = run.hooked = run.diving = run.armed = false;
   run.charge = run.stored = run.bending = 0;
@@ -50,7 +58,7 @@ export function smash(run) {
 export function age(run) {
   if (!run.combo) return; // a run that only looks ahead shares the land, and must not end it
   const { land, feel: f } = run;
-  if (!land.edge && run.time - run.landedAt > f.lands.lasts) land.end(LANDS[run.depth % LANDS.length]);
+  if (!land.edge && run.time - run.landedAt > f.lands.lasts) land.end(planOf(run.depth + 1, f.lands.endless));
   if (land.edge?.to && run.x > land.edge.from) {
     land.edge = null;
     run.depth++;
