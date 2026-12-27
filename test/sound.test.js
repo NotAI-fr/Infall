@@ -93,6 +93,15 @@ test('sound: every skip in a row on charged ground has its own, bigger hit', () 
   for (let n = 1; n <= 5; n++) assert.deepEqual(during(() => { sound.skip(0.5); sound.zap(n / 5); }).filter((s) => !/^(soft|hard|pass)/.test(s)).map((s) => s.replace(/^skip\d/, 'skip')), ['skip', `zap${n}`]);
 });
 
+test('sound: gliding over a mirror climbs along the row, and a touch starts it again', () => {
+  sound.live(ball());
+  const glide = (n) => Array.from({ length: n }, () => during(() => sound.skim(0.5)).join());
+  assert.deepEqual(glide(6), ['skim1', 'skim2', 'skim3', 'skim4', 'skim5', 'skim5']);
+  for (const touch of ['skip', 'tumble', 'scrape']) { sound[touch](0.5); assert.deepEqual(glide(2), ['skim1', 'skim2'], touch); }
+  sound.live(ball());
+  assert.deepEqual(glide(1), ['skim1'], 'and so does a new run');
+});
+
 test('sound: the volume sliders reach what they are for', () => {
   const has = (value) => gains.some((g) => Math.abs(g.gain.value - value) < 1e-9);
   sound.setVolume('volume', 80);

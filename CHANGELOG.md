@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.52.2 - 2026-12-27
+
+- The sound for mirrors, which come next: a smooth, bright glide that swells up behind the swing's own hit, a step higher with every low swing in a row, up to five. A touch starts the row again. Nothing plays it yet
+
 ## 0.52.1 - 2026-12-27
 
 - Drawing for what comes next. The hills behind you have shapes for three new lands: ramps over a sheer drop for cliffs, narrow even peaks for ridges, long slopes into a ravine for chutes. A land without a shape of its own is drawn as hills
