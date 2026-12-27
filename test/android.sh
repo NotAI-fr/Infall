@@ -17,6 +17,8 @@ sleep 15
 adb root >/dev/null; sleep 3; adb wait-for-device
 app=fr.notai.swing
 
+# With READY set to an app, that one is played instead of one made here.
+make() { if [ -n "${READY:-}" ]; then mkdir -p dist; cp "$READY" dist/swing.apk; else printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh; fi; }
 play() {
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
   sleep 8
@@ -26,7 +28,7 @@ play() {
 }
 best() { adb shell "grep -ac swing.best /data/data/$app/app_webview/Default/Local\ Storage/leveldb/*.log" | tr -d '\r' | awk -F: '{n += $NF} END {print n + 0}'; }
 
-printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh
+make
 "$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
 adb install dist/swing.apk
 adb logcat -c
@@ -48,7 +50,7 @@ for i in $(seq 8); do # a slow machine plays slower, so wait for the run to end
 done
 [ "$(best)" -gt 0 ] || { echo 'no best score was saved'; exit 1; }
 
-printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh # an update, signed with the same key
+make # an update, signed with the same key
 adb install -r dist/swing.apk
 [ "$(best)" -gt 0 ] || { echo 'the update lost the best score'; exit 1; }
 play update

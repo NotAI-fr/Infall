@@ -1,0 +1,32 @@
+# Checks the signed Android app in the draft release, plays it in an emulator and
+# publishes the release. Run by hand, after Release and after the app was signed.
+name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Such as 0.54.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      # The certificate of the one key that signs the official app. Anything else could not update it.
+      CERTIFICATE: 534a22cd725eebbf5c39114c05c22e80784db5b87ba830eaa29cc5707ab5fd11
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check who signed it
+        run: |
+          gh release download "v$VERSION" --pattern "Swing-$VERSION.apk" --output official.apk
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs official.apk | tee signed
+          test "$(grep -c 'certificate SHA-256 digest' signed)" = 1
+          grep -q "certificate SHA-256 digest: $CERTIFICATE" signed
+      - name: Play it in an emulator
+        run: READY=official.apk bash test/android.sh
+      - run: gh release edit "v$VERSION" --draft=false --latest
