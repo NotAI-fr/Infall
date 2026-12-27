@@ -19,6 +19,8 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Throw experiment, on its own page: `Fling`, `Reel` and `Slingshot` are Swing with a harder throw. That page is this code with `SHOWN = ['Swing', 'Fling', 'Reel', 'Slingshot']`.
 - Charged ground: stretches of land where every skip kicks harder than the last and a miss costs more. The rules are in `game/charged.js`, the numbers in `charged` in `game/feel.js`. It never changes the shape of the land. A run lists the stretches in `run.land.charged`.
 - Endless lands (`Steps`, `Basins` and `Deep` are the same game from land 3, 4 and 7): after Hills and Shelves come Steps, made for hard throws, and Basins, made for low swings, then mixes of two. Each deeper land needs more charge, builds its shapes closer and larger, and lifts the speed of a slow ball. Plans are in `game/land.js` (`planOf`), numbers in `Endless` in `game/feel.js`. A run names its land in `run.land.name`.
+- Bolder lands, on their own page (`SHOWN = ['Wild', 'Cliffs', 'Ridges', 'Chutes', 'Mixed']`, from land 1, 5, 6, 7 and 8): Cliffs with huge falls and ramps, Ridges with tight even waves, Chutes with long rushes downhill and deep ravines, then random mixes of all places in sizes further apart. Shapes and rounds are in `game/land.js`.
+- Mirrors, in the same version: still water where every low swing in a row pays more, the lower the more, until you touch it.
 - Places (`PLACES` in `game/land.js`, how often in `places` in `game/feel.js`): stretches of land between the hills that suit one move. `shelf` climbs, so skips come quicker, `drop` is for a throw, `slide` for low swings. A run lists the ones it has in `run.land.places`.
 - Signs: the ball's shadow lies straight under it and turns white while a tap skips. A skip sends a short white light ahead along the land, a throw a longer one in the colour of the fire. After a miss the ball's light goes out. The rope shows only while it pulls; lines behind the ball show a drop.
 - Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
@@ -70,7 +72,8 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: the layers behind the land in the default look, shaped like the land you are in, and the shock of each hit that runs through them
 - `game/mood.js`: one set of colours for the whole scene, led by the ball. The version `Before` shows the colours up to 0.46.0
-- `game/mirror.js`: mirror ground, still water that shows the ball's light. It draws `run.land.mirrors`
+- `game/skim.js`: the rules of mirrors
+- `game/mirror.js`: draws them, still water that shows the ball's light
 - `game/field.js`: charged ground, its strands and filings of light
 - `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look

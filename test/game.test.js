@@ -12,7 +12,7 @@ import { CHARGED as SAVED_CHARGED } from '../versions/0.49.2-charged.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
-import { Land, KINDS, GRID } from '../game/land.js';
+import { Land, KINDS, GRID, planOf } from '../game/land.js';
 import { play, timed, untilLand, reading, tapping, skipping, SLOPPY, MOVES } from '../sim/player.js';
 
 const feels = Object.values(VERSIONS).filter((v) => !v.heavy).map((v) => ({ ...FEEL, ...v })); // Weight does not swing, and has tests of its own
@@ -89,16 +89,18 @@ test('without skipping, too late is the end, and the line warns before it', () =
 
 test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   for (const feel of feels) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
-    let last = null, floor = 1, moves = 0, low = 0; // a skip is a touch, and bends the path at once where it is clean
+    const bold = feel.lands?.endless === 'wild'; // here a dive goes almost straight down a cliff, and the way out of a swing uphill bends a little more
+    let last = null, floor = 1, moves = 0, low = 0, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
+      top = r.height < 300 ? r.land.levelAt(r.x) : Math.max(top, r.land.levelAt(r.x)); // highest land since it was last low
       if (r.height < 300) low = r.x; // what it flew over since then still counts
-      const fell = r.land.places.filter((p) => r.x > p.from && (r.x < p.to + (p.dip ? 0 : 6000) || p.to > low)) // the land falling away is not the ball going up
+      const fell = bold ? top - r.land.levelAt(r.x) : r.land.places.filter((p) => r.x > p.from && (r.x < p.to + (p.dip ? 0 : 6000) || p.to > low)) // the land falling away is not the ball going up
         .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
-      assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
+      assert.ok((bold ? r.speed : r.vx) > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
       assert.ok(r.height - fell < (feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       moves = r.moves;
       floor = r.floor;
@@ -1690,4 +1692,93 @@ test('lands: they keep coming, and every new start is in the land it names', () 
   for (const [name, land] of [['Endless', 'hills'], ['Steps', 'steps'], ['Basins', 'basins'], ['Deep', 'shelves and basins']]) assert.equal(new Run(numbers(name), 1).land.name, land);
   const run = play(numbers('Endless'), 2, breaker(1), { thumb: 0.02, maxTime: 200 });
   assert.ok(run.depth > 6 && !run.dead, `${run.depth}`);
+});
+
+const WILD = numbers('Wild');
+const overMirror = (row = 0) => {
+  const run = new Run(WILD, 1);
+  Object.assign(run, { opening: false, pace: 0.3 });
+  run.land.mirrors = [{ from: run.x - 1000, to: run.x + 90000, row }];
+  run.combo.hear = () => null; // so only the mirror pays
+  return run;
+};
+
+test('mirrors: every low swing in a row pays more, and the lower it is, the more', () => {
+  let last = 0;
+  for (let n = 1; n <= 7; n++) {
+    const run = overMirror(n - 1);
+    run.say('good', 1);
+    if (n <= WILD.mirror.most) assert.ok(run.burst > last); else assert.equal(run.burst, last);
+    last = run.burst;
+  }
+  const [high, low] = [0, 1].map((strength) => { const run = overMirror(2); run.say('good', strength); return run.burst; });
+  assert.ok(high > 0 && low > 2 * high);
+  const off = overMirror(2);
+  off.x = off.land.mirrors[0].to + 10;
+  off.say('good', 1);
+  assert.equal(off.burst, overMirror().burst);
+});
+
+test('mirrors: any touch starts the row again, and a skip pays nothing extra', () => {
+  for (const touch of ['skip', 'tumble', 'scrape']) {
+    const run = overMirror(3), { burst, pace } = run;
+    run.say(touch, 0.5);
+    assert.equal(run.land.mirrors[0].row, 0);
+    assert.deepEqual([run.burst, run.pace], [burst, pace]);
+  }
+});
+
+test('mirrors: never on charged ground, and only where the land suits low swings', () => {
+  for (let start = 1; start <= 12; start++) {
+    const run = new Run({ ...WILD, lands: { ...WILD.lands, start } }, start);
+    run.land.build(500000);
+    for (const m of run.land.mirrors) assert.ok(run.land.charged.every((c) => c.to <= m.from || c.from >= m.to), `land ${start}`);
+  }
+});
+
+test('bold lands: they are far wilder than the others, and no way up is a wall', () => {
+  const shape = (start, stretch) => {
+    const run = new Run({ ...WILD, lands: { ...WILD.lands, start } }, 3), { land } = run;
+    land.stretch = stretch;
+    land.build(400000);
+    let up = 0, down = 0;
+    for (let x = 0; x < 390000; x += 100) {
+      const rise = (land.ground(x + 100) - land.ground(x)) / 100;
+      up = Math.max(up, rise);
+      down = Math.min(down, land.ground(x + 10000) - land.ground(x));
+    }
+    return { up, down };
+  };
+  for (const stretch of [1, 1.6, 2.6]) for (let start = 5; start <= 12; start++) assert.ok(shape(start, stretch).up < 0.75, `land ${start}, ${stretch}: ${shape(start, stretch).up}`);
+  assert.ok(shape(5, 1.6).down < 2 * shape(3, 1.6).down * 0.8, 'the cliffs fall much further than the steps');
+});
+
+test('bold lands: a good thumb never has to miss, and mixing moves beats any one of them', () => {
+  for (const start of [5, 6, 7, 8]) {
+    const feel = { ...WILD, lands: { ...WILD.lands, start, lasts: 999 } }, pace = {};
+    for (const move of ['mixed', 'skips', 'swings']) {
+      let far = 0, time = 0, misses = 0;
+      for (let seed = 1; seed <= 4; seed++) {
+        const run = play(feel, seed, MOVES[move](), { thumb: 0.02, maxTime: 40, watch: (r) => { r.tell ??= (e) => { if (e === 'tumble') misses++; }; } });
+        far += run.x;
+        time += run.time;
+        assert.ok(!run.dead);
+      }
+      pace[move] = far / time;
+      assert.ok(misses <= (move === 'swings' && start === 6 ? 4 /* between ridges a low swing is the hard way */ : 1), `land ${start}, ${move}: ${misses}`);
+    }
+    assert.ok(pace.mixed > 1.1 * Math.max(pace.skips, pace.swings), `land ${start}: ${JSON.stringify(pace)}`);
+  }
+});
+
+test('bold lands: the random ones differ from run to run, and never repeat a land right away', () => {
+  const names = [];
+  let last = '';
+  for (let depth = 8; depth < 60; depth++) {
+    const { name } = planOf(depth, 'wild', depth * 7919 + 13, last);
+    if (last) for (const one of name.split(' and ')) assert.ok(!last.split(' and ').includes(one), `${last}, then ${name}`);
+    names.push(last = name);
+  }
+  assert.ok(new Set(names).size > 12);
+  for (const [name, land] of [['Wild', 'hills'], ['Cliffs', 'cliffs'], ['Ridges', 'ridges'], ['Chutes', 'chutes']]) assert.equal(new Run(numbers(name), 1).land.name, land);
 });

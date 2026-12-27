@@ -1,6 +1,7 @@
 // The rules of the game with no drawing or sound, so the simulator and
 // the phone run exactly the same code.
 import * as charged from './charged.js';
+import * as mirror from './skim.js';
 import * as deeper from './depth.js';
 import { Land, KINDS, planOf } from './land.js';
 import { fly } from './fly.js';
@@ -20,6 +21,7 @@ export class Run {
     this.land.shapely = feel.shapely;
     this.land.often = feel.places;
     if (feel.charged) Object.assign(this.land, { every: feel.charged.every, after: feel.charged.after });
+    if (feel.mirror) this.land.still = feel.mirror.every;
     if (feel.calm) this.land.calm(feel.calm);
     this.awake = 0; // the light in the ball, 0 to 3, where a ceiling asks for it
     this.dents = 0; // throws this ceiling has taken
@@ -90,7 +92,7 @@ export class Run {
     this.breaking = false; // held on to, this hold goes through the ground,
     this.torn = false; // and now nothing stops it
     this.depth = feel.lands?.start || 1; // lands so far
-    if (this.depth > 1) this.land.follow(planOf(this.depth, feel.lands.endless));
+    if (this.depth > 1) this.land.follow(planOf(this.depth, feel.lands.endless, this.land.state));
     this.landedAt = 0; // when this one began
     this.grab = null; // where on the land the rope hauls the ball down to,
     this.slung = false; // let go on the way down: the next press skips
@@ -148,7 +150,7 @@ export class Run {
 
   // What a long combo is worth, 0 to 1. Without one the run is as if there were none.
   get chain() { return this.feel.comboPays ? (this.combo?.level ?? 0) / 5 : 0; }
-  get mostPace() { return this.feel.mostPace + this.feel.comboMost * Math.max(0, 5 * this.chain - 3) / 2 + (this.feel.charged ? charged.room(this) : 0); } // only the two highest levels go past it
+  get mostPace() { return this.feel.mostPace + this.feel.comboMost * Math.max(0, 5 * this.chain - 3) / 2 + (this.feel.charged ? charged.room(this) : 0) + (this.feel.mirror ? mirror.room(this) : 0); } // only the two highest levels go past it
   // Pace that lights a stage of the fire. The last one takes more pace than there is without a combo.
   lights(stage) { return this.feel.fire[stage] ?? (stage === 3 && this.feel.comboPays ? this.feel.comboFire : Infinity); }
 
@@ -166,6 +168,7 @@ export class Run {
     }
     this.tell?.(event, strength, link);
     if (this.feel.charged) charged.hear(this, event);
+    if (this.feel.mirror) mirror.hear(this, event, strength);
     if (pays) this.light();
   }
 

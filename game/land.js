@@ -2,6 +2,7 @@
 // one valley to the next, in sets of similar hills, and in zones with their own kind of hills and colours.
 
 import { lay } from './charged.js';
+import { lay as pool } from './skim.js';
 
 export const GRID = 60; // distance between two samples of the ground
 
@@ -34,14 +35,23 @@ export const KINDS = [
 // time: skips in quick succession. A drop leaves you high above the land: a throw. A slide falls
 // gently away from the ball, so a skip flies long: low swings. long grows with speed, so a place always takes about as
 // much time, and tall does not, so its touches come in the same beat at any speed.
+// The bold ones have a form: their height all along, from 0 at the start, times
+// tall. by: how much they lengthen with speed, as a power. Never steeper going
+// up than an ordinary hill, or a fast ball runs into a wall.
+const ease = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p), wave = (p) => ease(2 * p);
 export const PLACES = {
   shelf: { tall: 2300, long: 11000, bend: 0 },
   drop: { tall: 2300, long: 5500 },
   slide: { tall: -2400, long: 11000, bend: 0 },
   step: { tall: 3000, long: 3600 }, // a drop, shorter and steeper
   basin: { tall: 0, long: 19000, dip: 1700, foot: 0.36 }, // down fast and up slowly: the longest way low over the land. foot: where it is deepest
+  plunge: { tall: 14000, long: 15000, by: 0.5, form: (p) => -ease(p) }, // four times as deep as any drop
+  ramp: { tall: 1400, long: 17000, by: 0.75, form: (p) => (p < 0.6 ? (p / 0.6) ** 2 : 1 - 4 * ease((p - 0.6) / 0.4)) }, // up to a lip, and then nothing
+  ridges: { tall: 560, long: 22000, by: 1, form: (p) => wave(5 * p) }, // tight and even: throw, skip, throw, skip
+  chute: { tall: 16000, long: 30000, by: 1, form: (p) => -(p - Math.sin(2 * Math.PI * p) / (2 * Math.PI)) + 0.07 * wave(4 * p) }, // a long rush downhill, rolling
+  ravine: { tall: 5000, long: 34000, by: 0.75, form: (p) => -(p < 0.35 ? ease(p / 0.35) : 1 - ease((p - 0.35) / 0.65)) }, // a basin three times as deep
 };
-const FALLS = ['drop', 'step']; // these leave you high above the land
+const FALLS = ['drop', 'step', 'plunge', 'ramp']; // these leave you high above the land
 
 // What each land is made of: the places in a round, and the hills between them
 // (at first, later on). Without one, a round is one of each.
@@ -56,14 +66,34 @@ const BASINS = { name: 'basins', round: ['basin', 'basin', 'drop', 'basin', 'she
 const ALL = [...LANDS, STEPS, BASINS];
 const MIXES = [[2, 1], [3, 2], [1, 3]]; // steps with shelves, basins with steps, shelves with basins
 
-// The plan of a land. depth: 1 for the first.
-export function planOf(depth, endless) {
+// With endless: 'wild' three bold lands follow after those, and then every land
+// is a round of any places at all, in sizes further apart. charge: the place
+// that brings charged ground, if not a climb.
+const BOLD = [
+  { name: 'cliffs', round: ['plunge', 'ramp', 'plunge', 'shelf', 'ramp'], often: [1, 0], hills: STEPS.hills, every: 1 },
+  { name: 'ridges', round: ['ridges', 'slide', 'ridges', 'drop', 'ridges'], often: [1, 0], hills: BASINS.hills, charge: 'ridges' },
+  { name: 'chutes', round: ['chute', 'ravine', 'chute', 'shelf', 'ravine'], often: [0, 0], hills: BASINS.hills, every: 1 },
+];
+const WILD = [...ALL, ...BOLD].slice(1); // all but the plain hills
+function wild(deep, seed, last) { // two lands, neither the last one again, and a shape from each of three others
+  const random = (n) => { const v = Math.sin((seed % 9973) * 12.9898 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const order = WILD.map((land, i) => [random(i) + (last.includes(land.name) ? 1 : 0), land]).sort((a, b) => a[0] - b[0]).map((v) => v[1]);
+  const [a, b] = order, round = [];
+  for (let i = 0; i < 4; i++) round.push(a.round[i], i < 3 ? (i % 2 ? order[2 + i] : b).round[i] : b.round[0]);
+  const charge = ['shelf', 'ridges'].find((kind) => round.includes(kind));
+  return { name: `${a.name} and ${b.name}`, round, often: [0, 0], hills: a.hills || b.hills, every: 1, charge, hard: 1 - 0.75 ** deep, vary: 0.6 };
+}
+
+// The plan of a land. depth: 1 for the first. seed, last: any number, and the name of the land before it.
+export function planOf(depth, endless, seed = 1, last = '') {
+  if (endless === 'wild' && depth > ALL.length) return BOLD[depth - ALL.length - 1] ?? wild(depth - ALL.length - BOLD.length, seed, last);
   if (!endless) return LANDS[(depth - 1) % LANDS.length];
   if (depth <= ALL.length) return ALL[depth - 1];
   const deep = depth - ALL.length, [a, b] = MIXES[(deep - 1) % MIXES.length].map((i) => ALL[i]);
   const round = a.round.flatMap((kind, i) => [kind, b.round[i % b.round.length]]);
   return { name: `${a.name} and ${b.name}`, round, often: [0, 0], hills: a.hills || b.hills, every: a.every && b.every, hard: 1 - 0.75 ** deep };
 }
+const gentleAt = (stretch) => Math.min(1, stretch / 1.6); // never a wall at low speed
 const EDGE = { tall: 4200, long: 5500 }; // where a land ends and falls away to the next
 
 export class Land {
@@ -95,7 +125,12 @@ export class Land {
     this.every = 0; // how many climbs to one with charged ground, 0 for none
     this.after = 1; // how many hills behind the climb it goes on for
     this.each = 0; // the same for this land alone, if it has few climbs
+    this.brings = 'shelf'; // the place that comes with charged ground
     this.climbs = 0; // so far
+    this.still = 0; // how many places made for low swings to one with a mirror, 0 for none
+    this.pools = 0; // so far
+    this.mirrors = []; // all of them so far: { from, to, row: low swings over it since the last touch }
+    this.vary = 0.35; // how far the sizes of its places are apart
     this.charged = []; // all of it so far: { from, to, row: skips on it since the last miss }
     this.name = LANDS[0].name;
     this.hard = 0; // 0 to 1: how much closer together its falls and basins are built
@@ -143,6 +178,7 @@ export class Land {
     land.follow(plan);
     land.every = old.every;
     land.after = old.after;
+    land.still = old.still;
     land.wait = 1;
     return land;
   }
@@ -153,6 +189,8 @@ export class Land {
     if (plan.hills) this.kind = plan.hills;
     this.hard = plan.hard || 0;
     this.each = plan.every || 0;
+    this.brings = plan.charge || 'shelf';
+    this.vary = plan.vary || 0.35;
   }
   // This land ends as soon as the hill being built is done, and the next begins below.
   end(next) { this.edge = { next }; this.wait = Math.min(this.wait, 0); this.bag = []; }
@@ -249,13 +287,18 @@ export class Land {
       this.bag.splice(Math.floor(this.random() * 3), 0, 'slide');
       if (this.bag[0] === this.places.at(-1)?.kind) this.bag.push(this.bag.shift());
     }
-    const kind = this.bag.shift(), falls = FALLS.includes(kind), { tall, long, dip = 0 } = PLACES[kind], size = 0.85 + 0.35 * this.random();
-    const gentle = falls ? 1 : Math.min(1, this.stretch / 1.6); // never a wall at low speed
+    const kind = this.bag.shift(), falls = FALLS.includes(kind), { tall, long, dip = 0 } = PLACES[kind], size = 1.025 - this.vary / 2 + this.vary * this.random(), { form, by } = PLACES[kind];
+    const gentle = falls ? 1 : gentleAt(this.stretch);
     const place = { kind, from: at, to: at + long * size * (falls ? Math.sqrt(this.stretch) : this.stretch) * (falls || dip ? 1 - 0.15 * this.hard : 1), tall: tall * size * gentle * (falls ? 1 + 0.25 * this.hard : 1) };
     if (dip) place.dip = dip * size * gentle;
+    if (form) {
+      place.to = at + long * size * this.stretch ** by;
+      place.tall = tall * size * gentleAt(this.stretch);
+    }
     this.place = place;
     this.places.push(place);
     if (this.every) lay(this, place);
+    if (this.still) pool(this, place);
     if (falls) this.falls.push(place);
     const [early, late] = this.often;
     this.wait = kind === 'shelf' && FALLS.includes(this.bag[0]) ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
@@ -266,7 +309,9 @@ export class Land {
     const [was, now] = [at - GRID, at].map((x) => Math.min(1, Math.max(0, (x - from) / (to - from)))), ease = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
     const valley = this.slope * GRID;
     let up;
-    if (this.place.dip) {
+    const { form } = PLACES[kind] ?? EDGE;
+    if (form) up = valley + tall * (form(now) - form(was));
+    else if (this.place.dip) {
       const { foot } = PLACES[kind], { dip } = this.place, down = (p) => (p < foot ? ease(p / foot) : 1 - ease((p - foot) / (1 - foot)));
       up = valley - dip * (down(now) - down(was));
     } else if (!FALLS.includes(kind) && kind !== 'edge') { // straight, with a round foot and a round edge

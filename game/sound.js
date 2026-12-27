@@ -4,6 +4,8 @@
 // is a chime a step higher than the last. A loss drains all of it.
 // The recordings are in sounds.json, made by sound/build.py. Also the vibration.
 
+import { under } from './skim.js';
+
 export const VOLUMES = [
   { id: 'volume', name: 'Volume', start: 50 },
   { id: 'effects', name: 'Effects', start: 100 },
@@ -153,7 +155,7 @@ function beat(at, r, pull, fade) { // one sixteenth of the pulse
 export function live(r) { // every frame of a run
   const fresh = run !== r;
   run = r;
-  if (fresh) { skipped = -9; glides = 0; late = gone = strain = 0; root = 50; rung = 0; if (ctx) { clear(); slide(dark.frequency, 18000, 0.02); } }
+  if (fresh) { skipped = -9; late = gone = strain = 0; root = 50; rung = 0; if (ctx) { clear(); slide(dark.frequency, 18000, 0.02); } }
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime, gap = t - last;
   if (gap < 0.02 && gap >= 0) return;
@@ -179,11 +181,10 @@ export function quiet() { // a run ends or waits
   for (const n in loops) slide(loops[n].gain.gain, 0, 0.05);
 }
 // ---- the hits
-let turn = 0, plain, glides = 0; // plain: the last skip, glides: low swings over a mirror since the last touch
+let turn = 0, plain; // plain: the last skip
 
 export function skip(strength) {
   skipped = run?.time ?? 0;
-  glides = 0;
   const thrown = share((run?.kick ?? 1) - 1); // then the throw is the hit, and this only its edge
   if (!thrown) { strike('skip'); ripple(); }
   plain = play(`skip${1 + (turn++ % 2)}`, { rate: loose(0.012), gain: (0.95 + 0.7 * size()) * (1 - 0.7 * thrown) });
@@ -196,8 +197,7 @@ export function zap(strength) { // charged ground under a skip: 0.2 for the firs
   buzz([30 + 25 * strength, 15, 20 + 45 * strength, 12, 10 + 40 * strength]);
 }
 export function skim(strength) { // a low swing over a mirror: every one in a row a step higher, the lower the clearer
-  glides = Math.min(5, glides + 1);
-  play(`skim${glides}`, { gain: 0.45 + 0.65 * Math.sqrt(strength) });
+  play(`skim${Math.min(5, under(run)?.row || 1)}`, { gain: 0.45 + 0.65 * Math.sqrt(strength) });
   buzz([15, 25, 10 + 15 * strength, 25, 10 + 20 * strength]);
 }
 export function blow(hard) { // a throw into a skip
@@ -234,8 +234,8 @@ export function smash(hard) {
 }
 export function deeper() { play('deeper'); buzz(35); }
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }
-export function tumble(lost) { glides = 0; drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
-export function scrape() { glides = 0; drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }
+export function tumble(lost) { drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
+export function scrape() { drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }
 export function crash() { quiet(); play('crash'); buzz(90); }
 export function ignite(level) { // speed breaks through to the next stage
   const stage = Math.min(4, Math.max(1, Math.round(level * 3)));

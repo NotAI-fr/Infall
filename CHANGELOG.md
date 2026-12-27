@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.53.0 - 2026-12-27
+
+- Bolder lands, on their own page: Cliffs, with falls four times as deep as any drop and ramps that end over nothing; Ridges, tight even waves for throwing and skipping in turn; Chutes, long rushes downhill with deep ravines. After those, every land is a random mix of all places, in sizes further apart, and never repeats the land before it
+- Mirrors: still water on long low land, where every low swing in a row pays more, the lower the more. A touch starts the row again. Never on charged ground
+- In these lands the view follows long steep slopes down, so the bottom shows earlier. The main game is unchanged
+
 ## 0.52.2 - 2026-12-27
 
 - The sound for mirrors, which come next: a smooth, bright glide that swells up behind the swing's own hit, a step higher with every low swing in a row, up to five. A touch starts the row again. Nothing plays it yet
