@@ -112,7 +112,9 @@ function mix(a, b, t) { // two colours as rgb(), t rounded and remembered
 
 // color, sun, hills, stars: of this place. lift: how far the view has moved up.
 // dim: draws the dark of the ball's stage over what is there so far.
-export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim }) {
+// mood: the colours follow the ball already, so there is no dark to add. tilt: the slope
+// of the land, which the hills lean with. swell: how much the sun has grown.
+export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0 }) {
   wide = w; ballX = bx;
   time += dt;
   for (const v of waves) v.age += dt;
@@ -142,11 +144,11 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
   }
   const x = w * sun[0];
   g.fillStyle = color[2];
-  dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2]);
-  dim();
+  dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2] * (1 + swell));
+  if (!mood) dim();
 
   // From here on in front of the dark, with as much of it mixed in.
-  const dark = dimming(), shade = (c) => mix(c, dark.color, dark.much);
+  const dark = dimming(), shade = (c) => (mood ? c : mix(c, dark.color, dark.much));
   g.fillStyle = color[2];
   g.globalAlpha = 0.4;
   for (let n = 5; n > 2; n--) fold(g, h, n, many);
@@ -156,7 +158,7 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
       const p = (px + shift) / wave + 50;
       let v = 0;
       for (let i = 0; i < 3; i++) if (hills[i] > 0.02) v += hills[i] * SHAPES[i](p);
-      return base - size * tall * (0.65 + 0.35 * Math.sin(p * 2.1)) * v;
+      return base - (px - bx) * tilt * much * 0.5 - size * tall * (0.65 + 0.35 * Math.sin(p * 2.1)) * v;
     });
     g.fillStyle = color[2];
     g.globalAlpha = 0.75;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.47.0 - 2026-12-27
+
+- New colours in the default look: sky, hills, land and the light in the ground share one set of colours, led by the ball: cool and calm while it sleeps, then crimson, amber, blue and violet with its stages. A miss drains the whole scene to ash
+- The hills are round like the land you ride, and lean with it on climbs and drops
+- Cracks run the way you came in, further for a harder hit. The land breaks along the pull of the rope, with slabs of crust tipping off the rift
+- The drawing before it is kept as the version `Before`. How the ball moves is unchanged
+
 ## 0.46.2 - 2026-12-27
 
 - Lands becomes the main game next. Its numbers are saved, and a test fails if its movement changes, breaks included. Nothing in the game is different yet

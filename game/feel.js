@@ -205,6 +205,7 @@ export const FEEL = {
   // save: the share of the full rope that must still fit when it lets go of the land and swings you instead
   slingEarly: 0, // how early a tap counts after letting go on the way down
   missAir: 0, // seconds in the air after a miss, at least
+  mood: false, // draw.js: the colours of the whole scene follow the ball
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
   spot: false, // plain.js: the shadow of the ball lies where it will land
   windFull: 15000, // speed at which the wind is seen and heard at its fullest
@@ -320,7 +321,7 @@ VERSIONS.Slingshot = { ...VERSIONS.Swing, sling: { down: [16, 50], turn: 9, elas
 VERSIONS.Reel = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.3], kick: [650, 2300], down: [0, 0], turn: 6, reel: 400, save: 0.5 } };
 // Reel, with the faults out that David found in it: a hold always swings,
 // climbs do not run along under the ball, and a good run gets past blue.
-VERSIONS.Main = { ...VERSIONS.Reel, climbs: { over: 0.7, from: [0.06, 0.16], skip: 0.35 }, holds: [0.09, 0.17], comboSteps: [3, 6, 10, 15, 23], comboPace: 0.2 };
+VERSIONS.Main = { ...VERSIONS.Reel, climbs: { over: 0.7, from: [0.06, 0.16], skip: 0.35 }, holds: [0.09, 0.17], comboSteps: [3, 6, 10, 15, 23], comboPace: 0.2, mood: true };
 // Charge and break, on a page of its own: Main, and lands below each other.
 VERSIONS.Lands = { ...VERSIONS.Main, lands: { full: 10, most: 2, from: 950, snap: 0.13, sure: 0.27, deep: 7000, push: 900, lasts: 45 } };
 
@@ -348,9 +349,10 @@ export function numbers(name, on = {}) {
   return base;
 }
 
+VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Main']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Lands', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

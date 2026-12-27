@@ -2,9 +2,10 @@
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
-import { drawBackdrop, resetBackdrop, sag, link, broke } from './backdrop.js';
+import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
-import { CHARGE, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
+import { mood, resetMood, drain } from './mood.js';
+import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
@@ -55,6 +56,8 @@ let fear = 0; // how close the chaser is, eased
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0 }; // for the browser check: world units across, and seconds shown in front of the ball
 let clock = 0;
+let leaning = 0; // the slope of the land here, eased: the hills lean with it
+let scene = null; // the colours that follow the ball, where they do
 
 // Colours of the current place, rebuilt only while one zone blends into the next.
 let lookKey = '';
@@ -113,13 +116,23 @@ export function resetView(run) {
   zoom = 2400;
   beyond = 0;
   resetCharge();
+  resetMood();
+  leaning = 0;
   near = hit = kick = 0;
   cruise = run.vx;
   ahead = catchUp = punch = over = burn = 0;
   ripple = 9;
   clearStage();
 }
-export { link, broke }; // a clean move in a combo, and the end of one: the background shows them
+export function link(run, much) {
+  shock(run, much);
+  if (run.feel.mood) knock(run.x, run.combo.force);
+}
+export function broke(run, lost) {
+  calm(run, lost);
+  if (run.feel.mood) drain(1);
+}
+// a clean move in a combo, and the end of one: the background shows them
 export const jolt = (size) => { shake = size; };
 // The bottom of a swing on the edge: the land bursts up behind the ball.
 export function razor(run, edge) {
@@ -200,7 +213,7 @@ export function snap(run) { // the rope tears, no way back
 // Through the ground, called while the old land is still on the canvas. The
 // pieces fly up, because the ball falls away from them.
 export function smash(run, strength) {
-  shatter(canvas, w, h, ballX, ballY, CHARGE, true);
+  shatter(canvas, w, h, ballX, ballY, scene ? scene.light : CHARGE, true);
   breakOpen(run, strength);
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
@@ -293,13 +306,22 @@ export function draw(run, x, y, dt, state, best) {
 
   g.setTransform(detail, 0, 0, detail, 0, 0);
   wake(run, x, y, dt, state === 'play');
+  scene = f.mood ? mood(run, dt) : null;
+  if (scene) tint(scene.light, scene.core); else tint();
   const dim = () => drawDim(g, w, h, sx(x), sy(y));
   if (look) {
     paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
     if (!look.dims) dim();
   } else {
     setColors(course, x + 500);
-    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, dim });
+    if (scene) {
+      color = scene.color;
+      lookKey = '';
+      hills = HILLS.dunes; // round, like the land you ride
+      stars = scene.night;
+      leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
+    }
+    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0 });
   }
 
   // High line, following the land.
@@ -318,8 +340,8 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
-  drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy });
-  drawGlow(g, { w, k, left, dt, sx, sy, ground: (wx) => course.ground(wx) });
+  drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
+  drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
@@ -487,13 +509,18 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const { aim } = run;
   if (aim) { // a throw being wound up: the rope holds on to the land where letting go sends you, and tightens
     const tx = sx(aim.x), ty = sy(aim.y);
-    g.strokeStyle = run.breaking ? CHARGE : WHITE; // this one goes through the ground
-    g.lineWidth = (run.breaking ? 4 : 2) + 4 * run.wound;
+    g.strokeStyle = run.breaking ? (scene ? scene.light : CHARGE) : WHITE; // this one goes through the ground
+    g.lineWidth = (run.breaking ? (scene ? 6 : 4) : 2) + 4 * run.wound;
     g.beginPath();
     const strain = run.breaking ? 7 * Math.sin(run.time * 130) : f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
     g.moveTo(bx, by);
     g.quadraticCurveTo((bx + tx) / 2 + strain, (by + ty) / 2 + strain, tx, ty);
     g.stroke();
+    if (run.breaking && scene) { // white-hot inside
+      g.strokeStyle = scene.core;
+      g.lineWidth *= 0.45;
+      g.stroke();
+    }
     g.fillStyle = color[7];
     dot(tx, ty, 5);
     return;
@@ -614,6 +641,7 @@ function drawLand(course, speed, left, right, k, sx, sy) {
   g.strokeStyle = color[6];
   for (let n = 0; n < 3; n++) {
     g.lineWidth = (26 - n * 6) * k;
+    if (scene) g.globalAlpha = 1 - 0.3 * n; // darker the deeper
     g.beginPath();
     for (let i = a; i <= b; i++) {
       const py = sy(course.level[i] + course.hills[i] * (1 - n * 0.12) - 70 - n * 190) + sag(px(i), h);
@@ -621,6 +649,7 @@ function drawLand(course, speed, left, right, k, sx, sy) {
     }
     g.stroke();
   }
+  g.globalAlpha = 1;
   // Flecks in the land, drawn out by speed.
   g.beginPath();
   const smear = 20 + speed * 0.022;
