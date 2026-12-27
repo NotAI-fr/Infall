@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.53.3 - 2026-12-27
+
+- Mirrors: low swings less than 0.4 s apart count as one, so hammering over a mirror does not climb the row
 ## 0.53.2 - 2026-12-27
 
 - The glide over mirrors is a little louder. On real mirrors, at real speed, it stood out less than in the test before

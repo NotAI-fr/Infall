@@ -22,7 +22,10 @@ export function hear(run, event, strength) {
     on.row = 0;
     return;
   }
-  const { mirror: m } = run.feel, n = Math.min(m.most, ++on.row), low = m.least + (1 - m.least) * strength;
+  const { mirror: m } = run.feel;
+  if (run.time - (on.at ?? -9) < m.apart) return; // hammering is not swinging
+  on.at = run.time;
+  const n = Math.min(m.most, ++on.row), low = m.least + (1 - m.least) * strength;
   run.burst += m.kick * n * low;
   run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + m.pace * n * low));
   run.say('skim', (n / m.most) * low);
