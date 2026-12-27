@@ -2,7 +2,7 @@
 import functools, os, subprocess
 import numpy as np
 SR = 44100
-PACKS = os.environ.get('SOUNDS', '/tmp/dl')  # a folder with the unpacked npm packages, see README
+PACKS = os.environ.get('SOUNDS', '/tmp/dl')  # a folder with the unpacked npm packages, see docs/development.md
 WYZOWL = f'{PACKS}/_fastmotion_sfx/package/sounds'
 VSCO1 = f'{PACKS}/_minicut_music-samples-1/package/VSCO-2-CE'
 VSCO2 = f'{PACKS}/_minicut_music-samples-2/package/VSCO-2-CE'

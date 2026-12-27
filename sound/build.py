@@ -1,5 +1,5 @@
 # Renders every sound of the game into game/sounds.json: { name: [samples, MP3 as text] }.
-# Needs numpy, ffmpeg and the recordings (see README): SOUNDS=<folder> python3 sound/build.py
+# Needs numpy, ffmpeg and the recordings (see docs/development.md): SOUNDS=<folder> python3 sound/build.py
 import base64, json, pathlib, subprocess, tempfile
 from multiprocessing import Pool
 from dsp import *
