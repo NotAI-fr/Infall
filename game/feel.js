@@ -175,6 +175,7 @@ export const FEEL = {
   comboPays: false, // and it pays in speed, more with every level
   comboKick: 0, // speed that the best link adds at the hit, at the highest level
   comboPace: 0, // and pace
+  comboSteps: undefined, // how much linking it takes to reach each level; the usual ones are in combo.js
   comboMost: 0, // how far past mostPace the two highest levels let pace go
   comboFire: 9, // pace that lights the fourth stage of the fire
   signs: false, // a skip, a throw into one and a miss each show in their own way, and the rope only shows while it pulls
@@ -193,6 +194,8 @@ export const FEEL = {
   slingRest: 0.42, // a throw needs one pause this long among the last three holds, so drumming is none
   lands: null, // one land below the other: how much combo fills the charge, how far it can grow (1 is full), the height a hold must start
   // from to go through, how many seconds above the land the rope tears, how long you must have held by then, how far down the next land is, the speed a full charge adds, and the seconds a land lasts
+  climbs: null, // on land that climbs, a flight starts that much steeper. over: seconds of land it looks at, from: the slope where this begins, and where it is full, skip: the share a skip gets, so that skips there stay quick
+  holds: null, // a hold is never only a skip. [seconds after which a press waiting for the touch swings instead, seconds after which a skip leaves like a swing]
   sling: null, // the harder throw being tried: a hold high up winds it, letting go hurls the ball down
   // wind: [seconds until it starts, seconds until it is full], kick: speed on letting go, at the least and when full,
   // down: how steep it then goes, in degrees, turn: how fast it gets there, in radians per second,
@@ -313,10 +316,13 @@ export const VERSIONS = {
 // The throw experiment, on a page of its own: Swing with a harder throw.
 VERSIONS.Fling = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.34], kick: [500, 2200], down: [20, 46], turn: 9 } };
 VERSIONS.Slingshot = { ...VERSIONS.Swing, sling: { down: [16, 50], turn: 9, elastic: { from: [900, 2400], most: 2600, draw: 9000, gives: 3.2 } } };
-// The throw David picked: the main game since 0.45.0.
+// The throw David picked: the main game in 0.45.0.
 VERSIONS.Reel = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.3], kick: [650, 2300], down: [0, 0], turn: 6, reel: 400, save: 0.5 } };
-// Charge and break, on a page of its own: Reel, and lands below each other.
-VERSIONS.Lands = { ...VERSIONS.Reel, lands: { full: 10, most: 2, from: 950, snap: 0.13, sure: 0.27, deep: 7000, push: 900, lasts: 45 } };
+// Reel, with the faults out that David found in it: a hold always swings,
+// climbs do not run along under the ball, and a good run gets past blue.
+VERSIONS.Main = { ...VERSIONS.Reel, climbs: { over: 0.7, from: [0.06, 0.16], skip: 0.35 }, holds: [0.09, 0.17], comboSteps: [3, 6, 10, 15, 23], comboPace: 0.2 };
+// Charge and break, on a page of its own: Main, and lands below each other.
+VERSIONS.Lands = { ...VERSIONS.Main, lands: { full: 10, most: 2, from: 950, snap: 0.13, sure: 0.27, deep: 7000, push: 900, lasts: 45 } };
 
 // What was changed on Fire since 0.15.0, each part on its own. With all of them
 // off, Mix is exactly Fire. on: how it starts. Some parts only work together,
@@ -342,9 +348,9 @@ export function numbers(name, on = {}) {
   return base;
 }
 
-export const SHOWN = ['Reel']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Main']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

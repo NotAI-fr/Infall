@@ -1366,7 +1366,7 @@ test('places: skips come quicker on a shelf than on the hills, and tapping alone
 
 // The throw experiment
 
-const HARDER = ['Fling', 'Reel', 'Slingshot'];
+const HARDER = ['Fling', 'Reel', 'Slingshot', 'Main'];
 // Holds in the first fall from high up, lets go after so many seconds, and reports the run at that moment and at the land.
 const flung = (name, seed, held, high = name === 'Slingshot' ? 2400 : 1500) => {
   const run = new Run({ ...numbers(name), places: null }, seed);
@@ -1396,8 +1396,9 @@ test('harder throws: mixing moves stays clearly better than any one of them, and
   for (const name of HARDER) {
     const mixed = rate(name, 'mixed');
     for (const [one, by] of [['skips', 1.1], ['swings', 1.1], ['hold while rising', 1.05]]) assert.ok(mixed > by * rate(name, one), `${name}, ${one}: ${mixed} ${rate(name, one)}`);
-    const { sling, ...rest } = numbers(name), { sling: none, ...usual } = numbers('Swing');
-    assert.deepEqual(rest, usual);
+    const { sling, climbs, holds, comboSteps, ...rest } = numbers(name), { sling: none, climbs: _climbs, holds: _holds, comboSteps: _steps, ...usual } = numbers('Swing');
+    if (name !== 'Main') assert.deepEqual(numbers(name), { ...numbers('Swing'), sling });
+    else assert.deepEqual({ ...rest, comboPace: usual.comboPace }, usual);
     assert.equal(none, null);
   }
 });
@@ -1409,6 +1410,66 @@ test('slingshot: the higher the hold the more it stores, near the land it is the
   }
   const held = (name) => { let x = 0, time = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers(name), seed, { hold: MOVES.mixed().hold, go: (r, t) => r.lowest >= 0 && t > 0.12 }, { thumb: 0.02, maxTime: 30 }); x += r.x; time += r.time; } return x / time; };
   assert.ok(held('Slingshot') < 1.05 * held('Swing'));
+});
+
+// Main: the faults David found in Reel
+
+test('main: a low swing on a climb takes off as clearly as anywhere, and leaves quick skips quick', () => {
+  const tops = (name) => { // how high the ball gets over the land after each low swing that ends on a climb
+    const list = [];
+    for (let seed = 1; seed <= 16; seed++) {
+      let now = null;
+      play(numbers(name), seed, MOVES.swings(), { thumb: 0.03, maxTime: 50, watch: (r) => {
+        if (now) now.top = Math.max(now.top, r.height);
+        r.tell ??= (event) => {
+          if (!['good', 'skip', 'cut'].includes(event)) return;
+          if (now) list.push(now.top);
+          now = event === 'good' && !r.skipped && r.land.places.some((p) => p.kind === 'shelf' && r.x > p.from && r.x < p.to) ? { top: 0 } : null;
+        };
+      } });
+    }
+    return list.sort((a, b) => a - b);
+  };
+  const [was, now] = [tops('Reel'), tops('Main')];
+  assert.ok(now.length > 20 && now[now.length >> 1] > 450 && now[Math.floor(now.length * 0.1)] > 1.8 * was[Math.floor(was.length * 0.1)], `${was[was.length >> 1]} ${now[now.length >> 1]}`);
+});
+
+test('main: a hold that is not let go never ends in a miss, and swings right after a throw too', () => {
+  let after = 0, swung = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const usual = MOVES.mixed();
+    let wants = false, n = 0, slung = false, bottom = false, held = 0;
+    play(numbers('Main'), seed, {
+      hold: (r, off) => { // now and then someone who only wants to swing, from anywhere
+        if (r.time > 3 && n++ % 7 === 0 && (seed * 31 + n * 7) % 19 === 0) { wants = true; held = r.time; slung = r.slung && r.skid <= 0 && (r.landing(0.24)?.time ?? 0) > 0.13; bottom = false; return true; }
+        return usual.hold(r, off);
+      },
+      go: (r, t) => {
+        if (!wants) return usual.go(r, t);
+        if (!((r.lowest >= 0 && r.angle > 0.12 && r.hooked) || t > 1.1)) return false;
+        if (slung) { after++; swung += !r.skipped; }
+        wants = false;
+        return true;
+      },
+    }, { thumb: 0.03, maxTime: 45, watch: (r) => { r.tell ??= (event) => { if (wants && r.time > held) assert.ok(!['tumble', 'scrape', 'crash'].includes(event), `seed ${seed}, ${r.time}: ${event}`); }; } });
+  }
+  assert.ok(after > 10 && swung > 0.8 * after, `${swung} of ${after}`);
+});
+
+test('main: a good run with a few misses gets past blue about every other time, never without a combo', () => {
+  let lit = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const usual = MOVES.mixed();
+    let state = seed * 7 + 3, pause = 0, top = 0;
+    const chance = () => (state = (state * 16807) % 2147483647) / 2147483647;
+    play(numbers('Main'), seed, { go: usual.go, hold: (r, off, free) => { // forgets one press in sixteen
+      if (r.time < pause || !usual.hold(r, off, free)) return false;
+      if (chance() < 0.06) pause = r.time + 0.15 + 0.2 * chance(); else return true;
+      return false;
+    } }, { thumb: 0.05, maxTime: 75, watch: (r) => { if (r.stage > 3 && !top) { assert.ok(r.combo.level >= 3, `level ${r.combo.level}`); top = 4; } } });
+    lit += top === 4;
+  }
+  assert.ok(lit >= 7 && lit <= 18, `${lit} of 24`);
 });
 
 // Charge, break and the edge

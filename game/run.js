@@ -114,7 +114,7 @@ export class Run {
     this.good = 0;
     this.moves = 0; // swings that were judged
     this.tell = null; // called with (event, strength 0 to 1, what it did to the combo) for sound and pictures
-    this.combo = new Combo();
+    this.combo = new Combo(feel.comboSteps);
   }
 
   get score() { return Math.floor(this.miles + this.skyPoints + this.bonus); }
@@ -555,6 +555,15 @@ export class Run {
     if (!this.held) this.release(); // a tap is enough
   }
 
+  // How steeply the land climbs over the next moment, as an angle: what a flight
+  // has to rise by just to stay off it. 0 on hills, which fall away again.
+  get uphill() {
+    const { climbs } = this.feel;
+    if (!climbs) return 0;
+    const far = this.dash * climbs.over, mean = ((this.land.ground(this.x + far) - this.land.ground(this.x)) / far) * this.stride;
+    return Math.atan(mean) * Math.min(1, Math.max(0, (mean - climbs.from[0]) / (climbs.from[1] - climbs.from[0])));
+  }
+
   // Degrees between the path and the land it is about to touch.
   get incidence() { return (Math.atan(this.slope(this.x)) - Math.atan2(this.vy, this.vx)) * DEG; }
 
@@ -611,7 +620,8 @@ export class Run {
       this.vy = Math.sin(land) * s;
       return;
     }
-    if (this.hooked && (this.time < this.sure || (f.clean && this.lowest >= 0))) { // the rope already pulls up: it slides along the land
+    if (this.hooked && (this.time < this.sure || ((f.clean || f.holds) && this.lowest >= 0))) { // the rope already pulls up: it slides along the land
+      if (f.holds && this.time >= this.sure) this.scraped = true; // and is no low swing any more
       swing.angle = Math.max(swing.angle, land);
       return;
     }
@@ -633,6 +643,16 @@ export class Run {
     this.bending = 0;
     this.vx = Math.cos(land + f.glance) * s;
     this.vy = Math.sin(land + f.glance) * s;
+  }
+
+  // Held all the way into the land: the rope takes over from there. Safe, and worth nothing.
+  ride() {
+    const angle = Math.atan2(this.vy, this.vx);
+    this.slung = this.threw = false;
+    this.along(this.speed);
+    this.swing.angle = angle;
+    this.scraped = true;
+    this.skips = this.edge = 0;
   }
 
   // Skidded on without a hold: all pace is gone, or the run is over.
@@ -846,8 +866,9 @@ export class Run {
       if (past < f.cutWindow) {
         // A swing leaves low and flat, a skip pops up, and a throw spends its height.
         const thrown = this.skipped && this.kick > 1;
-        let up = land + (this.skipped && f.skipAngle ? (thrown ? f.throwAngle : f.skipAngle) : f.cutAngle) / DEG;
-        if (f.rises) up = Math.min(up, Math.asin(Math.min(1, Math.sqrt(2 * this.pull * f.rises[this.skipped && !thrown ? 1 : 0]) / this.speed)));
+        const pops = this.skipped && f.skipAngle && !(f.holds && this.time - this.heldAt > f.holds[1]); // held on, it leaves like the swing it is
+        let up = land + (pops || (this.skipped && thrown) ? (thrown ? f.throwAngle : f.skipAngle) : f.cutAngle) / DEG;
+        if (f.rises) up = Math.min(up, (f.climbs ? this.uphill * (pops ? f.climbs.skip : 1) : 0) + Math.asin(Math.min(1, Math.sqrt(2 * this.pull * f.rises[pops && !thrown ? 1 : 0]) / this.speed)));
         this.bend(up);
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null, f.skipAngle && this.skipped && !thrown ? Math.max(this.pace, f.skipFull) : Infinity);
@@ -1007,7 +1028,7 @@ export class Run {
       if (f.glance) { // already on its way up: a late hold still makes a skip
         this.x += this.dash * dt;
         this.y = Math.max(this.y + this.vy * dt, this.land.ground(this.x) + BALL);
-        if (this.skid <= 0) this.tumble();
+        if (this.skid <= 0) (f.holds && this.held ? this.ride() : this.tumble());
         return;
       }
       const s = this.speed, land = Math.atan(this.slope(this.x));
@@ -1017,6 +1038,11 @@ export class Run {
       this.y = this.land.ground(this.x) + BALL;
       if (this.skid <= 0) this.tumble();
       return;
+    }
+    // Pressed for a skip but held on, with room left to swing: then it is a swing.
+    if (f.holds && this.armed && this.held && this.time - this.heldAt > f.holds[0] && this.height > BALL + 60 && this.late < 1) {
+      this.armed = false;
+      this.hook();
     }
     if (f.heavy) return weight.weigh(this, dt);
     if (f.curve) {

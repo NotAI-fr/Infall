@@ -6,7 +6,7 @@
 // less each time, plain tapping hardly at all. Skips in quick succession, which
 // only happen low over the land, build it too. No timer: only a miss breaks it.
 
-const STEPS = [3, 7, 12, 19, 28]; // what it takes to reach each level
+export const STEPS = [3, 7, 12, 19, 28]; // what it takes to reach each level
 const AGAIN = { swing: 0.3, skip: 0.1, throw: 0.5 }; // the same move once more, against 1 for another one
 const BACK = 0.5; // going back and forth between two moves
 const QUICK = [0.7, 1.15]; // seconds between two touches that count as quickest, and as not quick at all
@@ -18,7 +18,8 @@ const share = (v) => Math.min(1, Math.max(0, v));
 const force = (run, hard) => 0.15 + 0.2 * share((run.pace || 0) / 1.4) + 0.65 * hard;
 
 export class Combo {
-  constructor() {
+  constructor(steps = STEPS) {
+    this.steps = steps;
     this.links = 0; // in a row
     this.best = 0; // highest level so far
     this.reset();
@@ -48,7 +49,7 @@ export class Combo {
     if (MISSES.includes(event)) {
       const { level, fill } = this;
       this.reset();
-      return level || fill ? { lost: (level + fill) / (STEPS.length + 1) } : null;
+      return level || fill ? { lost: (level + fill) / (this.steps.length + 1) } : null;
     }
     if (event === 'skip') {
       const blow = share(run.kick - 1), move = blow > 0 ? 'throw' : 'skip';
@@ -74,10 +75,10 @@ export class Combo {
     this.links++;
     this.sum += worth;
     const was = this.level;
-    while (this.level < STEPS.length && this.sum >= STEPS[this.level]) this.level++;
+    while (this.level < this.steps.length && this.sum >= this.steps[this.level]) this.level++;
     this.rose = this.level > was;
     this.best = Math.max(this.best, this.level);
-    const from = this.level ? STEPS[this.level - 1] : 0, to = STEPS[this.level];
+    const from = this.level ? this.steps[this.level - 1] : 0, to = this.steps[this.level];
     this.fill = to ? (this.sum - from) / (to - from) : 1;
     return { hit: share(fresh * (0.4 + power)) };
   }
