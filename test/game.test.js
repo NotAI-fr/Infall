@@ -9,6 +9,7 @@ import { REEL as SAVED_REEL } from '../versions/0.45.0-reel.js';
 import { MAIN as SAVED_MAIN } from '../versions/0.46.0-main.js';
 import { LANDS as SAVED_LANDS } from '../versions/0.46.0-lands.js';
 import { CHARGED as SAVED_CHARGED } from '../versions/0.49.2-charged.js';
+import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS, GRID } from '../game/land.js';
@@ -1132,7 +1133,7 @@ test('Swing: odd thumbs never stall the ball, and drumming on the screen does no
 // David likes this version. If one of these fails, the change belongs in a new
 // version next to it, not in Swing, and never in the numbers below.
 test('Swing: the versions David likes keep their numbers', () => {
-  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL], ['Main', SAVED_MAIN], ['Lands', SAVED_LANDS], ['Charged', SAVED_CHARGED]]) {
+  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL], ['Main', SAVED_MAIN], ['Lands', SAVED_LANDS], ['Charged', SAVED_CHARGED], ['Endless', SAVED_ENDLESS]]) {
     const now = numbers(name);
     for (const key in saved) assert.deepEqual(now[key], saved[key], `${name}: ${key}`);
   }
@@ -1147,6 +1148,10 @@ for (const [name, over, seconds, print, version = 'Swing'] of [
   ['0.46.0, Main', {}, 442, '0314de77ef424765', 'Main'],
   ['0.46.0, Lands', {}, 442, '164102698ad31b87', 'Lands'], // goes through the ground now and then
   ['0.49.2, Charged', {}, 415, 'cb41bc8017d2aa28', 'Charged'],
+  ['0.52.0, Endless', {}, 415, '1f619a84f42ab9c5', 'Endless'],
+  ['0.52.0, Steps', {}, 442, 'fb39bb0bf0ca15a0', 'Steps'],
+  ['0.52.0, Basins', {}, 442, '252141510bd13fa7', 'Basins'],
+  ['0.52.0, Deep', {}, 410, '29307a5020f3e996', 'Deep'],
 ]) test(`${version}: it moves exactly as the version David likes: ${name}`, () => {
   // A thumb of its own, so that changes to the simulated players do not matter:
   // swings when low, throws from high up, taps at the touch, now and then too late or not at all.

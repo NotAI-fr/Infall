@@ -50,9 +50,9 @@ export const LANDS = [
   { name: 'shelves', round: ['shelf', 'shelf', 'slide', 'shelf', 'drop'], often: [1, 0] },
 ];
 // With feel.lands.endless these two follow, and then every land mixes the
-// places of two of them. hills: what lies between the places.
-const STEPS = { name: 'steps', round: ['step', 'step', 'step', 'shelf', 'step', 'step'], often: [1, 0], hills: { name: 'treads', wave: 0.75, tall: 0.35, every: 0 } };
-const BASINS = { name: 'basins', round: ['basin', 'basin', 'drop', 'basin', 'shelf'], often: [0, 0], hills: { name: 'rims', wave: 0.9, tall: 0.45, every: 0 } };
+// places of two of them. hills: what lies between the places. every: how many climbs to one with charged ground.
+const STEPS = { name: 'steps', round: ['step', 'step', 'step', 'shelf', 'step', 'step'], often: [1, 0], hills: { name: 'treads', wave: 0.75, tall: 0.35, every: 0 }, every: 1 };
+const BASINS = { name: 'basins', round: ['basin', 'basin', 'drop', 'basin', 'shelf'], often: [0, 0], hills: { name: 'rims', wave: 0.9, tall: 0.45, every: 0 }, every: 1 };
 const ALL = [...LANDS, STEPS, BASINS];
 const MIXES = [[2, 1], [3, 2], [1, 3]]; // steps with shelves, basins with steps, shelves with basins
 
@@ -62,7 +62,7 @@ export function planOf(depth, endless) {
   if (depth <= ALL.length) return ALL[depth - 1];
   const deep = depth - ALL.length, [a, b] = MIXES[(deep - 1) % MIXES.length].map((i) => ALL[i]);
   const round = a.round.flatMap((kind, i) => [kind, b.round[i % b.round.length]]);
-  return { name: `${a.name} and ${b.name}`, round, often: [0, 0], hills: a.hills || b.hills, hard: 1 - 0.75 ** deep };
+  return { name: `${a.name} and ${b.name}`, round, often: [0, 0], hills: a.hills || b.hills, every: a.every && b.every, hard: 1 - 0.75 ** deep };
 }
 const EDGE = { tall: 4200, long: 5500 }; // where a land ends and falls away to the next
 
@@ -94,6 +94,7 @@ export class Land {
     this.round = null; // the places in a round, or null for one of each
     this.every = 0; // how many climbs to one with charged ground, 0 for none
     this.after = 1; // how many hills behind the climb it goes on for
+    this.each = 0; // the same for this land alone, if it has few climbs
     this.climbs = 0; // so far
     this.charged = []; // all of it so far: { from, to, row: skips on it since the last miss }
     this.name = LANDS[0].name;
@@ -151,6 +152,7 @@ export class Land {
     this.round = plan.round;
     if (plan.hills) this.kind = plan.hills;
     this.hard = plan.hard || 0;
+    this.each = plan.every || 0;
   }
   // This land ends as soon as the hill being built is done, and the next begins below.
   end(next) { this.edge = { next }; this.wait = Math.min(this.wait, 0); this.bag = []; }

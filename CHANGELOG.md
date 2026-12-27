@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.52.0 - 2026-12-27
+
+- The new lands are in the main game, with charged ground on every climb in Steps and Basins and in the mix of those two. Its numbers are saved in `versions/0.52.0-endless.js`, and tests fail if its movement or its lands change
+
 ## 0.51.0 - 2026-12-27
 
 - New lands, as versions next to the main game: Steps, a staircase of drops made for hard throws, Basins, wide bowls made for low swings, and after those lands that keep coming, each a mix of two and each asking for more
