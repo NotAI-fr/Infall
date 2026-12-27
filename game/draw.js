@@ -6,6 +6,7 @@ import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from '
 import { ZONES, GRID, BLEND } from './land.js';
 import { mood, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
+import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -119,6 +120,7 @@ export function resetView(run) {
   resetCharge();
   resetMood();
   resetField();
+  resetMirror();
   leaning = 0;
   near = hit = kick = 0;
   cruise = run.vx;
@@ -138,7 +140,7 @@ export function broke(run, lost) {
 export const jolt = (size) => { shake = size; };
 // The bottom of a swing on the edge: the land bursts up behind the ball.
 export function razor(run, edge) {
-  crack(run, 0.4 + 0.4 * edge);
+  if (!isMirror(run.land, run.x)) crack(run, 0.4 + 0.4 * edge); // still water stays whole
   hit = edge;
   shake = 5 + 7 * edge;
   for (let i = 0; i < 14; i++) {
@@ -226,6 +228,12 @@ export function zap(run, strength) {
   zapField(run.x, strength);
   punch = Math.max(punch, 0.9 + 0.9 * strength);
   shake = Math.max(shake, 8 + 8 * strength);
+  if (strength > 0.5) flare();
+}
+// A good low swing over mirror ground, stronger with every one in a row.
+export function skim(run, strength) {
+  skimMirror(run.x, strength);
+  punch = Math.max(punch, 0.5 + 0.8 * strength);
   if (strength > 0.5) flare();
 }
 // A tap on steep land: the ball digs in, and earth flies up in front of it.
@@ -350,6 +358,7 @@ export function draw(run, x, y, dt, state, best) {
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? scene.light : color[7], core: scene ? scene.core : WHITE });
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
+  if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? scene.light : color[7], core: scene ? scene.core : WHITE });
   drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
   drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
@@ -677,7 +686,7 @@ function drawLand(course, speed, left, right, k, sx, sy) {
   const lean = 20 + speed * 0.02;
   for (let i = a; i < b; i++) {
     const r = hash(i);
-    if (r > 0.55 || (course.shapes && course.bareAt(course.from + i * GRID))) continue;
+    if (r > 0.55 || isMirror(course, course.from + i * GRID) || (course.shapes && course.bareAt(course.from + i * GRID))) continue;
     const tall = (50 + r * 210) * k;
     const x0 = px(i) + r * 40 * k;
     const y0 = sy(course.height(i)) + 2;

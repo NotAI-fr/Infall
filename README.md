@@ -70,6 +70,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: the layers behind the land in the default look, shaped like the land you are in, and the shock of each hit that runs through them
 - `game/mood.js`: one set of colours for the whole scene, led by the ball. The version `Before` shows the colours up to 0.46.0
+- `game/mirror.js`: mirror ground, still water that shows the ball's light. It draws `run.land.mirrors`
 - `game/field.js`: charged ground, its strands and filings of light
 - `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
