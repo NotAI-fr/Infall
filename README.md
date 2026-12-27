@@ -94,7 +94,7 @@ Changes in the folder `game` are in whatever you make next. Things to know:
 - Android needs version 8 or newer. It takes an update only if it is signed with the same key as before. The setup makes a key for you the first time and keeps it in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`), so an app you build can update your own earlier one, but not the official one: remove that from the phone first. To use a key you already have: `./install.sh --key FILE` (`.jks`, `.keystore`, `.p12` or `.pfx`). The password is never saved.
 - Windows may warn that it does not know the maker: choose More info, then Run anyway.
 
-To make a release: run the Release workflow on GitHub, which prepares a draft without the Android app. Sign that one with the official key, on the computer that has it, and add it to the draft as `Swing-<version>.apk`. Then run the Publish workflow, which checks the signature, plays the app in an emulator and publishes the release.
+To make a release: run the Release workflow on GitHub, which builds everything, signs the Android app with the official key and prepares a draft. Then run the Publish workflow, which checks the signature, plays the app in an emulator and publishes the release.
 
 How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one.
 
