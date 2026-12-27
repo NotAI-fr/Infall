@@ -88,11 +88,12 @@ test('without skipping, too late is the end, and the line warns before it', () =
 
 test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   for (const feel of feels) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
-    let last = null, floor = 1, moves = 0; // a skip is a touch, and bends the path at once where it is clean
+    let last = null, floor = 1, moves = 0, low = 0; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
-      const fell = r.land.places.filter((p) => r.x > p.from && r.x < p.to + (p.dip ? 0 : 6000)) // the land falling away is not the ball going up
+      if (r.height < 300) low = r.x; // what it flew over since then still counts
+      const fell = r.land.places.filter((p) => r.x > p.from && (r.x < p.to + (p.dip ? 0 : 6000) || p.to > low)) // the land falling away is not the ball going up
         .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
       assert.ok(r.height - fell < (feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
