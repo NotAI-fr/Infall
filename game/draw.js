@@ -467,8 +467,9 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
     g.strokeStyle = WHITE;
     g.lineWidth = 2 + 4 * run.wound;
     g.beginPath();
+    const strain = f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
     g.moveTo(bx, by);
-    g.lineTo(tx, ty);
+    g.quadraticCurveTo((bx + tx) / 2 + strain, (by + ty) / 2 + strain, tx, ty);
     g.stroke();
     g.fillStyle = color[7];
     dot(tx, ty, 5);

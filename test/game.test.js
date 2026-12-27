@@ -1358,25 +1358,25 @@ test('places: skips come quicker on a shelf than on the hills, and tapping alone
 
 // The throw experiment
 
-const HARDER = ['Fling', 'Reel'];
+const HARDER = ['Fling', 'Reel', 'Slingshot'];
 // Holds in the first fall from high up, lets go after so many seconds, and reports the run at that moment and at the land.
-const flung = (name, seed, held) => {
+const flung = (name, seed, held, high = name === 'Slingshot' ? 2400 : 1500) => {
   const run = new Run({ ...numbers(name), places: null }, seed);
-  Object.assign(run, { opening: false, x: 9000, y: run.land.ground(9000) + 1500, vx: 6000, vy: -200 });
+  Object.assign(run, { opening: false, x: 9000, y: run.land.ground(9000) + high, vx: 6000, vy: -200 });
   run.time = run.freeAt = 5;
   run.press();
   const from = run.speed;
   for (let t = 0; t < held && run.diving; t += STEP) run.step();
   const diving = run.diving;
   run.release();
-  let time = 0, steepest = 0; // soon after letting go: in the end every fall gets steep
-  while (run.skid <= 0 && !run.dead && time < 3) { run.step(); time += STEP; if (time < 0.1) steepest = Math.min(steepest, Math.atan2(run.vy, run.vx) * 180 / Math.PI); }
-  return { diving, time, steepest, gained: run.speed - from };
+  let time = 0, steepest = 0, top = 0; // soon after letting go: in the end every fall gets steep
+  while (run.skid <= 0 && !run.dead && time < 3) { run.step(); time += STEP; top = Math.max(top, run.speed); if (time < 0.1) steepest = Math.min(steepest, Math.atan2(run.vy, run.vx) * 180 / Math.PI); }
+  return { diving, time, steepest, gained: run.speed - from, top };
 };
 
 test('harder throws: they go down steeper, sooner and faster than the usual one, more the longer the hold', () => {
   for (const name of HARDER) for (let seed = 1; seed <= 6; seed++) {
-    const [usual, short, long] = [flung('Swing', seed, 0.22), flung(name, seed, 0.12), flung(name, seed, 0.22)];
+    const [usual, short, long] = [flung('Swing', seed, 0.22, name === 'Slingshot' ? 2400 : 1500), flung(name, seed, 0.12), flung(name, seed, 0.22)];
     assert.ok(long.diving, `${name}: the rope still has time to be let go`);
     assert.ok(long.time < usual.time && long.steepest < usual.steepest - 5 && long.gained > usual.gained + 500, `${name}: ${JSON.stringify([usual, long])}`);
     assert.ok(long.time < short.time && long.time > 0.12, `${name}: ${short.time} ${long.time}`); // and there is still time to tap
@@ -1392,4 +1392,13 @@ test('harder throws: mixing moves stays clearly better than any one of them, and
     assert.deepEqual(rest, usual);
     assert.equal(none, null);
   }
+});
+
+test('slingshot: the higher the hold the more it stores, near the land it is the usual throw, and holding on gives back only what it took', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const [low, mid, high] = [900, 1600, 2400].map((h) => flung('Slingshot', seed, 0.22, h).top - flung('Swing', seed, 0.22, h).top);
+    assert.ok(Math.abs(low) < 150 && mid > low + 200 && high > mid + 200, `${low} ${mid} ${high}`);
+  }
+  const held = (name) => { let x = 0, time = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers(name), seed, { hold: MOVES.mixed().hold, go: (r, t) => r.lowest >= 0 && t > 0.12 }, { thumb: 0.02, maxTime: 30 }); x += r.x; time += r.time; } return x / time; };
+  assert.ok(held('Slingshot') < 1.05 * held('Swing'));
 });

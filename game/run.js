@@ -79,6 +79,9 @@ export class Run {
     this.slam = -1; // how hard, until that has been paid for,
     this.dazed = false; // missed: light until it lands again
     this.apart = [9, 9]; // times between the last three holds
+    this.drawn = 0; // speed the elastic rope has taken out of the ball by stretching,
+    this.stored = 0; // the energy of it,
+    this.taut = 0; // and how much it can take from this height
     this.grab = null; // where on the land the rope hauls the ball down to,
     this.slung = false; // let go on the way down: the next press skips
     this.threw = false; // the same, but only to know that a skip came out of a throw
@@ -661,6 +664,8 @@ export class Run {
     this.bending = 0;
     this.diving = false;
     this.grab = null;
+    this.drawn = this.stored = 0;
+    this.taut = this.room();
     this.rope = this.reach;
     this.swing = this.begin(this.rope);
     if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope) > this.feel.diveTo) {
@@ -706,11 +711,29 @@ export class Run {
     this.x += this.dash * dt;
     this.y += this.vy * dt;
   }
+  // The elastic rope: tied to the land from high up, the ball strains against it
+  // and slows, and what it loses is stored. The higher, the more it can stretch.
+  room() {
+    const { sling } = this.feel;
+    if (!sling?.elastic) return 0;
+    const [none, all] = sling.elastic.from;
+    return sling.elastic.most * Math.min(1, Math.max(0, (this.height - none) / (all - none)));
+  }
+  strain(dt) {
+    const { draw } = this.feel.sling.elastic, load = Math.min(1, (this.time - this.heldAt) / 0.1);
+    const less = Math.min(this.taut - this.drawn, draw * load * dt, this.speed - 2500), was = this.speed;
+    if (less <= 0) return;
+    this.drawn += less;
+    this.stored += (was ** 2 - (was - less) ** 2) / 2;
+    this.vx *= 1 - less / was;
+    this.vy *= 1 - less / was;
+  }
   // Drumming on the screen winds up nothing, as it throws nothing.
   get winds() { return Boolean(this.feel.sling) && Math.max(...this.apart) > this.feel.slingRest; }
   // How far the throw is wound up, 0 to 1.
   get wound() {
     const { sling } = this.feel;
+    if (sling?.elastic) return this.diving ? this.drawn / sling.elastic.most : 0;
     return this.winds && this.diving ? Math.min(1, Math.max(0, (this.time - this.heldAt - sling.wind[0]) / (sling.wind[1] - sling.wind[0]))) : 0;
   }
 
@@ -718,8 +741,8 @@ export class Run {
   get aim() {
     if (!this.winds || !this.diving) return null;
     if (this.grab) return this.grab;
-    const { down, reel } = this.feel.sling;
-    if (reel) return null;
+    const { down, reel, elastic } = this.feel.sling;
+    if (reel || (elastic && !this.drawn)) return null;
     const x = this.x + (this.height * this.stride) / Math.tan((down[0] + (down[1] - down[0]) * this.wound) / DEG);
     return { x, y: this.land.ground(x) };
   }
@@ -727,6 +750,7 @@ export class Run {
   // Heavier, but only in direction: the speed is what a normal fall would give.
   dive(dt) {
     const f = this.feel;
+    if (this.taut && this.winds) this.strain(dt);
     const was = this.speed, y = this.y;
     const weight = f.glide ? f.fallWeight + (f.diveWeight - f.fallWeight) * Math.min(1, (this.time - this.heldAt) / 0.15) : f.diveWeight;
     if (this.grab) {
@@ -748,7 +772,11 @@ export class Run {
     this.vy *= fair;
     this.swing.angle = Math.atan2(this.vy, this.vx);
     this.rope = this.reach;
-    if (this.vy < 0 && this.trace(this.rope) <= f.diveTo) this.catch();
+    if (this.vy < 0 && this.trace(this.rope) <= f.diveTo) {
+      this.catch();
+      if (this.stored) this.burst += Math.sqrt(this.speed ** 2 + 2 * this.stored) - this.speed; // held on: it gives back what it took, and no more
+      this.stored = 0;
+    }
   }
 
   // Calls see(x, y) along the swing a hold would give right now. Returns the
@@ -812,7 +840,7 @@ export class Run {
       else this.rise(null);
     } else if (this.hooked) {
       const { wound } = this;
-      if (this.winds && this.diving && this.vy < 0) this.hurl(wound);
+      if (this.winds && this.diving && this.vy < 0 && !(f.sling.elastic && !this.drawn)) this.hurl(wound);
       else this.bend(Math.max(this.angle, f.spill / DEG));
       this.fumbled = f.oneGrab;
       this.threw = !this.opening && this.angle < 0 && Math.max(...this.apart) > f.slingRest && this.time - this.heldAt > 0.06;
@@ -936,8 +964,9 @@ export class Run {
   // Turns the path towards an angle, as smoothly as the rope did.
   // Letting go of a wound-up throw: down at once, and faster.
   hurl(wound) {
-    const { kick, down, turn, reel } = this.feel.sling, part = ([least, most]) => least + (most - least) * wound;
-    this.burst += part(kick);
+    const { kick, down, turn, reel, elastic } = this.feel.sling, part = ([least, most]) => least + (most - least) * wound;
+    this.burst += elastic ? Math.sqrt(this.speed ** 2 + 2 * elastic.gives * this.stored) - this.speed : part(kick);
+    this.stored = 0;
     if (!reel) {
       this.bendTo = Math.min(this.angle, -part(down) / DEG);
       this.bending = turn;

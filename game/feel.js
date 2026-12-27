@@ -195,6 +195,8 @@ export const FEEL = {
   // wind: [seconds until it starts, seconds until it is full], kick: speed on letting go, at the least and when full,
   // down: how steep it then goes, in degrees, turn: how fast it gets there, in radians per second,
   // reel: the rope hooks the land ahead instead, and pulls this hard (units per second, per second) while you hold,
+  // elastic: the rope stretches instead of winding up by time. from: [height at which it starts to, height at which it can stretch fully],
+  // most: the speed it can take out of the ball, draw: how fast, gives: the energy it gives back on letting go, as a share of what it took
   // save: the share of the full rope that must still fit when it lets go of the land and swings you instead
   slingEarly: 0, // how early a tap counts after letting go on the way down
   missAir: 0, // seconds in the air after a miss, at least
@@ -308,6 +310,7 @@ export const VERSIONS = {
 
 // The throw experiment, on a page of its own: Swing with a harder throw.
 VERSIONS.Fling = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.34], kick: [500, 2200], down: [20, 46], turn: 9 } };
+VERSIONS.Slingshot = { ...VERSIONS.Swing, sling: { down: [16, 50], turn: 9, elastic: { from: [900, 2400], most: 2600, draw: 9000, gives: 3.2 } } };
 VERSIONS.Reel = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.3], kick: [650, 2300], down: [0, 0], turn: 6, reel: 400, save: 0.5 } };
 
 // What was changed on Fire since 0.15.0, each part on its own. With all of them
