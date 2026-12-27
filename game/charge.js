@@ -82,7 +82,7 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
       for (let i = n - 1; i >= 0; i--) g.lineTo(sx(points[i][0] + wide(i)), sy(points[i][1]));
       g.lineTo(sx(points[0][0] + foot * 1.1), h + 20);
     };
-    const cracks = (much) => {
+    const cracks = (much) => { // the hot middle, much < 1, leaves out the side cracks
       g.beginPath();
       for (let n = Math.floor(left / CELL) - 1; n * CELL < right; n++) {
         const at = (n + 0.7 * hash(n)) * CELL, far = Math.abs(at - x) / reach;
@@ -95,7 +95,7 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
           const part = Math.min(1, up - i + 1), [lx, ly] = points[i - 1];
           const nx = at + lean * i + (i % 2 ? 1 : -1) * CELL * (0.1 + 0.16 * hash(n * 7 + i)), ny = deep + step * i;
           points.push([lx + (nx - lx) * part, ly + (ny - ly) * part]);
-          if (part === 1 && i > 1 && hash(n * 5 + i) > 0.35) { // a thinner one off its side
+          if (much === 1 && part === 1 && i > 1 && hash(n * 5 + i) > 0.35) { // a thinner one off its side
             const side = i % 2 ? 1 : -1, off = CELL * (0.3 + 0.5 * hash(n + i * 3));
             const s = foot * 0.45;
             g.moveTo(sx(nx), sy(ny + s));
