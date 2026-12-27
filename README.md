@@ -12,6 +12,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - A miss costs half the pace and leaves time for a tap. A miss with little pace left ends the run.
 - Combo (`game/combo.js`): linking different moves builds it, through five levels, fastest with all three, and so do quick skips low over the land. The same move over and over builds less each time, plain tapping hardly anything. No timer: only a miss breaks it. From the first level on, every link gives an extra kick at the hit, and the two highest levels open a fourth speed stage. Without a combo a run is exactly the same.
 - Throw experiment, on its own page: `Fling`, `Reel` and `Slingshot` in `game/feel.js` are Swing with a harder throw (`sling`). That page is this code with `SHOWN = ['Swing', 'Fling', 'Reel', 'Slingshot']`.
+- Lands, on its own page (`SHOWN = ['Lands']`): Slingshot with charge, break and edge. The rules are in `game/depth.js`, the numbers in `lands` in `game/feel.js`, and what each land is made of in `LANDS` in `game/land.js`.
 - Places (`PLACES` in `game/land.js`, how often in `places` in `game/feel.js`): stretches of land between the hills that suit one move. `shelf` climbs, so skips come quicker, `drop` is for a throw, `slide` for low swings. A run lists the ones it has in `run.land.places`.
 - Signs: the ball's shadow lies straight under it and turns white while a tap skips. A skip sends a short white light ahead along the land, a throw a longer one in the colour of the fire. After a miss the ball's light goes out. The rope shows only while it pulls; lines behind the ball show a drop.
 - Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
@@ -59,9 +60,10 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/draw.js`: screen and camera
 - `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays
 - `sound/`: makes `game/sounds.json`
-- `game/shatter.js`: the ceiling breaking
+- `game/shatter.js`: a ceiling or the ground breaking
 - `game/looks/`: the looks, how each is earned, and the picker
 - `game/backdrop.js`: the layers behind the land in the default look, and the shock of each hit that runs through them
+- `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
@@ -71,7 +73,7 @@ There are no libraries in the game. It uses what the browser has built in: Canva
 
 ## Sound
 
-Everything is in D major and on one pulse. Speed is a pulse of bowed strings and piano that quickens with you, with air tearing past on its beats; holding the rope makes it climb. A skip, a throw and a low swing are each one punch, which restarts the pulse and picks its chord. Every combo link adds a chime a step higher. A miss lets the pulse slow, sink and go dark, then it is almost silent for a moment.
+Everything is in D major and on one pulse. Speed is a pulse of bowed strings and piano that quickens with you, with air tearing past on its beats; holding the rope makes it climb. A skip, a throw and a low swing are each one punch, which restarts the pulse and picks its chord. Every combo link adds a chime a step higher. A miss lets the pulse slow, sink and go dark, then it is almost silent for a moment. Breaking through the ground tears the rope, goes silent, hits, and leaves only air until the landing brings the pulse back.
 
 The sounds load in the background while the page opens. The game never waits for them. In the sliders, Wind is the sound of speed and Effects is everything you do.
 

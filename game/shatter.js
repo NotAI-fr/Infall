@@ -25,6 +25,14 @@ export function shatter(canvas, w, h, x, y, color, up = false) {
   still.width = Math.round(w * SHARP);
   still.height = Math.round(h * SHARP);
   pen.drawImage(canvas, 0, 0, still.width, still.height);
+  if (up) { // light where the ball went in, over its own picture, which would stay behind
+    const s = SHARP, r = 62 * s, light = pen.createRadialGradient(x * s, y * s, 0, x * s, y * s, r);
+    light.addColorStop(0, '#fff');
+    light.addColorStop(0.42, color);
+    light.addColorStop(1, `${color}00`);
+    pen.fillStyle = light;
+    pen.fillRect(x * s - r, y * s - r, 2 * r, 2 * r);
+  }
   edge = color;
   screenW = w;
   screenH = h;

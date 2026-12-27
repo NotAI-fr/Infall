@@ -10,7 +10,7 @@ const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
 const version = process.env.VERSION || 'Swing'; // and which version
-const bare = !['Swing', 'Fire'].includes(version); // no looks, and a view that never changes scale
+const bare = !['Swing', 'Fire', 'Slingshot', 'Lands'].includes(version); // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
   try {

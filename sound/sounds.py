@@ -92,6 +92,25 @@ def sink(notes, secs, down, top, end, seed=2):  # everything slides down and goe
 def loss(): return sink([50, 57, 62, 65], 1.7, 14, 1100, 110)
 def miss(): t = T(.35); return hall(attack(np.sin(2 * np.pi * np.cumsum(70 + 130 * np.exp(-t / .06)) / SR) * np.exp(-t / .09), .012) + .25 * lp(nz(len(t), 5), 420) * np.exp(-t / .06) * np.minimum(1, t / .012), .6, .2, 600)
 def crash(): return both((miss(), 1, 0), (sink([38, 50, 57, 60], 2.6, 19, 900, 80), .8, .03), (lp(cut(load(DRUM), 1.2), 500), .8, 0))
+def charged():  # full: a breath in, then a wide chord that stays open
+    rise = sweep(.3, 400, 5000, .45, lambda u: u ** 2 * (1 - u) ** .3 * 2, 8); c = chord([50, 57, 62, 69], 1.3, 1.4); c = c / np.abs(c).max()
+    return both((rise, .45, 0), (hall(c, 2, .6), .6, .16), (body(150, 73.4, .3, .03), .5, .17), *[(unit(chime(m)), .3, .17 + .05 * i) for i, m in enumerate((81, 86, 93))])
+def tearing():  # the rope: fibres going one after another, faster and faster, then the crack. No tail, so the silence after it is real
+    parts = [(cut(rate(W('impacts/impact-light-hard'), 1.3 + .1 * i), .05), .3 + .05 * i, .085 * (1 - .62 ** i)) for i in range(8)]
+    string = unit(cello(50, 2)); string = cut(rate(string[max(0, np.argmax(np.abs(string) > .5) - 100):], 1.6), .14, .7)
+    return front(both(*parts, (snap(14, 1200, 9000, 9), .8, .085), (string, .7, .085), (cut(W('impacts/impact-medium-hard'), .1), .9, .085)), .4)
+def smash():  # through the ground: everything at once, then pieces raining past as you fall
+    g = np.random.default_rng(12); parts = [(cut(W('cinematic-hits/cinematic-slam-massive'), 1.2), .9, 0), (cut(W('impacts/impact-heavy-hard'), .4), 1, 0), (cut(rate(W('impacts/impact-deep-hard'), .8), .6), .8, .004), (body(260, 36.7, .8, .05, 3), 1, 0), (snap(28, 700, 8000, 6), .7, 0)]
+    for i in range(46):  # pieces: many and heavy at first, then few and light, each lower than it was
+        u = g.random() ** 1.7; k = ('impact-light-hard', 'impact-light-firm', 'impact-medium-firm')[i % 3]; side = g.uniform(.15, .85)
+        x = cut(rate(W(f'impacts/{k}'), g.uniform(.8, 2.6) * (1.2 - .5 * u)), .16); parts.append((np.stack([x * np.sqrt(1 - side), x * np.sqrt(side)]), 1.9 * (1 - u) ** 1.1 * g.uniform(.4, 1), .02 + .85 * u))
+    c = chord([38, 45, 50, 57, 62, 66], 1.8, 1.4); parts.append((hall(c / np.abs(c).max(), 2.4, .6), .9, .006))
+    return front(both(*parts, (sweep(1.2, 2600, 250, .6, lambda u: u ** .5 * (1 - u) ** 1.6, 14), .6, .05)), 1.2)
+def deeper():  # over the edge: the floor goes, softly
+    c = chord([43, 50, 57], 1, 1); return both((body(110, 49, .5, .05, 2), .8, .02), (sweep(.6, 1800, 350, .5, None, 15), .35, 0), (hall(c / np.abs(c).max(), 1.6, .6), .35, .03))
+def hurl():  # a wound-up throw lets go: the string kicks, and air rips after it
+    x = unit(cello(57, 2)); x = cut(x[max(0, np.argmax(np.abs(x) > .5) - 100):], .3, .6)
+    return front(both((x, .8, 0), (cut(piano(50, .6), .4), .5, 0), (body(200, 73.4, .2, .025, 2.5), .7, 0), (cut(W('whooshes/whoosh-fast-hard'), .45), .6, 0)), .9)
 def hook(): return hall(both((pulse(74, 1), .5, 0), (snap(4, 2500, 9000), .4, 0)), .5, .15)
 def passing(n):  # something goes by: a sharp swell, high coming and low going, from right to left
     secs = .3; t = T(secs) - .11; v = [16, 24, 34][n]; d = np.sqrt(1 + (v * t) ** 2); near = d ** -2.2; drop = 1 - .42 * v * t / d; x = nz(len(t) + 4096, 20 + n)

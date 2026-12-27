@@ -12,7 +12,8 @@ import { BALL } from './run.js';
 
 export const CHARGE = '#5dffc8';
 const CORE = '#eafff7', ROCK = '#0c0a14';
-const CELL = 330, BENDS = 5; // one crack every so many units, and its corners
+const CELL = 430, BENDS = 5; // one crack every so many units, and its corners
+const DRIFT = 0.7; // they lie deep, so they pass this much slower than the land. At its speed they would flicker
 const DEEP = 1150, SHALLOW = 170; // where the light starts, and how close to the surface it gets: the skip sign lies above
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
@@ -84,8 +85,8 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
     };
     const cracks = (much) => { // the hot middle, much < 1, leaves out the side cracks
       g.beginPath();
-      for (let n = Math.floor(left / CELL) - 1; n * CELL < right; n++) {
-        const at = (n + 0.7 * hash(n)) * CELL, far = Math.abs(at - x) / reach;
+      for (let n = Math.floor((left - DRIFT * x) / CELL) - 1; n * CELL < right - DRIFT * x; n++) {
+        const at = (n + 0.7 * hash(n)) * CELL + DRIFT * x, far = Math.abs(at - x) / reach;
         const wave = ring < 0.7 ? clamp(1 - Math.abs(Math.abs(at - ringX) - front) / 1100) : 0;
         const high = Math.max(clamp(1 - far * far) * Math.max(0.15, fill) * (0.7 + 0.3 * hash(n + 8)), wave); // how far up this one is lit
         if (high < 0.05) continue;

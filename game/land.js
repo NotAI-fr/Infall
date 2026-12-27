@@ -38,6 +38,14 @@ export const PLACES = {
   slide: { tall: -2400, long: 11000, bend: 0 },
 };
 
+// What each land is made of: the places in a round, and the hills between them
+// (at first, later on). Without one, a round is one of each.
+export const LANDS = [
+  { name: 'hills', round: null, often: [2, 1] },
+  { name: 'shelves', round: ['shelf', 'shelf', 'slide', 'shelf', 'drop'], often: [1, 0] },
+];
+const EDGE = { tall: 4200, long: 5500 }; // where a land ends and falls away to the next
+
 export class Land {
   constructor(seed) {
     this.state = seed >>> 0;
@@ -63,6 +71,8 @@ export class Land {
     this.place = null; // the one being built
     this.wait = 3; // hills until the next one
     this.bag = []; // what comes next
+    this.round = null; // the places in a round, or null for one of each
+    this.edge = null; // the end of this land, once it is coming: { next, from, to }
     this.bowl = null; // the next one, or the one you are in: { from, to, deep, long }. It knows its end once built
     this.shapes = false; // built from shapes instead of hills
     this.speed = 4000; // of the ball, which the shapes stretch with
@@ -99,6 +109,17 @@ export class Land {
     land.level = land.level.map((v) => v + lift);
     return land;
   }
+
+  // The land under this one, with its surface at height y below x.
+  static below(old, x, y, plan) {
+    const land = Land.above(old, x, y, KINDS[0]);
+    land.often = plan.often;
+    land.round = plan.round;
+    land.wait = 1;
+    return land;
+  }
+  // This land ends as soon as the hill being built is done, and the next begins below.
+  end(next) { this.edge = { next }; this.wait = Math.min(this.wait, 0); this.bag = []; }
 
   // The ceiling follows the valleys slowly, so it stays far up over a big drop.
   roofAt(x) {
@@ -174,6 +195,19 @@ export class Land {
 
   // Every kind comes up before one comes again, and a drop likes to follow a shelf.
   nextPlace(at) {
+    if (this.edge && !this.edge.to) {
+      const { next } = this.edge, to = at + EDGE.long * Math.sqrt(this.stretch);
+      Object.assign(this.edge, { from: at, to });
+      this.place = { kind: 'edge', from: at, to, tall: EDGE.tall };
+      this.places.push(this.place);
+      this.falls.push(this.place);
+      this.often = next.often;
+      this.round = next.round;
+      this.wait = 1;
+      this.zoneEnd = at; // and its own colours
+      return;
+    }
+    if (!this.bag.length && this.round) this.bag = [...this.round];
     if (!this.bag.length) {
       this.bag = this.random() < 0.6 ? ['shelf', 'drop'] : ['drop', 'shelf'];
       this.bag.splice(Math.floor(this.random() * 3), 0, 'slide');
@@ -193,7 +227,7 @@ export class Land {
     const [was, now] = [at - GRID, at].map((x) => Math.min(1, Math.max(0, (x - from) / (to - from)))), ease = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
     const valley = this.slope * GRID;
     let up;
-    if (kind !== 'drop') { // straight, with a round foot and a round edge
+    if (kind !== 'drop' && kind !== 'edge') { // straight, with a round foot and a round edge
       // The climb steepens all the way by this much, so the skips on it come quicker and quicker.
       const { bend } = PLACES[kind], e = 0.12;
       const straight = (p) => (p < e ? (p * p) / (2 * e) : p > 1 - e ? 1 - e - ((1 - p) ** 2) / (2 * e) : p - e / 2) / (1 - e);

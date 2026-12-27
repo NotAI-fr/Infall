@@ -52,8 +52,6 @@ let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
-let below = 0; // how much lower the next land lies: the view moves there with the ball
-let valley = 0; // height of the valleys under the ball in the last picture
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0 }; // for the browser check: world units across, and seconds shown in front of the ball
 let clock = 0;
@@ -113,7 +111,7 @@ export function resetView(run) {
   shake = lift = dip = brink = fear = 0;
   clear();
   zoom = 2400;
-  beyond = below = 0;
+  beyond = 0;
   resetCharge();
   near = hit = kick = 0;
   cruise = run.vx;
@@ -204,7 +202,7 @@ export function snap(run) { // the rope tears, no way back
 export function smash(run, strength) {
   shatter(canvas, w, h, ballX, ballY, CHARGE, true);
   breakOpen(run, strength);
-  below = 1;
+  lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
   punch = 1 + 0.5 * strength;
 }
@@ -264,11 +262,6 @@ export function draw(run, x, y, dt, state, best) {
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
   const level = course.levelAt(x);
-  if (below && Math.abs(level - valley) > 900) { // the new land is there: the ball stays where it is on screen
-    lift += valley - level;
-    below = 0;
-  }
-  valley = level;
   lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5 - lift) * ease(5);
   const pull = run.hooked && !run.diving ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
   dip += (pull * 45 + hit * 60 - dip) * ease(10);
@@ -715,6 +708,7 @@ function drawText(run, state, best) {
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(tip, w / 2, row + 12, w - 24);
+    if (run.feel.lands) g.fillText('When the cracks burn bright: hold from high up, don’t let go', w / 2, row + 36, w - 24);
   }
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') {
