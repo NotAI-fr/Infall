@@ -16,9 +16,11 @@ let age = LIFE;
 let edge = '#fff';
 let screenW = 0;
 let screenH = 0;
+let rises = false; // the pieces fly up past a ball that falls, instead of down
 let calm = false; // the person asked their phone for less motion
 
-export function shatter(canvas, w, h, x, y, color) {
+export function shatter(canvas, w, h, x, y, color, up = false) {
+  rises = up;
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   still.width = Math.round(w * SHARP);
   still.height = Math.round(h * SHARP);
@@ -59,7 +61,7 @@ export function shatter(canvas, w, h, x, y, color) {
         points: points.map((p) => [p[0] - cx, p[1] - cy]),
         cx, cy, left, top, wide: right - left, high: bottom - top,
         vx: Math.cos(away) * push - 160, // the ball flies on, the glass stays behind
-        vy: Math.sin(away) * push * 0.7,
+        vy: Math.sin(away) * push * 0.7 - (up ? 500 : 0),
         spin: (Math.random() - 0.5) * 5,
         late: (ring - 1) * 0.05, // the break runs outward
       });
@@ -79,7 +81,7 @@ export function drawShatter(g, dt) {
     const t = Math.max(0, age - HOLD - s.late);
     const fade = Math.min(1, Math.max(0, (LIFE - age) / 0.45));
     if (calm && t > 0) continue;
-    const y = s.cy + s.vy * t + 1300 * t * t;
+    const y = s.cy + s.vy * t + (rises ? -2200 : 1300) * t * t;
     const x = s.cx + s.vx * t;
     const reach = (s.wide + s.high) / 2;
     if (y - reach > screenH || x + reach < 0 || x - reach > screenW) continue; // out of sight

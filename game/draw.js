@@ -4,6 +4,7 @@ import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
 import { drawBackdrop, resetBackdrop, sag, link, broke } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
+import { CHARGE, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
 
@@ -51,6 +52,8 @@ let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
+let below = 0; // how much lower the next land lies: the view moves there with the ball
+let valley = 0; // height of the valleys under the ball in the last picture
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0 }; // for the browser check: world units across, and seconds shown in front of the ball
 let clock = 0;
@@ -110,7 +113,8 @@ export function resetView(run) {
   shake = lift = dip = brink = fear = 0;
   clear();
   zoom = 2400;
-  beyond = 0;
+  beyond = below = 0;
+  resetCharge();
   near = hit = kick = 0;
   cruise = run.vx;
   ahead = catchUp = punch = over = burn = 0;
@@ -186,6 +190,24 @@ export function burst(run) {
   punch = 1.3;
   for (let i = 0; i < 30; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.9 * Math.random()), 3200 * (Math.random() - 0.3), i % 3 > 0);
 }
+// The charge got full: the light runs out through the ground.
+export function charged(run) {
+  full(run);
+  punch = 0.6;
+}
+export function snap(run) { // the rope tears, no way back
+  tear(run);
+  shake = 6;
+}
+// Through the ground, called while the old land is still on the canvas. The
+// pieces fly up, because the ball falls away from them.
+export function smash(run, strength) {
+  shatter(canvas, w, h, ballX, ballY, CHARGE, true);
+  breakOpen(run, strength);
+  below = 1;
+  shake = 12 + 6 * strength;
+  punch = 1 + 0.5 * strength;
+}
 // A tap on steep land: the ball digs in, and earth flies up in front of it.
 export function dig(run) {
   shake = 11;
@@ -242,6 +264,11 @@ export function draw(run, x, y, dt, state, best) {
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
   const level = course.levelAt(x);
+  if (below && Math.abs(level - valley) > 900) { // the new land is there: the ball stays where it is on screen
+    lift += valley - level;
+    below = 0;
+  }
+  valley = level;
   lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5 - lift) * ease(5);
   const pull = run.hooked && !run.diving ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
   dip += (pull * 45 + hit * 60 - dip) * ease(10);
@@ -298,6 +325,7 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
+  drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy });
   drawGlow(g, { w, k, left, dt, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
@@ -310,6 +338,7 @@ export function draw(run, x, y, dt, state, best) {
   const bx = sx(x);
   const by = sy(y);
   if (look) paintTrail(g, look);
+  drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
 
   ballX = bx;
@@ -317,6 +346,7 @@ export function draw(run, x, y, dt, state, best) {
   drawShatter(g, dt);
   if (fear > 0.01) drawChaser(run, bx);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
+  drawTear(g, dt, sx, sy);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
@@ -464,10 +494,10 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const { aim } = run;
   if (aim) { // a throw being wound up: the rope holds on to the land where letting go sends you, and tightens
     const tx = sx(aim.x), ty = sy(aim.y);
-    g.strokeStyle = WHITE;
-    g.lineWidth = 2 + 4 * run.wound;
+    g.strokeStyle = run.breaking ? CHARGE : WHITE; // this one goes through the ground
+    g.lineWidth = (run.breaking ? 4 : 2) + 4 * run.wound;
     g.beginPath();
-    const strain = f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
+    const strain = run.breaking ? 7 * Math.sin(run.time * 130) : f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
     g.moveTo(bx, by);
     g.quadraticCurveTo((bx + tx) / 2 + strain, (by + ty) / 2 + strain, tx, ty);
     g.stroke();
