@@ -204,6 +204,7 @@ export const FEEL = {
   // most: the speed it can take out of the ball, draw: how fast, gives: the energy it gives back on letting go, as a share of what it took
   // save: the share of the full rope that must still fit when it lets go of the land and swings you instead
   slingEarly: 0, // how early a tap counts after letting go on the way down
+  charged: null, // charged.js: every: one climb in so many has it. kick, pace: speed and pace for the first skip, twice that for the second and so on up to most. miss: what a miss leaves of the pace on top of the usual
   missAir: 0, // seconds in the air after a miss, at least
   mood: false, // draw.js: the colours of the whole scene follow the ball
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
@@ -324,6 +325,7 @@ VERSIONS.Reel = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.3], kick: [650, 230
 VERSIONS.Main = { ...VERSIONS.Reel, climbs: { over: 0.7, from: [0.06, 0.16], skip: 0.35 }, holds: [0.09, 0.17], comboSteps: [3, 6, 10, 15, 23], comboPace: 0.2, mood: true };
 // Charge and break, on a page of its own: Main, and lands below each other.
 VERSIONS.Lands = { ...VERSIONS.Main, lands: { full: 10, most: 2, from: 950, snap: 0.13, sure: 0.27, deep: 7000, push: 900, lasts: 45 } };
+VERSIONS.Charged = { ...VERSIONS.Lands, charged: { every: 2, after: 2, kick: 700, pace: 0.12, room: 0.1, most: 5, miss: 0.5 } }; // Lands with stretches where skips in a row kick harder
 
 // What was changed on Fire since 0.15.0, each part on its own. With all of them
 // off, Mix is exactly Fire. on: how it starts. Some parts only work together,
@@ -352,7 +354,7 @@ export function numbers(name, on = {}) {
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Lands']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Super skips', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
