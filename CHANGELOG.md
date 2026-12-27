@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.53.2 - 2026-12-27
+## 0.53.3 - 2026-12-27
 
 - `make.py` packs the game: an app for Android phones and tablets, a game in its own window for Windows and Linux, or web files. It needs only Python 3. On Windows, `make.bat` runs it
 - The README says how to run the game on anything with a browser. The game itself is unchanged
+
+## 0.53.2 - 2026-12-27
+
+- The glide over mirrors is a little louder. On real mirrors, at real speed, it stood out less than in the test before
 
 ## 0.53.1 - 2026-12-27
 
