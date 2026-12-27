@@ -7,6 +7,10 @@
 - Cracks run the way you came in, further for a harder hit. The land breaks along the pull of the rope, with slabs of crust tipping off the rift
 - The drawing before it is kept as the version `Before`. How the ball moves is unchanged
 
+## 0.46.2 - 2026-12-27
+
+- Lands becomes the main game next. Its numbers are saved, and a test fails if its movement changes, breaks included. Nothing in the game is different yet
+
 ## 0.46.1 - 2026-12-27
 
 - David likes 0.46.0. Its numbers are saved, and a test fails if its movement changes. Nothing in the game is different
