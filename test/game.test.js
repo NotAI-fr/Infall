@@ -1553,3 +1553,75 @@ test('edge: a land you never break ends by itself, and mixing stays the best way
   }
   assert.ok(speed.mixed > 1.1 * Math.max(speed.skips, speed.swings), JSON.stringify(speed));
 });
+
+const CHARGED = numbers('Charged');
+const onStretch = (row = 0) => { // low over a stretch of charged ground, about to touch
+  const run = new Run(CHARGED, 3), told = [];
+  run.release();
+  run.opening = run.hooked = false;
+  run.land.charged = [{ from: run.x - 1000, to: run.x + 90000, row }];
+  run.pace = 1;
+  run.tell = (event, strength) => told.push([event, strength]);
+  return { run, told, zaps: () => told.filter(([event]) => event === 'zap') };
+};
+
+test('charged ground: every skip in a row kicks harder, and off it nothing does', () => {
+  const { run, zaps } = onStretch();
+  let last = 0;
+  for (let n = 1; n <= 7; n++) {
+    run.burst = 0;
+    run.say('skip', 1);
+    if (n <= CHARGED.charged.most) assert.ok(run.burst > last); else assert.equal(run.burst, last);
+    last = run.burst;
+  }
+  assert.deepEqual(zaps().map(([, strength]) => strength), [0.2, 0.4, 0.6, 0.8, 1, 1, 1]);
+  run.x = run.land.charged[0].to + 10;
+  run.burst = 0;
+  run.say('skip', 1);
+  assert.equal(run.burst, 0);
+  assert.equal(zaps().length, 7);
+});
+
+test('charged ground: a miss costs more than elsewhere and starts the row again', () => {
+  const left = (charged) => {
+    const { run } = onStretch(3);
+    if (!charged) run.land.charged = [];
+    run.tumble();
+    return { pace: run.pace, row: run.land.charged[0]?.row };
+  };
+  assert.ok(left(true).pace < 0.6 * left(false).pace);
+  assert.equal(left(true).row, 0);
+});
+
+test('charged ground: it lies on the land of Lands without changing it, known well before you reach it', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const lands = [LANDS_ON, CHARGED].map((feel) => {
+      const run = new Run(feel, seed);
+      run.land.build(400000);
+      return run.land;
+    });
+    assert.deepEqual(lands[1].level, lands[0].level);
+    assert.equal(lands[0].charged.length, 0);
+    assert.ok(lands[1].charged.length >= 2);
+  }
+  let met = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const seen = new Map();
+    play(CHARGED, seed, MOVES.mixed(), { thumb: 0.03, maxTime: 60, watch: (r) => {
+      for (const c of r.land.charged) {
+        if (!seen.has(c)) seen.set(c, r.time);
+        if (!c.met && r.x > c.from) { c.met = true; met++; assert.ok(r.time - seen.get(c) > 1.2, `seed ${seed}: ${r.time - seen.get(c)}`); }
+      }
+    } });
+  }
+  assert.ok(met >= 8, `${met}`);
+});
+
+test('charged ground: mixing moves is still far faster than only skipping', () => {
+  const pace = (move) => {
+    let far = 0, time = 0;
+    for (let seed = 1; seed <= 6; seed++) { const r = play(CHARGED, seed, MOVES[move](), { thumb: 0.03, maxTime: 45 }); far += r.x; time += r.time; }
+    return far / time;
+  };
+  assert.ok(pace('mixed') > 1.2 * pace('skips'));
+});

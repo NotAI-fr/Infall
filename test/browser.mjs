@@ -10,13 +10,13 @@ const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
 const version = process.env.VERSION || 'Lands'; // and which version
-const bare = !['Main', 'Swing', 'Reel', 'Fire', 'Slingshot', 'Lands', 'Before'].includes(version); // no looks, and a view that never changes scale
+const bare = !['Main', 'Swing', 'Reel', 'Fire', 'Slingshot', 'Lands', 'Before', 'Charged'].includes(version); // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
   try {
     const name = q.url === '/' ? 'index.html' : q.url.slice(1);
     let body = await readFile(new URL(name, root), 'utf8');
-    if (name === 'game/feel.js') body = body.replace(/SHOWN = \[.*?\]/, "SHOWN = ['Main', 'Reel', 'Swing', 'Lands', 'Before', 'Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // also those off the page
+    if (name === 'game/feel.js') body = body.replace(/SHOWN = \[.*?\]/, "SHOWN = ['Main', 'Reel', 'Swing', 'Lands', 'Before', 'Charged', 'Mix', 'Fire', 'Fixed', 'Rush', 'Glide', 'Floors']"); // also those off the page
     a.writeHead(200, { 'content-type': types[name.split('.').pop()] }).end(body);
   } catch { a.writeHead(404).end(); }
 }).listen(0);
@@ -137,7 +137,7 @@ try {
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
   // Reel is faster in the same view, which David likes and which must not open further:
   // its quickest runs fly at a median of 8500 units a second, 0.30 s ahead, where Swing's reach 7400.
-  assert.ok(result.flight.secondsAhead > (['Main', 'Reel', 'Lands'].includes(version) ? 0.29 : 0.34), `the way ahead shows in flight: ${result.flight.secondsAhead}`);
+  assert.ok(result.flight.secondsAhead > (['Main', 'Reel', 'Lands', 'Charged'].includes(version) ? 0.29 : 0.34), `the way ahead shows in flight: ${result.flight.secondsAhead}`);
   if (bare) assert.equal(result.bottom.unitsAcross, result.flight.unitsAcross, 'the scale never changes');
   else assert.ok(result.bottom.unitsAcross < result.flight.unitsAcross, 'the view dives in at the bottom');
 

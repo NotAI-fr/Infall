@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.49.0 - 2026-12-27
+
+- Charged ground, a version of its own next to the main game: stretches of land where every skip in a row kicks harder and a miss costs more. Swinging across is safe. Its drawing is a stand-in. The main game is unchanged
+
 ## 0.48.1 - 2026-12-27
 
 - The sound for charged ground, which comes next: five hits, one for each skip in a row, every one higher and heavier, the fifth just under a big throw. Nothing plays them yet

@@ -1,5 +1,6 @@
 // The rules of the game with no drawing or sound, so the simulator and
 // the phone run exactly the same code.
+import * as charged from './charged.js';
 import * as deeper from './depth.js';
 import { Land, KINDS } from './land.js';
 import { fly } from './fly.js';
@@ -18,6 +19,7 @@ export class Run {
     this.land.shapes = feel.shapes;
     this.land.shapely = feel.shapely;
     this.land.often = feel.places;
+    if (feel.charged) Object.assign(this.land, { every: feel.charged.every, after: feel.charged.after });
     if (feel.calm) this.land.calm(feel.calm);
     this.awake = 0; // the light in the ball, 0 to 3, where a ceiling asks for it
     this.dents = 0; // throws this ceiling has taken
@@ -145,7 +147,7 @@ export class Run {
 
   // What a long combo is worth, 0 to 1. Without one the run is as if there were none.
   get chain() { return this.feel.comboPays ? (this.combo?.level ?? 0) / 5 : 0; }
-  get mostPace() { return this.feel.mostPace + this.feel.comboMost * Math.max(0, 5 * this.chain - 3) / 2; } // only the two highest levels go past it
+  get mostPace() { return this.feel.mostPace + this.feel.comboMost * Math.max(0, 5 * this.chain - 3) / 2 + (this.feel.charged ? charged.room(this) : 0); } // only the two highest levels go past it
   // Pace that lights a stage of the fire. The last one takes more pace than there is without a combo.
   lights(stage) { return this.feel.fire[stage] ?? (stage === 3 && this.feel.comboPays ? this.feel.comboFire : Infinity); }
 
@@ -162,6 +164,7 @@ export class Run {
       this.pace = Math.max(this.pace, Math.min(this.mostPace, this.pace + f.comboPace * worth));
     }
     this.tell?.(event, strength, link);
+    if (this.feel.charged) charged.hear(this, event);
     if (pays) this.light();
   }
 

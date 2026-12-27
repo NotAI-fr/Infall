@@ -1,6 +1,8 @@
 // Endless, seeded land. It is built hill by hill, each running smoothly from
 // one valley to the next, in sets of similar hills, and in zones with their own kind of hills and colours.
 
+import { lay } from './charged.js';
+
 export const GRID = 60; // distance between two samples of the ground
 
 // slope: rise per unit forward. wave: length of a hill. tall: its height.
@@ -72,6 +74,10 @@ export class Land {
     this.wait = 3; // hills until the next one
     this.bag = []; // what comes next
     this.round = null; // the places in a round, or null for one of each
+    this.every = 0; // how many climbs to one with charged ground, 0 for none
+    this.after = 1; // how many hills behind the climb it goes on for
+    this.climbs = 0; // so far
+    this.charged = []; // all of it so far: { from, to, row: skips on it since the last miss }
     this.edge = null; // the end of this land, once it is coming: { next, from, to }
     this.bowl = null; // the next one, or the one you are in: { from, to, deep, long }. It knows its end once built
     this.shapes = false; // built from shapes instead of hills
@@ -115,6 +121,8 @@ export class Land {
     const land = Land.above(old, x, y, KINDS[0]);
     land.often = plan.often;
     land.round = plan.round;
+    land.every = old.every;
+    land.after = old.after;
     land.wait = 1;
     return land;
   }
@@ -217,6 +225,7 @@ export class Land {
     const place = { kind, from: at, to: at + long * size * (kind === 'drop' ? Math.sqrt(this.stretch) : this.stretch), tall: tall * size * (kind === 'drop' ? 1 : Math.min(1, this.stretch / 1.6)) }; // never a wall at low speed
     this.place = place;
     this.places.push(place);
+    if (this.every) lay(this, place);
     if (kind === 'drop') this.falls.push(place);
     const [early, late] = this.often;
     this.wait = kind === 'shelf' && this.bag[0] === 'drop' ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
