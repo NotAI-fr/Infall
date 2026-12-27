@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.45.1 - 2026-12-27
+
+- Breaking through: the rope's strain rises faster and louder, so it is heard in the shorter hold before the tear
+
 ## 0.45.0 - 2026-12-27
 
 - Reel, the throw David picked, is in the main game, moving exactly as on the throw page: a hold from high up hauls the ball down to the land ahead, letting go gives the kick, and holding on turns into a low swing
