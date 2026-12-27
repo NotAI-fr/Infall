@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.43.0 - 2026-12-27
+
+- Slingshot, a fourth throw to try on the throw page. From high up the rope is elastic: while you hold, the ball strains against it and slows, and letting go gives that back with more. The higher you are, the further it stretches. Near the land it is the usual throw
+
 ## 0.42.0 - 2026-12-27
 
 - Two harder throws to try, on a page of their own. The play page keeps today's throw
