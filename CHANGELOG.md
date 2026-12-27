@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.53.1 - 2026-12-27
+
+- Five buttons between runs fit side by side on a narrow phone
+
 ## 0.53.0 - 2026-12-27
 
 - Bolder lands, on their own page: Cliffs, with falls four times as deep as any drop and ramps that end over nothing; Ridges, tight even waves for throwing and skipping in turn; Chutes, long rushes downhill with deep ravines. After those, every land is a random mix of all places, in sizes further apart, and never repeats the land before it
