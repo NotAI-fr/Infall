@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.1 - 2026-12-27
+
+- The charge is light that rises through cracks from deep in the ground. How high it stands under the ball is how full the charge is. Full, it reaches almost to the surface and turns white-hot inside, and any more makes it brighter
+- A hold that will break through looks different from a throw: the rope turns the colour of that light and trembles, and the land splits open where it is tied
+- Breaking through: the rope tears and whips back, the old land flies up in pieces, and rock and light rush past while you fall
+
 ## 0.44.0 - 2026-12-27
 
 - Lands, a version to try on a page of its own. Clean links charge the ball, and light in the cracks of the ground shows how full it is. Once it is full, hold from high up and do not let go: the rope tears and you go through the ground, into the next land far below
