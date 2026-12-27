@@ -1,5 +1,6 @@
 // The rules of the game with no drawing or sound, so the simulator and
 // the phone run exactly the same code.
+import * as deeper from './depth.js';
 import { Land, KINDS } from './land.js';
 import { fly } from './fly.js';
 import { Combo } from './combo.js';
@@ -82,6 +83,12 @@ export class Run {
     this.drawn = 0; // speed the elastic rope has taken out of the ball by stretching,
     this.stored = 0; // the energy of it,
     this.taut = 0; // and how much it can take from this height
+    this.charge = 0; // built by clean links, full at 1, and what is above it makes a bigger break,
+    this.counted = 0; // how much of the combo is in it,
+    this.breaking = false; // held on to, this hold goes through the ground,
+    this.torn = false; // and now nothing stops it
+    this.depth = 1; // lands so far
+    this.landedAt = 0; // when this one began
     this.grab = null; // where on the land the rope hauls the ball down to,
     this.slung = false; // let go on the way down: the next press skips
     this.threw = false; // the same, but only to know that a skip came out of a throw
@@ -146,6 +153,7 @@ export class Run {
   // combo and the better the link. Plain repeated taps are hardly links.
   say(event, strength) {
     const link = this.feel.combo ? this.combo?.hear(event, strength, this) : null;
+    if (this.feel.lands) deeper.hear(this, link);
     const pays = Boolean(link?.hit && this.chain);
     if (pays) {
       const f = this.feel, worth = this.chain * link.hit, k = 1 + (f.comboKick * worth) / this.speed;
@@ -253,6 +261,7 @@ export class Run {
       this.peak = Math.max(this.peak, this.y);
     }
     if (f.throwFall) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
+    if (f.lands) deeper.age(this);
     if (f.drops || f.places) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     if (f.breaks) this.watchBowl();
     if (this.thrown && !this.bending && this.vy < 0) this.fallShort();
@@ -590,6 +599,7 @@ export class Run {
   // The ball reaches the land.
   touch() {
     const { feel: f, swing } = this;
+    if (this.breaking) return deeper.smash(this);
     if (f.heavy) return weight.touch(this);
     this.into = this.incidence;
     this.y = this.land.ground(this.x) + BALL;
@@ -670,6 +680,7 @@ export class Run {
     this.swing = this.begin(this.rope);
     if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope) > this.feel.diveTo) {
       this.diving = true;
+      this.breaking = Boolean(this.feel.lands) && deeper.canBreak(this);
       if (this.winds && this.feel.sling.reel) this.reachDown();
     }
     else this.catch();
@@ -772,7 +783,8 @@ export class Run {
     this.vy *= fair;
     this.swing.angle = Math.atan2(this.vy, this.vx);
     this.rope = this.reach;
-    if (this.vy < 0 && this.trace(this.rope) <= f.diveTo) {
+    if (this.breaking) deeper.watch(this);
+    else if (this.vy < 0 && this.trace(this.rope) <= f.diveTo) {
       this.catch();
       if (this.stored) this.burst += Math.sqrt(this.speed ** 2 + 2 * this.stored) - this.speed; // held on: it gives back what it took, and no more
       this.stored = 0;
@@ -795,6 +807,11 @@ export class Run {
   // faster. Letting go late sends you up a little, more with pace.
   release() {
     const f = this.feel;
+    if (this.torn) { // too late to let go: it goes through
+      this.held = false;
+      return;
+    }
+    this.breaking = false;
     this.dug = false;
     this.freeAt = this.time;
     if (f.curve || f.heavy) {

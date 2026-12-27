@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.44.0 - 2026-12-27
+
+- Lands, a version to try on a page of its own. Clean links charge the ball, and light in the cracks of the ground shows how full it is. Once it is full, hold from high up and do not let go: the rope tears and you go through the ground, into the next land far below
+- Letting go is always a throw and keeps the charge, so it never happens by accident. A longer wait makes a bigger break, up to double, and a miss takes all of it
+- The combo stays alive through the fall, and a tap at the landing pays like a full throw
+- Two lands take turns: the hills, and shelves for quick skips. A land that is not broken ends at an edge after about 45 seconds
+- Sounds for breaking through the ground: a chord when the charge is full, a rope that strains higher until it tears, a moment of nothing, the smash with pieces raining past, and only air until the landing brings the pulse back. Going over an edge into the next land is a soft drop
+- A wound-up throw has a sound of its own
+
 ## 0.43.0 - 2026-12-27
 
 - Slingshot, a fourth throw to try on the throw page. From high up the rope is elastic: while you hold, the ball strains against it and slows, and letting go gives that back with more. The higher you are, the further it stretches. Near the land it is the usual throw
