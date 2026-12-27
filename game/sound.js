@@ -197,7 +197,7 @@ export function zap(strength) { // charged ground under a skip: 0.2 for the firs
   buzz([30 + 25 * strength, 15, 20 + 45 * strength, 12, 10 + 40 * strength]);
 }
 export function skim(strength) { // a low swing over a mirror: every one in a row a step higher, the lower the clearer
-  play(`skim${Math.min(5, under(run)?.row || 1)}`, { gain: 0.45 + 0.65 * Math.sqrt(strength) });
+  play(`skim${Math.min(5, under(run)?.row || 1)}`, { gain: 0.65 + 0.7 * Math.sqrt(strength) });
   buzz([15, 25, 10 + 15 * strength, 25, 10 + 20 * strength]);
 }
 export function blow(hard) { // a throw into a skip
