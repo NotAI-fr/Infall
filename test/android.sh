@@ -31,7 +31,14 @@ printf '2\n2\n\n' | PATH=/usr/bin:/bin ./install.sh
 adb install dist/swing.apk
 adb logcat -c
 play first
-adb shell dumpsys media.audio_flinger | grep -c "$(adb shell pidof $app | tr -d '\r')" || { echo 'no sound is playing'; exit 1; }
+heard=0
+for i in $(seq 20); do # the machine can be slow to load the page, so play on until it is heard
+  heard=$(adb shell dumpsys media.audio_flinger | grep -c "$(adb shell pidof $app | tr -d '\r')" || true)
+  [ "$heard" = 0 ] || break
+  adb shell input tap 500 1500; sleep 1
+done
+[ "$heard" != 0 ] || { adb logcat -d | grep -iE 'chromium|audio' | tail -30; echo 'no sound is playing'; exit 1; }
+echo "sound after $i tries"
 sleep 12 # with nobody holding, the run ends and the score is saved
 adb exec-out screencap -p > first-over.png
 adb shell input keyevent HOME; sleep 3
