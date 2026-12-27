@@ -132,7 +132,7 @@ function set(name, gain, cutoff, rate, tau = 0.06) {
 function beat(at, r, pull, fade) { // one sixteenth of the pulse
   const w = gainOf('wind'), stage = Math.min(4, r.stage || 0), odd = step % 2;
   const fill = odd ? share((quick - 0.12) / 0.3) : 1; // eighths when slow, sixteenths at speed
-  const loud = w * fade * ACCENT[step % 8] * fill * (1.35 + 0.6 * quick) * (1 + 0.4 * strain);
+  const loud = w * fade * ACCENT[step % 8] * fill * (1.35 + 0.6 * quick) * (1 + 0.8 * strain);
   if (loud > 0.02) {
     const bite = share(0.15 + 0.7 * quick + 0.12 * stage + 0.3 * pull); // clean when slow, torn at speed
     let midi = root + 12 * (root < 47) + RIFF[stage][step % 8];
@@ -160,11 +160,11 @@ export function live(r) { // every frame of a run
   last = t;
   const want = Math.min(1.4, Math.max(0, (r.dash - 3000) / 8500));
   quick = fresh ? want : quick + (want - quick) * Math.min(1, (want > quick ? 9 : 4) * gap);
-  strain = r.breaking ? share(strain + gap / 0.6) : 0;
+  strain = r.breaking ? share(strain + gap / 0.25) : 0;
   const low = share(1 - r.height / 450), stage = (r.stage || 0) / 3, w = gainOf('wind') * (t < late ? 0.12 : 1);
   const pull = r.held && r.hooked ? 0.4 + 0.6 * quick : 0, soon = r.vy < 0 ? r.height / -r.vy : 9, fall = pull ? 0 : share((-r.vy - 1400) / 2800);
   set('air', w * (0.4 + 0.8 * quick + 0.25 * fall), 1500 + 5500 * quick ** 1.3 + 3000 * fall, 0.75 + 0.5 * quick + 0.3 * fall, 0.07);
-  set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage + 0.9 * strain ** 1.5), 2500 + 9000 * quick + 5000 * strain, 0.8 + 0.45 * quick + 0.7 * strain, 0.05);
+  set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage + 2 * strain), 2500 + 9000 * quick + 5000 * strain, 0.8 + 0.45 * quick + 0.7 * strain, 0.05);
   if (t < late || t < gone) { next = Math.max(late, gone); return; } // only air
   if (next < t - 0.1) { next = t + 0.02; step = 0; } // after a wait
   // A fall holds its breath, so the hit lands in a gap.
