@@ -205,6 +205,7 @@ export const FEEL = {
   // save: the share of the full rope that must still fit when it lets go of the land and swings you instead
   slingEarly: 0, // how early a tap counts after letting go on the way down
   missAir: 0, // seconds in the air after a miss, at least
+  mood: false, // draw.js: the colours of the whole scene follow the ball
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
   spot: false, // plain.js: the shadow of the ball lies where it will land
   windFull: 15000, // speed at which the wind is seen and heard at its fullest
@@ -348,9 +349,10 @@ export function numbers(name, on = {}) {
   return base;
 }
 
+VERSIONS.Mood = { ...VERSIONS.Lands, mood: true }; // Lands, drawn with one set of colours led by the ball
 export const SHOWN = ['Main']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Mood: 'New colours', Lands: 'Colours now', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

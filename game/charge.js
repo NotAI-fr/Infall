@@ -18,6 +18,12 @@ const DEEP = 1150, SHALLOW = 170; // where the light starts, and how close to th
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
 
+let light = CHARGE, core = CORE; // follow the ball where the whole scene does
+export function tint(a = CHARGE, b = CORE) { light = a; core = b; }
+let slant = 0; // how far the cracks lean forward, eased
+let pulse = 9, pulseX = 0, pulseHard = 0; // seconds since the last hit, where, and how hard
+export function knock(x, force) { pulse = 0; pulseX = x; pulseHard = force; }
+let along = [1, 1]; // the way the rope pulls, down into the land
 let shown = 0; // the charge, eased
 let ring = 9, ringX = 0; // seconds since it got full, and where
 let split = 0; // how far the land has opened, 0 to 1
@@ -30,7 +36,8 @@ const rocks = Array.from({ length: 34 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, turn
 
 export function resetCharge() {
   shown = split = falling = 0;
-  ring = torn = 9;
+  ring = torn = pulse = 9;
+  slant = 0;
 }
 export function full(run) { ring = 0; ringX = run.x; }
 export function tear(run) {
@@ -56,16 +63,23 @@ export function open(run, strength) { // through the ground
 }
 
 // After the land and before everything on it.
-export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
+export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color }) {
   const { land } = run, want = run.charge || 0;
   time += dt;
   ring += dt;
+  pulse += dt;
+  const { mood } = run.feel;
+  slant += ((mood ? 0.15 + 0.75 * clamp(run.dash / 9000) : 0) - slant) * (1 - Math.exp(-dt * 4));
   shown += (want - shown) * (1 - Math.exp(-dt * (want > shown ? 9 : 14)));
   const opens = run.breaking && run.aim;
-  if (opens) splitX = run.aim.x;
+  if (opens) {
+    splitX = run.aim.x;
+    const dx = splitX - x, dy = Math.max(200, y - run.aim.y), d = Math.hypot(dx, dy);
+    if (d > 700) along = [dx / d, dy / d];
+  }
   split += ((opens ? 0.35 + 0.65 * clamp(1 - (run.height - 400) / 2200) : torn < 1 ? 1 : 0) - split) * (1 - Math.exp(-dt * (opens ? 16 : 10)));
   if (shown > 0.01 || ring < 1) veins();
-  if (split > 0.02) chasm();
+  if (split > 0.02) (mood ? rift : chasm)();
 
   function veins() {
     const fill = clamp(shown), more = clamp(shown - 1);
@@ -78,23 +92,27 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
       const n = points.length - 1;
       if (n < 1) return;
       const wide = (i) => foot * (1 - i / n) * (i % 2 ? 0.7 : 1);
-      g.moveTo(sx(points[0][0] - foot * 1.1), h + 20); // up from under the screen
+      const foothold = points[0][0] - (slant * Math.max(0, h + 20 - sy(points[0][1]))) / k;
+      g.moveTo(sx(foothold - foot * 1.1), h + 20); // up from under the screen
       for (let i = 0; i <= n; i++) g.lineTo(sx(points[i][0] - wide(i)), sy(points[i][1]));
       for (let i = n - 1; i >= 0; i--) g.lineTo(sx(points[i][0] + wide(i)), sy(points[i][1]));
-      g.lineTo(sx(points[0][0] + foot * 1.1), h + 20);
+      g.lineTo(sx(foothold + foot * 1.1), h + 20);
     };
+    // A hit sends a push through them, as strong as it was.
+    const struck = (at) => (mood && pulse < 0.6 ? pulseHard * clamp(1 - Math.abs(Math.abs(at - pulseX) - pulse * 8000) / 1300) * (1 - pulse / 0.6) : 0);
     const cracks = (much) => { // the hot middle, much < 1, leaves out the side cracks
       g.beginPath();
       for (let n = Math.floor((left - DRIFT * x) / CELL) - 1; n * CELL < right - DRIFT * x; n++) {
         const at = (n + 0.7 * hash(n)) * CELL + DRIFT * x, far = Math.abs(at - x) / reach;
         const wave = ring < 0.7 ? clamp(1 - Math.abs(Math.abs(at - ringX) - front) / 1100) : 0;
-        const high = Math.max(clamp(1 - far * far) * Math.max(0.15, fill) * (0.7 + 0.3 * hash(n + 8)), wave); // how far up this one is lit
+        const high = Math.max(clamp(1 - far * far) * Math.max(0.15, fill) * (0.7 + 0.3 * hash(n + 8)) * (1 + 0.5 * struck(at)), wave); // how far up this one is lit
         if (high < 0.05) continue;
         const foot = thick * much * (0.5 + 0.8 * hash(n + 4)) * (0.4 + 0.6 * high), deep = land.ground(at) - DEEP, lean = (hash(n + 6) - 0.5) * 60;
-        const points = [[at, deep - 60]], up = high * BENDS;
+        const points = [[at - 60 * slant, deep - 60]], up = high * BENDS;
+        if (mood) for (const i of [1, 2]) points.unshift([at - slant * step * i + (i % 2 ? -1 : 1) * CELL * (0.08 + 0.14 * hash(n * 9 + i)), deep - step * i]); // jagged from further down
         for (let i = 1; i < up + 1; i++) {
-          const part = Math.min(1, up - i + 1), [lx, ly] = points[i - 1];
-          const nx = at + lean * i + (i % 2 ? 1 : -1) * CELL * (0.1 + 0.16 * hash(n * 7 + i)), ny = deep + step * i;
+          const part = Math.min(1, up - i + 1), [lx, ly] = points.at(-1);
+          const nx = at + lean * i + slant * step * i + (i % 2 ? 1 : -1) * CELL * (0.1 + 0.16 * hash(n * 7 + i)), ny = deep + step * i;
           points.push([lx + (nx - lx) * part, ly + (ny - ly) * part]);
           if (much === 1 && part === 1 && i > 1 && hash(n * 5 + i) > 0.35) { // a thinner one off its side
             const side = i % 2 ? 1 : -1, off = CELL * (0.3 + 0.5 * hash(n + i * 3));
@@ -112,8 +130,8 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
     };
     // Its glow, from far below.
     const glow = g.createLinearGradient(0, sy(land.ground(x) - 250), 0, h);
-    glow.addColorStop(0, `${CHARGE}00`);
-    glow.addColorStop(1, CHARGE);
+    glow.addColorStop(0, `${light}00`);
+    glow.addColorStop(1, light);
     g.fillStyle = glow;
     g.globalAlpha = 0.16 * fill + 0.14 * more;
     g.beginPath();
@@ -121,27 +139,85 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
     for (let px = 0; px < w + gap; px += gap) g.lineTo(px, sy(land.ground(left + px / k) - 250));
     g.lineTo(w + gap, h); g.lineTo(0, h);
     g.fill();
-    g.fillStyle = CHARGE;
+    g.fillStyle = light;
     g.globalAlpha = 0.6 + 0.4 * fill;
     cracks(1);
     if (fill > 0.97) { // full: white-hot inside
-      g.fillStyle = CORE;
+      g.fillStyle = core;
       cracks(0.45);
     }
     g.globalAlpha = 1;
   }
 
+  // The land breaks along the pull of the rope: a rift that runs on the way you
+  // are going, with the crust beside it lifting off.
+  function rift() {
+    const top = land.ground(splitX), deep = 600 + 1100 * split, half = 45 + 190 * split, [ax, ay] = along, go = Math.min(1.3, ax / ay);
+    const side = (s, i) => { // one edge of the rift, i of 6 down
+      const t = i / 6;
+      return [splitX + go * deep * t + s * half * (1 - t) ** 1.3 * (0.65 + 0.7 * hash(i * 3 + s)) + (i % 2 ? 1 : -1) * 38 * split * (i > 0), top - deep * t];
+    };
+    // Light comes out of it, back up along the rope.
+    const far = 1300 * split, bx = splitX - ax * far, by = top + ay * far;
+    const beam = g.createLinearGradient(sx(splitX), sy(top), sx(bx), sy(by));
+    beam.addColorStop(0, light);
+    beam.addColorStop(1, `${light}00`);
+    g.fillStyle = beam;
+    g.globalAlpha = 0.4 * split;
+    g.beginPath();
+    g.moveTo(sx(splitX - half * 0.9), sy(land.ground(splitX - half * 0.9)));
+    g.lineTo(sx(bx - ay * half * 1.5), sy(by - ax * half * 1.5));
+    g.lineTo(sx(bx + ay * half * 1.5), sy(by + ax * half * 1.5));
+    g.lineTo(sx(splitX + half * 0.9), sy(land.ground(splitX + half * 0.9)));
+    g.fill();
+    g.globalAlpha = 1;
+    const fill = g.createLinearGradient(0, sy(top), 0, sy(top - deep));
+    fill.addColorStop(0, core);
+    fill.addColorStop(0.3, light);
+    fill.addColorStop(1, `${light}30`);
+    g.fillStyle = fill;
+    g.beginPath();
+    for (let i = 0; i <= 6; i++) { const [px, py] = side(-1, i); g.lineTo(sx(px), sy(i ? py : land.ground(px))); }
+    for (let i = 5; i >= 0; i--) { const [px, py] = side(1, i); g.lineTo(sx(px), sy(i ? py : land.ground(px))); }
+    // Splinters off it, more and longer on the far side.
+    for (let i = 0; i < 6; i++) {
+      const s = i % 3 ? 1 : -1, [px, py] = side(s, 1 + (i % 4)), long = (s > 0 ? 620 : 300) * split * (0.6 + 0.6 * hash(i + 2)), turn = s > 0 ? 0.15 + 0.5 * hash(i + 7) : 2.4 + 0.4 * hash(i);
+      const ex = px + Math.cos(turn) * long, ey = Math.min(land.ground(px + Math.cos(turn) * long) - 60, py - Math.sin(turn) * long);
+      const mx = (px + ex) / 2, my = (py + ey) / 2 + 45 * split * (i % 2 ? 1 : -1), wide = 26 * split;
+      g.moveTo(sx(px), sy(py + wide)); g.lineTo(sx(mx), sy(my + wide * 0.5)); g.lineTo(sx(ex), sy(ey)); g.lineTo(sx(mx), sy(my - wide * 0.5)); g.lineTo(sx(px), sy(py - wide));
+    }
+    g.fill();
+    // The crust: slabs of this land, tipping away from the rift, lit from below.
+    g.fillStyle = color[5];
+    g.strokeStyle = light;
+    g.lineWidth = 1.5;
+    g.lineJoin = 'miter';
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const near = (1 - i / 3) * split, long = 120 + 90 * hash(i + s * 4), cx = splitX + s * (half + 70 + i * 185), a = -s * 0.75 * near, up = 120 * near;
+      const cy = land.ground(cx) + up, thick = 70 + 50 * hash(i + 5);
+      g.beginPath();
+      for (const [u, v] of [[-long * 0.5, 0], [long * 0.5, 8], [long * 0.36, -thick], [-long * 0.1, -thick * 1.25], [-long * 0.44, -thick * 0.7]]) {
+        g.lineTo(sx(cx + u * Math.cos(a) - v * Math.sin(a)), sy(cy + u * Math.sin(a) + v * Math.cos(a)));
+      }
+      g.closePath();
+      g.fill();
+      g.globalAlpha = near;
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+
   // The land splits: a jagged gap of light, and cracks that run out from it.
   function chasm() {
     const half = 70 + 330 * split, deep = 400 + 750 * split, top = land.ground(splitX);
-    const light = g.createLinearGradient(0, sy(top), 0, sy(top - deep));
-    light.addColorStop(0, CORE);
-    light.addColorStop(0.35, CHARGE);
-    light.addColorStop(1, `${CHARGE}00`);
+    const fill = g.createLinearGradient(0, sy(top), 0, sy(top - deep));
+    fill.addColorStop(0, core);
+    fill.addColorStop(0.35, light);
+    fill.addColorStop(1, `${light}00`);
     // The light that comes out of it.
     const beam = g.createLinearGradient(0, sy(top), 0, sy(top + 1500 * split));
-    beam.addColorStop(0, CHARGE);
-    beam.addColorStop(1, `${CHARGE}00`);
+    beam.addColorStop(0, light);
+    beam.addColorStop(1, `${light}00`);
     g.fillStyle = beam;
     g.globalAlpha = 0.45 * split;
     g.beginPath();
@@ -151,7 +227,7 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
     g.lineTo(sx(splitX + half * 0.9), sy(land.ground(splitX + half * 0.9)));
     g.fill();
     g.globalAlpha = 1;
-    g.fillStyle = light;
+    g.fillStyle = fill;
     g.beginPath();
     for (let i = 0; i <= 6; i++) { // down one side and up the other
       const t = i / 6, wx = splitX - half * (1 - t) * (0.6 + 0.8 * hash(i + 3));
@@ -162,7 +238,7 @@ export function drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
       g.lineTo(sx(wx), sy((i ? top - deep * t : land.ground(wx)) ));
     }
     g.fill();
-    g.strokeStyle = CHARGE;
+    g.strokeStyle = light;
     g.lineWidth = Math.max(1.5, 22 * k * split);
     g.lineJoin = 'miter';
     g.beginPath();
@@ -184,7 +260,7 @@ export function drawTear(g, dt, sx, sy) {
   torn += dt;
   if (torn > 0.28) return;
   const t = torn / 0.28; // both ends whip back
-  g.strokeStyle = CHARGE;
+  g.strokeStyle = light;
   g.lineWidth = 5 * (1 - t);
   g.beginPath();
   for (const [a, b] of [[tornFrom, tornTo], [tornTo, tornFrom]]) {
@@ -202,7 +278,7 @@ export function drawFall(g, { run, w, h, k, left, dt, sx, sy }) {
   const much = clamp(falling / 0.4) * clamp((run.height - 300) / 900);
   if (much <= 0) return;
   // Light that stands still in the world, so it rushes past as fast as you fall.
-  g.strokeStyle = CHARGE;
+  g.strokeStyle = light;
   g.lineWidth = 1.6;
   g.globalAlpha = 0.8 * much;
   g.beginPath();
