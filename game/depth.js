@@ -41,7 +41,7 @@ export function smash(run) {
   const { feel: f, land: old, x } = run, size = run.charge, { deep, push } = f.lands;
   run.say('smash', size / f.lands.most); // while the old land is still there to be seen
   run.depth++;
-  run.land = Land.below(old, x, run.y - deep, planOf(run.depth, f.lands.endless));
+  run.land = Land.below(old, x, run.y - deep, planOf(run.depth, f.lands.endless, old.state, old.name));
   run.landedAt = run.time;
   run.breaking = run.torn = run.held = run.hooked = run.diving = run.armed = false;
   run.charge = run.stored = run.bending = 0;
@@ -58,7 +58,7 @@ export function smash(run) {
 export function age(run) {
   if (!run.combo) return; // a run that only looks ahead shares the land, and must not end it
   const { land, feel: f } = run;
-  if (!land.edge && run.time - run.landedAt > f.lands.lasts) land.end(planOf(run.depth + 1, f.lands.endless));
+  if (!land.edge && run.time - run.landedAt > f.lands.lasts) land.end(planOf(run.depth + 1, f.lands.endless, land.state, land.name));
   if (land.edge?.to && run.x > land.edge.from) {
     land.edge = null;
     run.depth++;

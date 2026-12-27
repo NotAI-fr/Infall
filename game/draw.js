@@ -37,6 +37,7 @@ export const setLook = (l) => { look = l; lookKey = ''; };
 
 let zoom = 2000; // world units across the screen
 let beyond = 0; // 0 to 1: the stage beyond blue, where the land comes so fast that the view opens up
+let slant = 0; // 0 to 1: how steeply the land falls away ahead
 let near = 0; // how far the view has dived in, 0 to 1
 let hit = 0; // 1 at the moment of a swing on the edge, then fading
 let kick = 0; // the same for its release
@@ -56,7 +57,7 @@ let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
-export const seen = { wide: 0, ahead: 0 }; // for the browser check: world units across, and seconds shown in front of the ball
+export const seen = { wide: 0, ahead: 0, right: 0, low: 0 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
 let clock = 0;
 let leaning = 0; // the slope of the land here, eased: the hills lean with it
 let scene = null; // the colours that follow the ball, where they do
@@ -277,10 +278,13 @@ export function draw(run, x, y, dt, state, best) {
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
   const wide = Math.min(f.viewMost, Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.dash * f.ahead * (1 - 0.15 * over)) / (0.96 - f.ballAt)));
   // A drop ahead: the view opens and looks down before the ball gets there.
-  const drop = course.falls.at(-1);
+  const drop = f.looksDown ? course.falls.find((c) => x < c.to) : course.falls.at(-1);
   const soon = drop && x < drop.to && drop.from - x < run.dash * 1.3 ? 1 : 0;
   brink += (soon - brink) * ease(3);
   const wider = 1 + 0.18 * brink + (course.drops ? 0.5 * Math.min(1, Math.max(0, run.height - 2700) / 3300) : 0);
+  // On a long steep slope the land runs out at the bottom of the screen, so the ball moves up.
+  const down = f.looksDown ? (course.levelAt(x) - course.levelAt(x + 0.6 * run.dash)) / (0.6 * run.dash) : 0;
+  slant += (Math.min(1, Math.max(0, (down - 0.25) / 0.65)) - slant) * ease(4);
   zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 9 : 2.5);
   const angle = run.hooked ? run.angle : 0.5;
   const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
@@ -317,7 +321,9 @@ export function draw(run, x, y, dt, state, best) {
   const right = left + w / k;
   seen.wide = w / k;
   seen.ahead = (right - x) / Math.max(300, run.dash);
-  const base = h * (0.74 - 0.14 * brink) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
+  seen.right = right;
+  const base = h * (0.74 - Math.max(0.14 * brink, 0.3 * slant)) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
+  seen.low = (base - h) / k;
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
 
