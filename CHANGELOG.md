@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.40.0 - 2026-12-26
+
+- The combo pays in speed. From its first level on, every clean link gives an extra kick right at the hit, harder with every level and for a better link. Plain repeated taps get next to nothing
+- A fourth speed stage beyond blue. Only the two highest levels of a combo let you get fast enough for it
+- A miss takes the whole bonus away, and with it that stage
+- Going back and forth between two moves builds the combo half as fast as using all three, and the same move over and over builds less each time
+- Without a combo the ball moves exactly as in 0.35.0. A test compares them
+
 ## 0.39.0 - 2026-12-26
 
 - New sounds, made from recorded strings, piano, drums and impacts. They replace all the old ones
