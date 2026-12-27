@@ -89,7 +89,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
       const edge = r.land.places.find((p) => p.kind === 'drop' && r.x > p.from && r.x < p.to + 6000); // the land falling away is not the ball going up
       assert.ok(r.vx > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height - (edge?.tall ?? 0) < (feel.shapes ? 9000 : feel.drops ? 5000 : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      assert.ok(r.height - (edge?.tall ?? 0) < (feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
       if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < 4, `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       moves = r.moves;
@@ -121,7 +121,7 @@ test('exact play on the edge is fastest, and hurrying cuts does not pay', () => 
   for (const feel of feels) {
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
-    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
+    assert.ok(edge > safe * (feel.steep ? 1 : 1.2) && safe * (feel.sling?.reel ? 1.1 /* being hauled down out of a rise is its move; mixing still beats it, see below */ : feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
        `${edge} ${safe} ${hurried}`);
   }
 });
@@ -1354,4 +1354,42 @@ test('places: skips come quicker on a shelf than on the hills, and tapping alone
   const quick = (list) => list.filter((gap) => gap < 1.15).length / list.length; // counts as quick for the combo
   assert.ok(quick(gaps.shelf) > 2 * quick(gaps.hills) && quick(gaps.shelf) > 0.2, `${quick(gaps.shelf)} ${quick(gaps.hills)}`);
   assert.ok(mixed > 1.1 * skips, `${mixed} ${skips}`);
+});
+
+// The throw experiment
+
+const HARDER = ['Fling', 'Reel'];
+// Holds in the first fall from high up, lets go after so many seconds, and reports the run at that moment and at the land.
+const flung = (name, seed, held) => {
+  const run = new Run({ ...numbers(name), places: null }, seed);
+  Object.assign(run, { opening: false, x: 9000, y: run.land.ground(9000) + 1500, vx: 6000, vy: -200 });
+  run.time = run.freeAt = 5;
+  run.press();
+  const from = run.speed;
+  for (let t = 0; t < held && run.diving; t += STEP) run.step();
+  const diving = run.diving;
+  run.release();
+  let time = 0, steepest = 0; // soon after letting go: in the end every fall gets steep
+  while (run.skid <= 0 && !run.dead && time < 3) { run.step(); time += STEP; if (time < 0.1) steepest = Math.min(steepest, Math.atan2(run.vy, run.vx) * 180 / Math.PI); }
+  return { diving, time, steepest, gained: run.speed - from };
+};
+
+test('harder throws: they go down steeper, sooner and faster than the usual one, more the longer the hold', () => {
+  for (const name of HARDER) for (let seed = 1; seed <= 6; seed++) {
+    const [usual, short, long] = [flung('Swing', seed, 0.22), flung(name, seed, 0.12), flung(name, seed, 0.22)];
+    assert.ok(long.diving, `${name}: the rope still has time to be let go`);
+    assert.ok(long.time < usual.time && long.steepest < usual.steepest - 5 && long.gained > usual.gained + 500, `${name}: ${JSON.stringify([usual, long])}`);
+    assert.ok(long.time < short.time && long.time > 0.12, `${name}: ${short.time} ${long.time}`); // and there is still time to tap
+  }
+});
+
+test('harder throws: mixing moves stays clearly better than any one of them, and the usual throw is untouched', () => {
+  const rate = (name, move) => { let x = 0, time = 0; for (let seed = 1; seed <= 6; seed++) { const r = play(numbers(name), seed, MOVES[move]?.() ?? SLOPPY[move], { thumb: 0.02, maxTime: 40 }); x += r.x; time += r.time; } return x / time; };
+  for (const name of HARDER) {
+    const mixed = rate(name, 'mixed');
+    for (const [one, by] of [['skips', 1.1], ['swings', 1.1], ['hold while rising', 1.05]]) assert.ok(mixed > by * rate(name, one), `${name}, ${one}: ${mixed} ${rate(name, one)}`);
+    const { sling, ...rest } = numbers(name), { sling: none, ...usual } = numbers('Swing');
+    assert.deepEqual(rest, usual);
+    assert.equal(none, null);
+  }
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0 - 2026-12-27
+
+- Two harder throws to try, on a page of their own. The play page keeps today's throw
+- Fling: a hold high up ties the rope to the land ahead and winds up. Letting go hurls the ball down there, steeper and faster the longer you held
+- Reel: the rope grabs the land ahead and pulls the ball down towards it while you hold. Letting go gives the kick
+- In both a rope down is a throw and a rope up is a swing, and holding on still ends in a swing
+
 ## 0.41.0 - 2026-12-27
 
 - Land that suits one move each, between the hills. A climb, where the land rises to meet the ball and skips come in quick succession. A drop, with height to throw yourself down. A long gentle slide for low swings

@@ -79,6 +79,7 @@ export class Run {
     this.slam = -1; // how hard, until that has been paid for,
     this.dazed = false; // missed: light until it lands again
     this.apart = [9, 9]; // times between the last three holds
+    this.grab = null; // where on the land the rope hauls the ball down to,
     this.slung = false; // let go on the way down: the next press skips
     this.threw = false; // the same, but only to know that a skip came out of a throw
     this.pressed = [-9, -18]; // when the last two holds began
@@ -659,9 +660,13 @@ export class Run {
     this.lowest = -1;
     this.bending = 0;
     this.diving = false;
+    this.grab = null;
     this.rope = this.reach;
     this.swing = this.begin(this.rope);
-    if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope) > this.feel.diveTo) this.diving = true;
+    if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope) > this.feel.diveTo) {
+      this.diving = true;
+      if (this.winds && this.feel.sling.reel) this.reachDown();
+    }
     else this.catch();
     this.anchor();
     this.say('hook', 0.5);
@@ -684,11 +689,56 @@ export class Run {
     this.cy = this.y + Math.cos(angle) * this.rope;
   }
 
+  // The rope grabs the land ahead and hauls the ball down to it.
+  reachDown() {
+    const x = this.x + Math.max(1.15 * this.height * this.stride, 0.42 * this.dash); // far enough to get down there
+    this.grab = { x, y: this.land.ground(x) };
+  }
+  haul(dt) {
+    const { sling, fallWeight } = this.feel, { grab } = this;
+    const to = Math.atan2(grab.y - this.y, (grab.x - this.x) / this.stride);
+    if (grab.x < this.x || to < -1) return (this.grab = null); // too close below: it lets go
+    const load = Math.min(1, (this.time - this.heldAt) / 0.07), angle = Math.atan2(this.vy, this.vx);
+    const speed = this.speed + (sling.reel * load - this.pull * fallWeight * Math.sin(angle)) * dt;
+    const turned = angle + Math.max(-1, Math.min(1, (to - angle) / 0.12)) * sling.turn * load * dt;
+    this.vx = Math.cos(turned) * speed;
+    this.vy = Math.sin(turned) * speed;
+    this.x += this.dash * dt;
+    this.y += this.vy * dt;
+  }
+  // Drumming on the screen winds up nothing, as it throws nothing.
+  get winds() { return Boolean(this.feel.sling) && Math.max(...this.apart) > this.feel.slingRest; }
+  // How far the throw is wound up, 0 to 1.
+  get wound() {
+    const { sling } = this.feel;
+    return this.winds && this.diving ? Math.min(1, Math.max(0, (this.time - this.heldAt - sling.wind[0]) / (sling.wind[1] - sling.wind[0]))) : 0;
+  }
+
+  // Where on the land a wound-up throw goes, for the picture: null while there is none.
+  get aim() {
+    if (!this.winds || !this.diving) return null;
+    if (this.grab) return this.grab;
+    const { down, reel } = this.feel.sling;
+    if (reel) return null;
+    const x = this.x + (this.height * this.stride) / Math.tan((down[0] + (down[1] - down[0]) * this.wound) / DEG);
+    return { x, y: this.land.ground(x) };
+  }
+
   // Heavier, but only in direction: the speed is what a normal fall would give.
   dive(dt) {
     const f = this.feel;
     const was = this.speed, y = this.y;
     const weight = f.glide ? f.fallWeight + (f.diveWeight - f.fallWeight) * Math.min(1, (this.time - this.heldAt) / 0.15) : f.diveWeight;
+    if (this.grab) {
+      this.haul(dt);
+      this.swing.angle = Math.atan2(this.vy, this.vx);
+      this.rope = this.reach;
+      if (this.vy < 0 && this.trace(this.rope * f.sling.save) <= 60) { // as late as it can still save you
+        this.catch();
+        this.tight = 0; // it pays as a safe swing, not as a daring late one
+      }
+      return;
+    }
     const steepest = f.steepThrow || f.places /* drops are steep */ ? Math.min(this.vy, -1.3 * this.vx) : -1.3 * this.vx; // a steeper fall goes on as it is
     this.vy = Math.max(this.vy - this.pull * weight * dt, steepest);
     this.x += this.dash * dt;
@@ -761,7 +811,9 @@ export class Run {
       else if (f.ceiling) this.launch();
       else this.rise(null);
     } else if (this.hooked) {
-      this.bend(Math.max(this.angle, f.spill / DEG));
+      const { wound } = this;
+      if (this.winds && this.diving && this.vy < 0) this.hurl(wound);
+      else this.bend(Math.max(this.angle, f.spill / DEG));
       this.fumbled = f.oneGrab;
       this.threw = !this.opening && this.angle < 0 && Math.max(...this.apart) > f.slingRest && this.time - this.heldAt > 0.06;
       this.slung = this.threw && f.slingEarly > 0;
@@ -882,6 +934,16 @@ export class Run {
   }
 
   // Turns the path towards an angle, as smoothly as the rope did.
+  // Letting go of a wound-up throw: down at once, and faster.
+  hurl(wound) {
+    const { kick, down, turn, reel } = this.feel.sling, part = ([least, most]) => least + (most - least) * wound;
+    this.burst += part(kick);
+    if (!reel) {
+      this.bendTo = Math.min(this.angle, -part(down) / DEG);
+      this.bending = turn;
+    }
+    this.say('hurl', wound);
+  }
   bend(to) {
     if (this.feel.glide && this.swing) { // goes on turning as fast as the rope did
       const load = Math.min(1, this.swing.since / this.swing.load);

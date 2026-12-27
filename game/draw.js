@@ -154,6 +154,7 @@ export function skip(run, chain) {
   }
 }
 // A skip out of a throw: more earth, and the ball flares.
+export function hurl(run, wound) { punch = 0.4 + 0.7 * wound; } // a harder throw lets go
 export function blow(run, hard) {
   crack(run, 0.7 + 0.3 * hard);
   rippleSize = 1.8 + hard;
@@ -460,6 +461,19 @@ function drawDrop(run, bx, by, k) {
 }
 function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const f = run.feel;
+  const { aim } = run;
+  if (aim) { // a throw being wound up: the rope holds on to the land where letting go sends you, and tightens
+    const tx = sx(aim.x), ty = sy(aim.y);
+    g.strokeStyle = WHITE;
+    g.lineWidth = 2 + 4 * run.wound;
+    g.beginPath();
+    g.moveTo(bx, by);
+    g.lineTo(tx, ty);
+    g.stroke();
+    g.fillStyle = color[7];
+    dot(tx, ty, 5);
+    return;
+  }
   if (f.signs && run.diving) return drawDrop(run, bx, by, k);
   if (run.hooked || (run.armed && !f.signs)) {
     // The rope lights up while letting go would cut the upward arc.
