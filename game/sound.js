@@ -21,7 +21,7 @@ const RIFF = [[0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 12, 0, 0, 0, 12, 0], [0, 12, 0, 1
 
 const ready = {}; // the sounds by name, as they finish loading
 let ctx, out, hits, flow, air, dark;
-let run = null, skipped = -9, last = 0, falling = 0, late = 0; // late: until when a loss is still draining
+let run = null, skipped = -9, last = 0, falling = 0, late = 0, gone = 0, strain = 0; // late: until when a loss is still draining; gone: until when the pulse is away after a smash; strain: how long a rope has been about to break through
 let root = 50, step = 0, next = 0, climb = 0, quick = 0; // the pulse: chord, sixteenth, when the next one is due, steps climbed by the rope, speed: 1 is fast, up to 1.4 beyond
 let queue = []; // notes of the pulse that have not sounded yet
 let rung = 0; // links since the last level
@@ -100,10 +100,11 @@ function ripple() { // everything drops away under a hit, then swells as the sho
   flow.gain.setTargetAtTime(1, t + 0.4, 0.2);
 }
 function clear() { for (const n of queue) if (n && n.at > ctx.currentTime + 0.002) try { n.source.stop(); } catch { /* already over */ } queue = []; }
-const length = () => 60 / (128 + 46 * quick) / 4; // seconds for a sixteenth
+const length = () => 60 / (128 + 46 * quick + 90 * strain) / 4; // seconds for a sixteenth
 function strike(move) { // the pulse starts over on a hit: you play the first beat, it plays the rest
   if (move) root = ROOTS[move];
   if (!ctx) return;
+  gone = 0;
   clear();
   step = 1; climb = 0;
   next = ctx.currentTime + length();
@@ -130,7 +131,7 @@ function set(name, gain, cutoff, rate, tau = 0.06) {
 function beat(at, r, pull, fade) { // one sixteenth of the pulse
   const w = gainOf('wind'), stage = Math.min(4, r.stage || 0), odd = step % 2;
   const fill = odd ? share((quick - 0.12) / 0.3) : 1; // eighths when slow, sixteenths at speed
-  const loud = w * fade * ACCENT[step % 8] * fill * (1.35 + 0.6 * quick);
+  const loud = w * fade * ACCENT[step % 8] * fill * (1.35 + 0.6 * quick) * (1 + 0.4 * strain);
   if (loud > 0.02) {
     const bite = share(0.15 + 0.7 * quick + 0.12 * stage + 0.3 * pull); // clean when slow, torn at speed
     let midi = root + 12 * (root < 47) + RIFF[stage][step % 8];
@@ -151,18 +152,19 @@ function beat(at, r, pull, fade) { // one sixteenth of the pulse
 export function live(r) { // every frame of a run
   const fresh = run !== r;
   run = r;
-  if (fresh) { skipped = -9; late = 0; root = 50; rung = 0; if (ctx) { clear(); slide(dark.frequency, 18000, 0.02); } }
+  if (fresh) { skipped = -9; late = gone = strain = 0; root = 50; rung = 0; if (ctx) { clear(); slide(dark.frequency, 18000, 0.02); } }
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime, gap = t - last;
   if (gap < 0.02 && gap >= 0) return;
   last = t;
   const want = Math.min(1.4, Math.max(0, (r.dash - 3000) / 8500));
   quick = fresh ? want : quick + (want - quick) * Math.min(1, (want > quick ? 9 : 4) * gap);
+  strain = r.breaking ? share(strain + gap / 0.6) : 0;
   const low = share(1 - r.height / 450), stage = (r.stage || 0) / 3, w = gainOf('wind') * (t < late ? 0.12 : 1);
   const pull = r.held && r.hooked ? 0.4 + 0.6 * quick : 0, soon = r.vy < 0 ? r.height / -r.vy : 9, fall = pull ? 0 : share((-r.vy - 1400) / 2800);
   set('air', w * (0.4 + 0.8 * quick + 0.25 * fall), 1500 + 5500 * quick ** 1.3 + 3000 * fall, 0.75 + 0.5 * quick + 0.3 * fall, 0.07);
-  set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage), 2500 + 9000 * quick, 0.8 + 0.45 * quick, 0.05);
-  if (t < late) { next = late; return; }
+  set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage + 0.9 * strain ** 1.5), 2500 + 9000 * quick + 5000 * strain, 0.8 + 0.45 * quick + 0.7 * strain, 0.05);
+  if (t < late || t < gone) { next = Math.max(late, gone); return; } // only air
   if (next < t - 0.1) { next = t + 0.02; step = 0; } // after a wait
   // A fall holds its breath, so the hit lands in a gap.
   if (fall > 0.45 && soon < 0.075 && t - falling > 0.4) { falling = t; clear(); next = Math.max(next, t + 0.16); flow.gain.cancelScheduledValues(t); slide(flow.gain, 0.25, 0.012); flow.gain.setTargetAtTime(1, t + 0.16, 0.07); }
@@ -200,7 +202,24 @@ export function good(edge) { // a low swing
 }
 export function razor(edge) { play('skip1', { rate: 0.8, gain: 0.5 }); buzz([20, 15, 25 + 35 * edge]); }
 export function hook() { climb = 0; play('hook', { gain: 0.8 }); buzz(12); }
-export function hurl(wound) { play('hook', { rate: 1.35 + 0.35 * wound, gain: 0.6 + 0.5 * wound }); buzz(20 + 35 * wound); } // letting go of a wound-up throw
+export function hurl(wound) { play('hurl', { rate: 0.95 + 0.12 * wound, gain: 0.6 + 0.6 * wound }); buzz(20 + 35 * wound); } // letting go of a wound-up throw
+// Breaking through the ground: the rope tears, nothing at all, the hit, and a
+// fall with only air and pieces. The pulse is back on the landing.
+const hush = (until) => { gone = until; clear(); flow.gain.cancelScheduledValues(ctx.currentTime); };
+export function charged() { play('charged'); buzz([20, 40, 60]); }
+export function snap() {
+  strain = 0;
+  if (ctx) { hush(ctx.currentTime + 0.5); slide(flow.gain, 0, 0.012); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.5, 0.2); } // in case no hit follows
+  play('tearing');
+  buzz(12);
+}
+export function smash(hard) {
+  strain = 0;
+  if (ctx) { hush(ctx.currentTime + 1.4); slide(flow.gain, 0, 0.005); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.35, 0.35); }
+  play('smash', { gain: 1.1 + 0.35 * hard });
+  buzz([90, 20, 60, 25, 40, 30, 25, 40, 15]);
+}
+export function deeper() { play('deeper'); buzz(35); }
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }
 export function tumble(lost) { drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
 export function scrape() { drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }

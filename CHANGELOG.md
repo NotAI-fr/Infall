@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Sounds for breaking through the ground: a chord when the charge is full, a rope that strains higher until it tears, a moment of nothing, the smash with pieces raining past, and only air until the landing brings the pulse back. Going over an edge into the next land is a soft drop
+- A wound-up throw has a sound of its own
+
 ## 0.43.0 - 2026-12-27
 
 - Slingshot, a fourth throw to try on the throw page. From high up the rope is elastic: while you hold, the ball strains against it and slows, and letting go gives that back with more. The higher you are, the further it stretches. Near the land it is the usual throw

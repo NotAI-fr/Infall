@@ -67,6 +67,26 @@ test('sound: each of the four stages has its own', () => {
   for (let n = 1; n <= 4; n++) assert.deepEqual(during(() => sound.ignite(n / 3)), [`stage${n}`]);
 });
 
+test('sound: breaking through the ground is a tear, a hit, and no pulse until the landing', () => {
+  const run = ball();
+  const flow = (secs) => { const list = []; for (let t = 0; t < secs; t += 0.03) { device.currentTime += 0.03; run.time += 0.03; list.push(...during(() => sound.live(run))); } return list.filter((n) => /^(soft|hard)/.test(n)).length; };
+  assert.deepEqual(during(() => sound.charged(1)), ['charged']);
+  Object.assign(run, { held: true, hooked: true });
+  const before = flow(1.5);
+  run.breaking = true;
+  assert.ok(flow(1.5) > before, 'the rope strains faster');
+  Object.assign(run, { held: false, hooked: false, breaking: false });
+  assert.deepEqual(during(() => sound.snap(1)), ['tearing']);
+  assert.equal(flow(0.2), 0);
+  assert.deepEqual(during(() => sound.smash(1)), ['smash']);
+  assert.equal(flow(1), 0, 'only air on the way down');
+  sound.skip(0.5);
+  assert.ok(flow(0.5) > 0, 'the landing brings the pulse back');
+  sound.smash(1);
+  assert.ok(flow(2.2) > 0, 'and so does time');
+  assert.deepEqual(during(() => { sound.deeper(1); sound.hurl(1); }), ['deeper', 'hurl']);
+});
+
 test('sound: the volume sliders reach what they are for', () => {
   const has = (value) => gains.some((g) => Math.abs(g.gain.value - value) < 1e-9);
   sound.setVolume('volume', 80);
