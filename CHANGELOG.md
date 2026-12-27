@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.52.1 - 2026-12-27
+
+- The sound for mirrors, which come next: a smooth, bright glide that swells up behind the swing's own hit, a step higher with every low swing in a row, up to five. A touch starts the row again. Nothing plays it yet
+
 ## 0.52.0 - 2026-12-27
 
 - The new lands are in the main game, with charged ground on every climb in Steps and Basins and in the mix of those two. Its numbers are saved in `versions/0.52.0-endless.js`, and tests fail if its movement or its lands change

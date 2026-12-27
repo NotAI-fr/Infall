@@ -122,6 +122,18 @@ def zap(n):  # charged ground lets go into the ball: a crackle running up into a
     parts += [(string, .5 + .2 * u, 0), (unit(piano(top, .5)), .4, 0), (body(170, 73.4, .24 + .18 * u, .03, 2.2), .8 + .9 * u, 0), (hall(c / np.abs(c).max(), 1 + u, .5), .2 + .25 * u, .003)]
     if n > 1: parts.append((cut(W('impacts/impact-heavy-hard'), .3), .25 * (n - 1), 0))
     return front(both(*parts), .7 + .5 * u)
+def skim(n):  # gliding over a mirror: nothing is struck, a rubbed glass slides up to its note as the air opens, from one ear to the other
+    u = n / 4; secs = 1.15 + .15 * u; t = T(secs); top = [74, 78, 81, 83, 86][n]; out = []
+    bend = -(4 + u) * np.exp(-t / .075)  # it comes up from below and settles
+    swell = np.minimum(1, t / .11) ** 1.6 * np.exp(-np.maximum(0, t - .13) / (.26 + .1 * u)); side = .5 + .4 * np.tanh((t - .2) / .12)
+    air = sweep(.6, 900, 5200 + 2800 * u, .4, lambda v: v ** 1.2 * (1 - v) ** 1.8 * 5, 80 + n); air = np.pad(air, (0, max(0, len(t) - len(air))))[:len(t)]
+    for ch in (0, 1):
+        y = np.zeros(len(t))
+        for m, g in [(top, 1), (top - 12, .45)] + [(top + 7, .3)] * (n > 1) + [(top + 12, .28)] * (n > 2):
+            ph = 2 * np.pi * np.cumsum(hz(m) * 2 ** ((bend + .1 * np.sin(2 * np.pi * 5.5 * t + ch) * np.minimum(1, t / .4)) / 12) * (1 + (.0012 if ch else -.0012))) / SR
+            y += g * (np.sin(ph) + .22 * np.sin(2 * ph + .7) + .13 * np.sin(3 * ph) + (.05 + .06 * u) * np.sin(4.2 * ph))
+        out.append((unit(y) * swell + (.3 + .15 * u) * air) * np.sqrt(side if ch else 1 - side))
+    return hall(np.stack(out), 1.6 + .6 * u, .4, 9000)
 def hook(): return hall(both((pulse(74, 1), .5, 0), (snap(4, 2500, 9000), .4, 0)), .5, .15)
 def passing(n):  # something goes by: a sharp swell, high coming and low going, from right to left
     secs = .3; t = T(secs) - .11; v = [16, 24, 34][n]; d = np.sqrt(1 + (v * t) ** 2); near = d ** -2.2; drop = 1 - .42 * v * t / d; x = nz(len(t) + 4096, 20 + n)
