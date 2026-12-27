@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.52.1 - 2026-12-27
+
+- Drawing for what comes next. The hills behind you have shapes for three new lands: ramps over a sheer drop for cliffs, narrow even peaks for ridges, long slopes into a ravine for chutes. A land without a shape of its own is drawn as hills
+- Mirror ground, for low swings: still water in the land that shows the sun and the ball's light, brighter the lower you pass and clearer with every good swing in a row. A touch breaks the picture. No land has it yet. The main game is unchanged
+
 ## 0.52.0 - 2026-12-27
 
 - The new lands are in the main game, with charged ground on every climb in Steps and Basins and in the mix of those two. Its numbers are saved in `versions/0.52.0-endless.js`, and tests fail if its movement or its lands change
