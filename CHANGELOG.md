@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.44.1 - 2026-12-27
+
+- Breaking through the ground: everything goes quiet for a real moment after the rope tears, and the smash is the loudest sound in the game, also on a phone speaker. The pulse no longer comes back before a long fall has ended
+- The chord of a full charge is softer
+
 ## 0.44.0 - 2026-12-27
 
 - Lands, a version to try on a page of its own. Clean links charge the ball, and light in the cracks of the ground shows how full it is. Once it is full, hold from high up and do not let go: the rope tears and you go through the ground, into the next land far below

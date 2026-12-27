@@ -20,7 +20,7 @@ const ACCENT = [1, 0.42, 0.62, 0.5, 0.85, 0.42, 0.66, 0.58];
 const RIFF = [[0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 12, 0, 0, 0, 12, 0], [0, 12, 0, 12, 0, 12, 7, 12], [0, 12, 7, 12, 0, 19, 12, 24], [0, 24, 12, 19, 12, 24, 19, 24]]; // one for each speed stage
 
 const ready = {}; // the sounds by name, as they finish loading
-let ctx, out, hits, flow, air, dark;
+let ctx, out, hits, top, flow, air, dark; // top: what still sounds when everything else is hushed
 let run = null, skipped = -9, last = 0, falling = 0, late = 0, gone = 0, strain = 0; // late: until when a loss is still draining; gone: until when the pulse is away after a smash; strain: how long a rope has been about to break through
 let root = 50, step = 0, next = 0, climb = 0, quick = 0; // the pulse: chord, sixteenth, when the next one is due, steps climbed by the rope, speed: 1 is fast, up to 1.4 beyond
 let queue = []; // notes of the pulse that have not sounded yet
@@ -36,7 +36,7 @@ export function setVolume(id, level) {
   volume[id] = level;
   if (!ctx) return;
   slide(out.gain, LOUDEST * gainOf('volume'), 0.02);
-  slide(hits.gain, gainOf('effects'), 0.02);
+  for (const bus of [hits, top]) slide(bus.gain, gainOf('effects'), 0.02);
 }
 // Browsers only allow sound after a touch, so this runs on every touch.
 export function wake() {
@@ -48,11 +48,12 @@ export function wake() {
       const limit = ctx.createDynamicsCompressor();
       limit.threshold.value = -6; limit.knee.value = 4; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.1;
       limit.connect(out).connect(ctx.destination);
-      [hits, flow, air] = [0, 0, 0].map(() => ctx.createGain());
+      [hits, top, flow, air] = [0, 0, 0, 0].map(() => ctx.createGain());
       dark = ctx.createBiquadFilter(); // open, until a loss closes it
       dark.frequency.value = 18000;
       air.connect(flow).connect(dark).connect(limit);
       hits.connect(limit);
+      top.connect(limit);
       for (const id in volume) setVolume(id, volume[id]);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -209,14 +210,14 @@ const hush = (until) => { gone = until; clear(); flow.gain.cancelScheduledValues
 export function charged() { play('charged'); buzz([20, 40, 60]); }
 export function snap() {
   strain = 0;
-  if (ctx) { hush(ctx.currentTime + 0.5); slide(flow.gain, 0, 0.012); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.5, 0.2); } // in case no hit follows
-  play('tearing');
+  if (ctx) { hush(ctx.currentTime + 0.5); slide(flow.gain, 0, 0.012); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.5, 0.2); slide(hits.gain, 0, 0.02); hits.gain.setTargetAtTime(gainOf('effects'), ctx.currentTime + 0.5, 0.05); } // back by themselves, in case no hit follows
+  play('tearing', { into: top });
   buzz(12);
 }
 export function smash(hard) {
   strain = 0;
-  if (ctx) { hush(ctx.currentTime + 1.4); slide(flow.gain, 0, 0.005); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.35, 0.35); }
-  play('smash', { gain: 1.1 + 0.35 * hard });
+  if (ctx) { hush(ctx.currentTime + 1.7); slide(flow.gain, 0, 0.005); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.35, 0.35); }
+  play('smash', { gain: 1.1 + 0.35 * hard, into: top });
   buzz([90, 20, 60, 25, 40, 30, 25, 40, 15]);
 }
 export function deeper() { play('deeper'); buzz(35); }
