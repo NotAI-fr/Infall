@@ -201,6 +201,11 @@ export function good(edge) { // a low swing
 export function razor(edge) { play('skip1', { rate: 0.8, gain: 0.5 }); buzz([20, 15, 25 + 35 * edge]); }
 export function hook() { climb = 0; play('hook', { gain: 0.8 }); buzz(12); }
 export function hurl(wound) { play('hook', { rate: 1.35 + 0.35 * wound, gain: 0.6 + 0.5 * wound }); buzz(20 + 35 * wound); } // letting go of a wound-up throw
+// Stand-ins for going deeper, until they get sounds of their own.
+export function charged() { play('level', { gain: 0.6 }); buzz([20, 30, 20, 30, 60]); }
+export function snap() { play('hook', { rate: 1.8, gain: 0.9 }); buzz(25); }
+export function smash(size) { play('stage3', { rate: 0.8, gain: 0.7 + 0.3 * size }); ripple(); buzz([90, 40, 60, 30, 160]); }
+export function deeper() { play('skip1', { rate: 0.7, gain: 0.5 }); buzz(40); }
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }
 export function tumble(lost) { drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
 export function scrape() { drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }

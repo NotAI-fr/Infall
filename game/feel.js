@@ -191,6 +191,8 @@ export const FEEL = {
   throwFlat: 0, // how much flatter it leaves
   throwHit: [2000, 5500], // and the softest and the hardest hit, as speed into the land
   slingRest: 0.42, // a throw needs one pause this long among the last three holds, so drumming is none
+  lands: null, // one land below the other: how much combo fills the charge, how far it can grow (1 is full), the height a hold must start
+  // from to go through, the height at which the rope tears, how far down the next land is, the speed a full charge adds, and the seconds a land lasts
   sling: null, // the harder throw being tried: a hold high up winds it, letting go hurls the ball down
   // wind: [seconds until it starts, seconds until it is full], kick: speed on letting go, at the least and when full,
   // down: how steep it then goes, in degrees, turn: how fast it gets there, in radians per second,
@@ -311,6 +313,8 @@ export const VERSIONS = {
 // The throw experiment, on a page of its own: Swing with a harder throw.
 VERSIONS.Fling = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.34], kick: [500, 2200], down: [20, 46], turn: 9 } };
 VERSIONS.Slingshot = { ...VERSIONS.Swing, sling: { down: [16, 50], turn: 9, elastic: { from: [900, 2400], most: 2600, draw: 9000, gives: 3.2 } } };
+// Charge and break, on a page of its own: the slingshot, and lands below each other.
+VERSIONS.Lands = { ...VERSIONS.Slingshot, lands: { full: 10, most: 2, from: 950, snap: 400, deep: 7000, push: 900, lasts: 45 } };
 VERSIONS.Reel = { ...VERSIONS.Swing, sling: { wind: [0.05, 0.3], kick: [650, 2300], down: [0, 0], turn: 6, reel: 400, save: 0.5 } };
 
 // What was changed on Fire since 0.15.0, each part on its own. With all of them

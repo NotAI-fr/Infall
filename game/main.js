@@ -90,6 +90,7 @@ function tick(now) {
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   if (event === 'burst') slow = 0.22;
+  if (event === 'smash') slow = 0.12;
   const { combo } = run;
   if (event === 'good') {
     view.glint(run, strength);

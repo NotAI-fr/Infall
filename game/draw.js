@@ -186,6 +186,33 @@ export function burst(run) {
   punch = 1.3;
   for (let i = 0; i < 30; i++) throwBit(run.x, run.y, run.vx * (0.3 + 0.9 * Math.random()), 3200 * (Math.random() - 0.3), i % 3 > 0);
 }
+// Through the ground. Called while the old land is still on the canvas. The
+// next one is far below, and the view starts from where it was.
+export function smash(run, size) {
+  shatter(canvas, w, h, ballX, ballY, color[7] || WHITE);
+  lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep);
+  shake = 10 + 10 * size;
+  punch = 1 + 0.6 * size;
+}
+export function snap() { punch = 0.8; }
+// A plain stand-in for the charge: light in the cracks of the land under the ball.
+function drawCharge(run, k, sx, sy) {
+  const { land, x, charge } = run, far = 500 + 900 * charge;
+  g.strokeStyle = color[7];
+  for (let n = Math.ceil((x - far) / 160); n * 160 < x + far; n++) {
+    const at = n * 160, near = 1 - Math.abs(at - x) / far;
+    if (near < 0.05) continue;
+    const deep = (120 + 420 * hash(n)) * Math.min(1.4, charge) * near, top = land.ground(at);
+    g.globalAlpha = Math.min(1, near * 1.6) * (charge < 1 ? 0.55 : 0.85 + 0.15 * Math.sin(clock * 14));
+    g.lineWidth = (charge < 1 ? 1.5 : 3) + (run.breaking ? 1.5 : 0);
+    g.beginPath();
+    g.moveTo(sx(at), sy(top - 12));
+    g.lineTo(sx(at + 60 * (hash(n + 7) - 0.5)), sy(top - deep * 0.5));
+    g.lineTo(sx(at + 120 * (hash(n + 3) - 0.5)), sy(top - deep));
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
 // A tap on steep land: the ball digs in, and earth flies up in front of it.
 export function dig(run) {
   shake = 11;
@@ -299,6 +326,7 @@ export function draw(run, x, y, dt, state, best) {
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.posts) drawMarks(run, left, right, k, sx, sy);
   drawGlow(g, { w, k, left, dt, sx, sy, ground: (wx) => course.ground(wx) });
+  if (run.charge > 0 && state === 'play') drawCharge(run, k, sx, sy);
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
@@ -464,8 +492,8 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
   const { aim } = run;
   if (aim) { // a throw being wound up: the rope holds on to the land where letting go sends you, and tightens
     const tx = sx(aim.x), ty = sy(aim.y);
-    g.strokeStyle = WHITE;
-    g.lineWidth = 2 + 4 * run.wound;
+    g.strokeStyle = run.breaking ? color[7] : WHITE; // in the colour of the charge it will go through
+    g.lineWidth = 2 + 4 * run.wound + (run.breaking ? 2 : 0);
     g.beginPath();
     const strain = f.sling.elastic ? 9 * Math.max(0, run.wound - 0.35) * Math.sin(run.time * 130) : 0; // stretched far, it trembles
     g.moveTo(bx, by);
@@ -685,6 +713,7 @@ function drawText(run, state, best) {
     g.fillText('Hold to swing', w / 2, row - 12);
     g.font = '500 15px system-ui, sans-serif';
     g.fillText(tip, w / 2, row + 12, w - 24);
+    if (run.feel.lands) g.fillText('When the cracks burn bright: hold from high up, don’t let go', w / 2, row + 36, w - 24);
   }
   if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
   if (state === 'dead') {

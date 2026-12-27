@@ -119,6 +119,7 @@ test('hanging on too long costs pace, and the rope hooks again by itself', () =>
 
 test('exact play on the edge is fastest, and hurrying cuts does not pay', () => {
   for (const feel of feels) {
+    if (feel.lands) continue; // the swing of Slingshot, which is in here itself; falling off a land pays on top
     const rate = (thumb) => total(feel, thumb, { thumb: 0.02 }, (r) => r.score / r.time);
     const [edge, safe, hurried] = [timed(feel.heavier ? 0.11 : 0.17) /* it falls faster */ , timed(0.32), SLOPPY['hold while rising']].map(rate);
     assert.ok(edge > safe * (feel.steep || feel.sling?.reel /* an early hold is its throw */ ? 1 : 1.2) && safe * (feel.sling?.reel ? 1.1 /* being hauled down out of a rise is its move; mixing still beats it, see below */ : feel.glide || feel.swoop ? 1.1 : 1) > hurried, // an early hold is no mistake in Glide, and in Swing only a small one; in Core the fall pays, not the edge
@@ -1401,4 +1402,73 @@ test('slingshot: the higher the hold the more it stores, near the land it is the
   }
   const held = (name) => { let x = 0, time = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers(name), seed, { hold: MOVES.mixed().hold, go: (r, t) => r.lowest >= 0 && t > 0.12 }, { thumb: 0.02, maxTime: 30 }); x += r.x; time += r.time; } return x / time; };
   assert.ok(held('Slingshot') < 1.05 * held('Swing'));
+});
+
+// Charge, break and the edge
+
+const LANDS_ON = numbers('Lands');
+const breaker = (when) => { // breaks through as soon as the charge is this far
+  const usual = MOVES.mixed();
+  return {
+    hold: (r, off) => (r.charge >= when && r.vy < 0 && r.height > 1000) || usual.hold(r, off),
+    go: (r, held) => !(r.breaking && r.charge >= when) && usual.go(r, held),
+  };
+};
+const heard = (seed, thumb, options = {}) => {
+  const list = [];
+  const run = play(LANDS_ON, seed, thumb, { thumb: 0.02, maxTime: 60, ...options, watch: (r) => { r.tell ??= (event, strength) => list.push({ event, strength, time: r.time, charge: r.charge, depth: r.depth, combo: r.combo.level, speed: r.speed }); options.watch?.(r); } });
+  return { run, list, of: (event) => list.filter((e) => e.event === event) };
+};
+
+test('break: a full charge and a hold you never let go of goes through, within a fair time, and the fall is short', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const { list, of } = heard(seed, breaker(1));
+    const [first] = of('smash');
+    assert.ok(first && first.time > 8 && first.time < 40, `seed ${seed}: ${first?.time}`);
+    assert.equal(of('snap').length, of('smash').length); // it always tears first
+    for (const smash of of('smash')) {
+      const next = list.find((e) => e.time > smash.time && ['skip', 'bottom', 'tumble', 'scrape'].includes(e.event));
+      if (next) assert.ok(next.time - smash.time > 0.9 && next.time - smash.time < 1.8, `${next.time - smash.time}`);
+      const before = list.filter((e) => e.time < smash.time).at(-1);
+      assert.equal(smash.combo, before.combo); // the combo lives on
+    }
+  }
+});
+
+test('break: letting go is always a throw, so it never happens to you, and the charge stays', () => {
+  for (const move of ['mixed', 'skips', 'swings']) for (let seed = 1; seed <= 6; seed++) {
+    const { run, of } = heard(seed, MOVES[move]());
+    assert.equal(of('smash').length + of('snap').length, 0, move);
+    assert.ok(run.charge <= 2);
+  }
+});
+
+test('break: a longer wait makes a bigger one, and a miss takes the whole charge', () => {
+  let [soon, late] = [[], []];
+  for (let seed = 1; seed <= 6; seed++) {
+    soon.push(...heard(seed, breaker(1)).of('smash').map((e) => e.strength));
+    late.push(...heard(seed, breaker(1.8)).of('smash').map((e) => e.strength));
+  }
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  assert.ok(late.length > 3 && mean(late) > mean(soon) + 0.2, `${mean(late)} ${mean(soon)}`);
+  const run = new Run(LANDS_ON, 1);
+  for (const event of ['good', 'skip', 'good', 'skip']) run.say(event, 1);
+  assert.ok(run.charge > 0);
+  run.say('tumble', 1);
+  assert.equal(run.charge, 0);
+});
+
+test('edge: a land you never break ends by itself, and mixing stays the best way to play', () => {
+  const speed = {};
+  for (const move of ['mixed', 'skips', 'swings']) {
+    let x = 0, time = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const { run, of } = heard(seed, MOVES[move](), { maxTime: 75 });
+      if (!run.dead) assert.ok(of('deeper').length >= 1 && of('deeper')[0].time < 65, `${move}, seed ${seed}`);
+      x += run.x;
+      time += run.time;
+    }
+    speed[move] = x / time;
+  }
+  assert.ok(speed.mixed > 1.1 * Math.max(speed.skips, speed.swings), JSON.stringify(speed));
 });
