@@ -10,7 +10,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - No single move reaches the hottest fire. A test compares simulated players that use one move with ones that mix.
 - Speed: low over the land the ball covers more of it, high up less. How high and how long it flies does not change with that.
 - A miss costs half the pace and leaves time for a tap. A miss with little pace left ends the run.
-- Combo (`game/combo.js`): linking different moves builds it, through five levels, and so do quick skips low over the land. The same move again builds it a little, plain tapping hardly at all. No timer: only a miss breaks it. It is heard and seen, and changes nothing about speed, movement or points.
+- Combo (`game/combo.js`): linking different moves builds it, through five levels, fastest with all three, and so do quick skips low over the land. The same move over and over builds less each time, plain tapping hardly anything. No timer: only a miss breaks it. From the first level on, every link gives an extra kick at the hit, and the two highest levels open a fourth speed stage. Without a combo a run is exactly the same.
 - Signs: the ball's shadow lies straight under it and turns white while a tap skips. A skip sends a short white light ahead along the land, a throw a longer one in the colour of the fire. After a miss the ball's light goes out. The rope shows only while it pulls; lines behind the ball show a drop.
 - Fire: what being fast looks like. It follows pace and has no meter of its own. It lights, turns gold, then blue, and each stage arrives with a burst of thrust. Losing pace shrinks it.
 - Looks: Dusk is on from the start, five more are earned and picked between runs. Echo: 3 skips in a row. Storm: reach a new place. Exposure: the hottest fire. Grid: 5000 points in one run. Invert: 6 skips in a row. A look only changes the picture. The rules for making one are at the top of `game/looks/kit.js`.
@@ -30,7 +30,7 @@ A one-thumb momentum game for a phone. Private, no ads, accounts or internet.
 - Floors: a layer of land hangs above. Hold on to the end of a swing and the rope throws you up, higher the more pace you have. Its cracks light up at full pace. Break through and you are on the next floor, with more pace. Fall short and the launch costs pace. Floors differ in their land: mixed, short hills for skipping, one drop after another, or long heavy hills. The ceiling gets higher and the ball faster with every floor.
 - Chase: a dark front follows, faster as the run goes on, and ends the run when it reaches you. It comes in from the left edge with a heartbeat that quickens.
 
-Status: David likes the movement of 0.35.0, so it is locked: two tests fail if it changes, and any new feel is a new version next to it. The combo comes next, then lands, events and items. No music or APK yet.
+Status: David likes the movement of 0.35.0, so it is locked: two tests fail if it changes. The combo pays on top of it. Next come lands, then events and items. No music or APK yet.
 
 Where the feel comes from:
 
@@ -52,7 +52,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/weigh.js`: the physics of Weight: heavy, light and the skip
 - `game/fly.js`: the physics of Curve: weight, lift and air
 - `game/run.js`: the rules
-- `game/combo.js`: the combo, which only listens to a run
+- `game/combo.js`: the combo, which counts what a run reports
 - `game/land.js`: generates the land
 - `game/draw.js`: screen and camera
 - `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays

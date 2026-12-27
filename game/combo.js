@@ -1,14 +1,15 @@
-// The combo: how well you link moves. It only listens to a run. Nothing in here
-// changes speed, movement or points, and a test holds it to that.
-// Three moves count: a good low swing, a skip, and a throw into a skip. A
-// different move than the last one builds it, and so do skips in quick
-// succession, which only happen low over the land. The same move again builds
-// it a little, plain tapping hardly at all. No timer: only a miss breaks it.
+// The combo: how well you link moves. It only counts; what it pays in speed is
+// in run.js, and without a combo nothing about a run changes.
+// Three moves count: a good low swing, a skip, and a throw into a skip. A move
+// that is not one of the last two builds it most, and going back and forth
+// between two of them half as much. The same move again builds it a little, and
+// less each time, plain tapping hardly at all. Skips in quick succession, which
+// only happen low over the land, build it too. No timer: only a miss breaks it.
 
 const STEPS = [3, 7, 12, 19, 28]; // what it takes to reach each level
 const AGAIN = { swing: 0.3, skip: 0.1, throw: 0.5 }; // the same move once more, against 1 for another one
+const BACK = 0.5; // going back and forth between two moves
 const QUICK = [0.7, 1.15]; // seconds between two touches that count as quickest, and as not quick at all
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36]; // half tones above the lowest note
 
 const MISSES = ['tumble', 'scrape', 'crash'];
 const share = (v) => Math.min(1, Math.max(0, v));
@@ -31,12 +32,11 @@ export class Combo {
     this.rose = false; // the last link reached a new level
     this.force = 0; // how hard the last hit was by itself, 0 to 1, repeated or not
     this.move = ''; // swing, skip or throw
+    this.same = 0; // times in a row it came again
+    this.before = ''; // and the one before it
     this.touched = -9; // when the last skip was
     this.quick = 0; // quick skips in a row
   }
-
-  // The note of the last link, in half tones. It climbs with the combo.
-  get note() { return SCALE[Math.min(SCALE.length - 1, Math.floor((this.sum / STEPS.at(-1)) * (SCALE.length - 1)))]; }
 
   // How much the world and the sound should make of the last hit: its force,
   // times what the combo makes of it. 0.15 for the lightest without a combo, up to 4.
@@ -66,8 +66,10 @@ export class Combo {
   }
 
   link(move, power, quick) {
-    const fresh = this.move ? Math.max(move === this.move ? AGAIN[move] : 1, quick) : 0.5;
+    this.same = move === this.move ? this.same + 1 : 0;
+    const fresh = this.move ? Math.max(this.same ? AGAIN[move] * 0.7 ** (this.same - 1) : move === this.before ? BACK : 1, quick) : 0.5;
     const worth = fresh * (1 + power);
+    this.before = this.move;
     this.move = move;
     this.links++;
     this.sum += worth;

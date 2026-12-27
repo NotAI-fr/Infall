@@ -1,6 +1,5 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
-import { Combo } from './combo.js';
 import { FEEL, SHOWN, LABELS } from './feel.js';
 import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
@@ -38,7 +37,6 @@ let frames = 0;
 const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;
-  run.combo = new Combo(); // for the pictures; the run itself never looks at it
   view.resetView(run);
   spare = slow = beat = 0;
   oldX = run.x;
@@ -90,9 +88,9 @@ function tick(now) {
 }
 
 // What the run reports, turned into sound, vibration and pictures.
-function heard(event, strength) {
+function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   if (event === 'burst') slow = 0.22;
-  const { combo } = run, heardOf = feel.combo ? combo.hear(event, strength, run) : null;
+  const { combo } = run;
   if (event === 'good') {
     view.glint(run, strength);
     sound.good(strength);

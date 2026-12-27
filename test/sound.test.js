@@ -54,7 +54,7 @@ test('sound: every link of a combo rings, and a new level rings out above', () =
   const run = ball(), { combo } = run;
   sound.live(run);
   for (let i = 0; i < 30; i++) {
-    const found = combo.hear(i % 2 ? 'good' : 'skip', 0.6, { ...run, time: i * 5, pace: 1, skipped: false });
+    const found = combo.hear(i % 3 ? 'skip' : 'good', 0.6, { ...run, time: i * 5, pace: 1, skipped: false, kick: i % 3 === 2 ? 1.5 : 1 }); // swing, skip, throw
     const list = during(() => sound.link(found.hit, combo));
     assert.ok(list.some((n) => n.startsWith('chime')));
     assert.equal(list.includes('level'), combo.rose);

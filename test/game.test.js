@@ -742,7 +742,7 @@ test('Weight: a throw comes down sooner and harder, and only when you ask', () =
     until(run, (r) => r.skid > 0 || (falling(r) && !r.held && !r.landing(0.15)));
     if (run.skid > 0) continue;
     const go = (held) => {
-      const r = Object.assign(Object.create(Run.prototype), run, { swing: { ...run.swing }, tell: null });
+      const r = Object.assign(Object.create(Run.prototype), run, { swing: { ...run.swing }, tell: null, combo: null });
       if (held) r.press();
       const from = r.time;
       until(r, () => r.riding || r.skid > 0);
@@ -823,7 +823,7 @@ test('Weight, Fixed and Swing: a tap after a throw skips, a little early or late
           if (run.riding || run.lowest >= 0) break; // too low for a throw of this length
           run.release();
           throws++;
-          const free = Object.assign(Object.create(Run.prototype), run, { tell: null, armed: false, swing: { ...run.swing }, touch() { this.dead = true; } });
+          const free = Object.assign(Object.create(Run.prototype), run, { tell: null, combo: null, armed: false, swing: { ...run.swing }, touch() { this.dead = true; } });
           until(free, (r) => r.dead);
           lands = free.time;
         } else if (lands && !tapped && run.time >= lands + off) {
@@ -847,7 +847,7 @@ test('Weight: one motion is enough: hold to drop, let go as it lands, and it ski
       until(run, (r) => r.skid > 0 || r.riding || (r.vy < 0 && r.height > 300));
       if (run.skid > 0 || run.riding) continue;
       run.press();
-      const copy = Object.assign(Object.create(Run.prototype), run, { tell: null, swing: { ...run.swing } });
+      const copy = Object.assign(Object.create(Run.prototype), run, { tell: null, combo: null, swing: { ...run.swing } });
       until(copy, (r) => r.riding || r.skid > 0);
       const lands = copy.time, { skips: before } = run;
       if (lands - run.time < 0.2) continue;
@@ -1126,11 +1126,11 @@ test('Swing: the version David likes keeps its numbers', () => {
   for (const key in SAVED) assert.deepEqual(now[key], SAVED[key], key);
 });
 
-test('Swing: the version David likes moves exactly as it did', () => {
+test('Swing: without what the combo pays, it moves exactly as the version David likes', () => {
   // A thumb of its own, so that changes to the simulated players do not matter:
   // swings when low, throws from high up, taps at the touch, now and then too late or not at all.
   const path = (seed) => {
-    const run = new Run(numbers('Swing'), seed);
+    const run = new Run({ ...numbers('Swing'), comboPays: false }, seed);
     let s = seed, from = 0, up = Infinity, throwing = false, marks = [], next = 1;
     const chance = () => (s = (s * 16807) % 2147483647) / 2147483647;
     run.press();
@@ -1170,39 +1170,89 @@ const combos = (name, thumb) => { // average level, and the highest
   let sum = 0, steps = 0, best = 0;
   for (let seed = 1; seed <= 10; seed++) {
     const combo = new Combo();
-    play(SWING, seed, MOVES[name](), { thumb, maxTime: 45, watch: (r) => { r.tell ??= (e, v) => combo.hear(e, v, r); sum += combo.level; steps++; } });
+    play({ ...SWING, comboPays: false }, seed, MOVES[name](), { thumb, maxTime: 45, watch: (r) => { r.tell ??= (e, v) => combo.hear(e, v, r); sum += combo.level; steps++; } });
     best = Math.max(best, combo.best);
   }
   return [sum / steps, best];
 };
 const fake = (over) => ({ time: 0, kick: 1, skipped: false, ...over });
 
-test('combo: it changes nothing about a run', () => {
-  const path = (listen) => {
-    const out = [], combo = new Combo();
-    const run = new Run(SWING, 4), thumb = MOVES.mixed();
-    if (listen) { run.combo = combo; run.tell = (e, v) => combo.hear(e, v, Object.freeze({ time: run.time, kick: run.kick, skipped: run.skipped })); }
-    let since = 0;
-    run.press();
-    run.release();
-    while (!run.dead && run.time < 30) {
-      since += STEP;
-      if (!run.opening && (run.held ? thumb.go(run, since) : !run.hooked && thumb.hold(run, 0))) { if (run.held) run.release(); else run.press(); since = 0; }
-      run.step();
-      out.push(run.x, run.y, run.pace, run.score);
-    }
-    if (listen) assert.ok(combo.best >= 2, 'it did hear something');
-    return out;
+// Plays the same thumb by the clock, so that both runs get the same presses for as long as they are the same.
+const side = (over, seed, upTo) => {
+  const run = new Run({ ...SWING, ...over }, seed), thumb = MOVES.mixed(), out = [];
+  let since = 0;
+  run.press();
+  run.release();
+  while (!run.dead && run.time < upTo) {
+    since += STEP;
+    if (!run.opening && (run.held ? thumb.go(run, since) : !run.hooked && thumb.hold(run, 0))) { if (run.held) run.release(); else run.press(); since = 0; }
+    run.step();
+    out.push([run.combo.best, run.x, run.y, run.pace, run.score]);
+  }
+  return out;
+};
+
+test('combo: until it reaches its first level a run is exactly the same, and then it is faster', () => {
+  let paid = 0, plain = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const a = side({}, seed, 45), b = side({ comboPays: false }, seed, 45);
+    const first = a.findIndex(([best]) => best > 0);
+    assert.ok(first > 240, 'some of the run is without a combo');
+    assert.deepEqual(a.slice(0, first), b.slice(0, first));
+    paid += a.at(-1)[1];
+    plain += b.at(-1)[1];
+  }
+  assert.ok(paid > plain * 1.05, `${paid} ${plain}`);
+});
+
+test('combo: each link pays at the hit, more with every level, and a plain tap hardly anything', () => {
+  const gain = (level, kick, before) => {
+    const run = new Run(SWING, 1);
+    Object.assign(run.combo, { level, sum: [0, 3, 7, 12, 19, 28][level], move: before, before: '', touched: -9 });
+    Object.assign(run, { vx: 6000, vy: 0, pace: 1, stage: 2, kick, time: 5 });
+    run.say('skip', 0.5);
+    return run.speed - 6000;
   };
-  assert.deepEqual(path(true), path(false));
+  assert.equal(gain(0, 1.8, 'swing'), 0);
+  for (let level = 2; level <= 5; level++) assert.ok(gain(level, 1.8, 'swing') > gain(level - 1, 1.8, 'swing'));
+  assert.ok(gain(5, 1.8, 'swing') > 700);
+  assert.ok(gain(5, 1, 'skip') < 80);
+});
+
+test('combo: the fourth stage needs a long combo, and one miss takes it away', () => {
+  let reached = 0;
+  for (let seed = 1; seed <= 5; seed++) {
+    for (const pays of [true, false]) {
+      let most = 0;
+      const run = play({ ...SWING, comboPays: pays }, seed, MOVES.mixed(), { thumb: 0.02, maxTime: 55, watch: (r) => {
+        if (r.stage === 4 && most < 4) assert.ok(r.combo.level >= 4);
+        most = Math.max(most, r.stage);
+      } });
+      if (!pays) assert.ok(most <= 3); else if (most === 4) reached++;
+      if (run.stage === 4 && !run.dead) {
+        const before = run.pace;
+        run.tumble();
+        run.step();
+        assert.ok(run.stage < 4 && run.pace < before * 0.6 && run.combo.level === 0);
+      }
+    }
+  }
+  assert.ok(reached >= 3, `${reached}`);
+  for (const name of ['skips', 'swings']) for (let seed = 1; seed <= 4; seed++) play(SWING, seed, MOVES[name](), { thumb: 0.02, maxTime: 55, watch: (r) => assert.ok(r.stage < 4, name) });
 });
 
 test('combo: mixing moves builds it, the same move barely, tapping hardly at all, also with a sloppy thumb', () => {
   for (const thumb of [0.02, 0.05]) {
     const [mixed, top] = combos('mixed', thumb), [swings] = combos('swings', thumb), [skips, most] = combos('skips', thumb);
-    assert.ok(mixed > swings * (thumb > 0.03 ? 1.1 : 1.3) && /* a sloppy swing now and then becomes a skip, which is mixing */ swings > skips * 1.3, `${mixed} ${swings} ${skips}`);
+    assert.ok(mixed > Math.max(swings, skips) * (thumb > 0.03 ? 1.2 : 2) /* a sloppy swing now and then becomes a skip, which is mixing */ && skips < 1, `${mixed} ${swings} ${skips}`);
     assert.ok(top === 5 && most <= 2, `${top} ${most}`);
   }
+});
+
+test('combo: three moves build it faster than two, and hurried swings hardly at all', () => {
+  const after = (moves) => { const combo = new Combo(); for (let i = 0; i < 24; i++) { const move = moves[i % moves.length]; combo.hear(move === 'swing' ? 'good' : 'skip', 0.4, fake({ time: i * 2, kick: move === 'throw' ? 1.5 : 1 })); } return combo.sum; };
+  assert.ok(after(['swing', 'skip', 'throw']) > 1.6 * after(['skip', 'throw']));
+  assert.ok(after(['skip', 'throw']) > 3 * after(['swing']));
 });
 
 test('combo: quick skips in a row count as a chain, and hit harder each time', () => {
@@ -1229,14 +1279,14 @@ test('combo: a bigger throw hits harder, only a miss breaks it, and time does no
   const link = (kick) => { const combo = new Combo(); combo.hear('good', 0.4, fake()); return combo.hear('skip', 0.5, fake({ time: 5, kick })).hit; };
   assert.ok(link(2) > link(1.3) && link(1.3) > link(1));
   const combo = new Combo();
-  let note = -1;
+  let sum = 0;
   for (let i = 0; i < 20; i++) {
-    combo.hear(i % 2 ? 'good' : 'skip', 0.4, fake({ time: i * 90 }));
-    assert.ok(combo.note >= note && combo.fill >= 0 && combo.fill <= 1);
-    note = combo.note;
+    combo.hear(i % 3 ? 'skip' : 'good', 0.4, fake({ time: i * 90, kick: i % 3 === 2 ? 1.5 : 1 })); // swing, skip, throw
+    assert.ok(combo.sum > sum && combo.fill >= 0 && combo.fill <= 1);
+    sum = combo.sum;
   }
   const { level } = combo;
-  assert.ok(level >= 4 && note > 12);
+  assert.ok(level >= 4);
   for (const event of ['slip', 'cut', 'hook', 'cool', 'bottom']) assert.equal(combo.hear(event, 1, fake({ time: 9999 })), null);
   assert.equal(combo.level, level);
   assert.ok(combo.hear('tumble', 1, fake()).lost > 0.6);
