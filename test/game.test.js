@@ -1400,7 +1400,7 @@ test('harder throws: mixing moves stays clearly better than any one of them, and
     for (const [one, by] of [['skips', 1.1], ['swings', 1.1], ['hold while rising', 1.05]]) assert.ok(mixed > by * rate(name, one), `${name}, ${one}: ${mixed} ${rate(name, one)}`);
     const { sling, climbs, holds, comboSteps, ...rest } = numbers(name), { sling: none, climbs: _climbs, holds: _holds, comboSteps: _steps, ...usual } = numbers('Swing');
     if (name !== 'Main') assert.deepEqual(numbers(name), { ...numbers('Swing'), sling });
-    else assert.deepEqual({ ...rest, comboPace: usual.comboPace }, usual);
+    else assert.deepEqual({ ...rest, comboPace: usual.comboPace, mood: usual.mood }, usual); // mood is only the colours
     assert.equal(none, null);
   }
 });
