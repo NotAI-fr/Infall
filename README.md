@@ -53,6 +53,23 @@ Where the feel comes from:
 
 Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: swinging between fixed points is commit `7e3b12c`; the version with the Slopes mode is commit `f6b6ed1`; Skim and Swoop are commit `441438c`; Wild, and 0.4.0 playable on the page, are commit `987ebd7`; Razor, playable on the page, is commit `b913d1f`; the first kind of fire is commit `33b01fe`; Flow, where a skip needed a long hold, is commit `8ea12bc`.
 
+## Run it anywhere
+
+The whole game is `index.html` and the `game` folder, 1.7 MB together. There is nothing to install or build, and it never needs the internet. The other folders are for development.
+
+On a computer with Python 3:
+
+1. On GitHub choose Code, then Download ZIP, and unzip it.
+2. Open a terminal in the unzipped folder, the one with `index.html` in it, and start a web server: `python3 -m http.server 8000`. On Windows it is `py -m http.server 8000`.
+3. Open `http://localhost:8000` in a browser. Play with the mouse or the space bar.
+4. To stop, press Ctrl+C in the terminal.
+
+On a phone or tablet: keep that server running, with both devices on the same Wi-Fi. Find the computer's local IP address (`ip addr` on Linux, `ipconfig` on Windows, the Wi-Fi settings on a Mac) and open it on the phone with `http://` in front and `:8000` behind, for example `http://192.168.1.20:8000`. If it does not load, the computer's firewall is probably blocking port 8000.
+
+On a website: upload `index.html` and the `game` folder, side by side, to any static host. A subfolder works too. Anyone with the address can then play it.
+
+Opening `index.html` by double-clicking does not work: browsers refuse to load a page's scripts and sounds straight from the disk, so it needs a server, even a local one.
+
 ## Tuning
 
 **Tune**, at the top right, opens the volume and the feel sliders below the running game. 100 is the start value. Changes act at once and are remembered on this device. Copy gives all of it as text, Reset goes back to 100.
