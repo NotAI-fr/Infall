@@ -1875,6 +1875,58 @@ test('loose: an early tap also skips right after a throw or another skip', () =>
   assert.ok(landings('Loose', 0.26, 0.08, skips) > 0.95);
 });
 
+test('loose: taps in a hurry while the ball floats low are no swings, and end in a skip', () => {
+  const skips = (name) => { // from low flights that last, tapping all the time: share that skips before anything else happens
+    let n = 0, good = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      let from = null, low = 0;
+      play(numbers(name), seed, MOVES.mixed(), { thumb: 0.04, maxTime: 40, watch: (r) => {
+        if (!r.held && !r.hooked && !(r.skid > 0) && !r.opening && !r.first && r.height < 420 + BALL) {
+          low += STEP;
+          from ??= Object.assign(Object.create(Run.prototype), r, { swing: { ...r.swing }, apart: [...r.apart], combo: null, tell: null });
+          return;
+        }
+        if (low > 0.55) {
+          let first = '', next = from.time + 0.15;
+          from.tell = (event) => { if (['skip', 'good', 'cut', 'tumble', 'scrape'].includes(event)) first ||= event; };
+          for (let i = 0; i < 1.8 / STEP && !first; i++) {
+            if (from.time >= next) { if (from.held) from.release(); else from.press(); next = from.time + (from.held ? 0.06 : 0.12); }
+            from.step();
+          }
+          n++;
+          good += first === 'skip';
+        }
+        from = null;
+        low = 0;
+      } });
+    }
+    assert.ok(n > 10, String(n));
+    return good / n;
+  };
+  assert.ok(skips('Close') < 0.4);
+  assert.ok(skips('Loose') > 0.9);
+});
+
+test('loose: holding on through a break, or again in the fall, swings clear of the next land', () => {
+  const touches = (name, at) => {
+    let n = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const r = new Run(numbers(name), seed);
+      Object.assign(r, { opening: false, x: 4000, y: r.land.ground(4000) + 300, vx: 6000, vy: -3500, charge: 1.2, pace: 1.2, held: at === 0 });
+      smash(r);
+      const from = r.time;
+      while (r.time - from < 2.5 && !(r.lowest >= 0 && r.hooked && r.angle > 0.15)) {
+        if (at && !r.held && r.time - from >= at) r.press();
+        r.step();
+        if (r.height <= BALL + 0.5) { n++; break; }
+      }
+    }
+    return n;
+  };
+  assert.equal(touches('Close', 0), 8);
+  for (const at of [0, 0.3, 0.8]) assert.equal(touches('Loose', at), 0, String(at));
+});
+
 test('loose: never letting go still costs, and drumming on the screen does not pay', () => {
   const pace = (name, thumb) => { let x = 0, time = 0; for (let seed = 1; seed <= 6; seed++) { const r = play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 40 }); x += r.x; time += r.time; } return x / time; };
   for (const name of ['mashing', 'quick taps', 'never lets go', 'holds right through']) assert.ok(pace('Loose', SLOPPY[name]) < 1.05 * pace('Close', SLOPPY[name]), name);

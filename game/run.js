@@ -104,6 +104,9 @@ export class Run {
     this.pressed = [-9, -18]; // when the last two holds began
     this.quiet = 9; // the longer pause between the last three
     this.dead = false;
+    this.before = null; // the path before a tap close above the land,
+    this.kept = false; // broke through, and the thumb is still down,
+    this.fromFar = false; // a swing out of the first fall into a land: brushing the ground does not spoil it
     this.coming = false; // the first fall of a run, which does not get ever faster
     this.armed = false; // held just before touching the land: a skip is coming
     this.skid = 0; // seconds left to hold after touching the land
@@ -380,6 +383,8 @@ export class Run {
       else {
         const tap = this.feel.near && rested && (!this.slung || this.feel.near.loose) && this.landing(this.feel.near.tap);
         if (this.feel.near) this.armed = false;
+        const { vx, vy, slung, threw, first, freeAt } = this;
+        this.before = !tap && this.feel.near?.loose && this.height < this.feel.near.idle ? { at: this.time, vx, vy, slung, threw, first, freeAt } : null;
         this.hook();
         if (tap) { // let go at once and it was a tap
           this.early = this.time;
@@ -658,7 +663,7 @@ export class Run {
       return;
     }
     if (this.hooked && (this.time < this.sure || ((f.clean || f.holds) && this.lowest >= 0))) { // the rope already pulls up: it slides along the land
-      if (f.holds && this.time >= this.sure) this.scraped = true; // and is no low swing any more
+      if (f.holds && this.time >= this.sure && !(f.near?.loose && this.fromFar)) this.scraped = true; // and is no low swing any more
       swing.angle = Math.max(swing.angle, land);
       return;
     }
@@ -826,7 +831,7 @@ export class Run {
       this.swing.angle = Math.atan2(this.vy, this.vx);
       this.rope = this.reach;
       if (this.breaking) return deeper.watch(this); // this one goes through the ground
-      if (this.vy < 0 && this.trace(this.rope * f.sling.save) <= 60) { // as late as it can still save you
+      if (this.vy < 0 && (this.trace(this.rope * f.sling.save) <= 60 || (f.near?.loose && this.first && this.late > 0))) { // as late as it can still save you
         this.catch();
         this.tight = 0; // it pays as a safe swing, not as a daring late one
       }
@@ -865,6 +870,7 @@ export class Run {
   // faster. Letting go late sends you up a little, more with pace.
   release() {
     const f = this.feel;
+    this.kept = false;
     if (this.torn) { // too late to let go: it goes through
       this.held = false;
       return;
@@ -894,6 +900,7 @@ export class Run {
       return;
     }
     if (f.clean) return this.cast();
+    if (this.before && this.before.at === this.heldAt && this.time - this.heldAt <= f.near.quick[0]) return this.idle();
     if (f.near && this.early === this.heldAt && this.time - this.heldAt <= f.near.quick[this.lowest < 0 ? 0 : 1]) return this.tapped();
     if (this.maybeTap) {
       if (this.hooked) this.lift();
@@ -937,6 +944,16 @@ export class Run {
     this.fumbled = f.oneGrab;
     this.arm();
     this.bendTo = Math.min(this.angle, this.cameIn + Math.atan(this.slope(this.x)));
+    this.bending = f.near.turn;
+  }
+
+  // A quick tap close above the land, but too early for a skip: the ball goes on as
+  // if nothing had happened. Taps in a hurry are no swings, and the next one counts.
+  idle() {
+    const f = this.feel, { at, vx, vy, slung, threw, first, freeAt } = this.before, t = this.time - at;
+    this.held = this.hooked = this.diving = this.breaking = false;
+    Object.assign(this, { slung, threw, first, freeAt, lowest: -1, hushed: 0 });
+    this.bendTo = Math.atan2(vy - this.pull * (vy < 0 ? f.fallWeight : 1) * t, vx);
     this.bending = f.near.turn;
   }
 
@@ -1149,7 +1166,13 @@ export class Run {
       else if (f.glide) { // the weight comes on smoothly, after a release and over the top
         const down = this.held ? 1 : Math.min(1, Math.max(0, -this.vy / (0.1 * this.pull)));
         this.vy -= this.pull * (1 + (f.fallWeight - 1) * down) * Math.min(1, (this.time - this.freeSince) / 0.08) * dt;
-      } else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      } else this.vy -= this.pull * (this.vy < 0 || (f.near?.loose && this.climb < 0 && this.height < f.near.from) ? f.fallWeight : 1) * dt; // it also falls when the land comes up to it
+      if (this.kept && this.vy < 0 && this.height < 3000 && this.late > 0) { // still held: the rope catches it in time
+        this.kept = false;
+        this.held = true;
+        this.heldAt = this.time;
+        return this.hook();
+      }
       if (this.coming) this.vy = Math.max(this.vy, -f.near.open.most);
       if (f.near) this.follow(dt);
       this.x += this.dash * dt;
@@ -1185,6 +1208,7 @@ export class Run {
   bottom(speed) {
     const f = this.feel;
     this.lowest = Math.max(0, this.height);
+    this.fromFar = this.first;
     this.first = false;
     if (f.throwFall) this.peak = 0;
     const low = Math.max(0, 1 - Math.max(0, this.lowest - BALL - 50) / (f.close - BALL - 50));

@@ -43,6 +43,7 @@ export function smash(run) {
   run.depth++;
   run.land = Land.below(old, x, run.y - deep, planOf(run.depth, f.lands.endless, old.state, old.name));
   run.landedAt = run.time;
+  run.kept = Boolean(f.near?.loose) && run.held;
   run.breaking = run.torn = run.held = run.hooked = run.diving = run.armed = false;
   run.charge = run.stored = run.bending = 0;
   run.counted = run.combo?.sum ?? 0;
