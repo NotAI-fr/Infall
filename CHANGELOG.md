@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.60.2 - 2026-12-28
+
+- The first minutes of play no longer stutter from the lit planets. Every new shade of their light was painted as a big picture of its own in the middle of play, over 100 in the first two minutes, and it only went smoothly once they were all there. Now there are two pictures for all shades, made before the run.
+- The other pictures are ready on the graphics chip before you start, and the light of Singularity is painted a little at a time, two worlds ahead.
+- A phone that needs fewer pixels keeps that setting. Until now it tried more pixels at every start and stuttered until it gave up again. Now it tries once a week.
+- It looks the same, and the movement is the same as in 0.60.1.
+
 ## 0.60.1 - 2026-12-28
 
 - The first colour of your speed is a deep blood red, in place of the brighter crimson of 0.60.0.
