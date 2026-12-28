@@ -69,8 +69,10 @@ export function age(run) {
   }
 }
 
-// The way through in space: how long it takes on the clock on the wall, for the picture,
-// the sound and the speed of time.
-export const DRAG = 0.5, OPENS_AT = 0.68; // seconds: until the last light is gone, and until the next world opens
-// How fast time runs, t seconds after the ground broke.
-export const crawl = (t) => (t < OPENS_AT ? 0.03 + 0.5 * Math.exp(-t / 0.07) : 0.03 + 0.97 * Math.min(1, (t - OPENS_AT) / 0.1) ** 2);
+// The way through in space, on the clock on the wall, for the picture, the sound and the
+// speed of time. Once the rope has torn, the last moment before the ground is stretched over DRAG
+// seconds: it starts slow and gets faster. Then the world lets go, OPENS_AT seconds after the hit.
+export const DRAG = 0.5, OPENS_AT = 0.07;
+// How fast time runs. age: seconds since the rope tore, left: seconds of play until the ground.
+export const drag = (age, left) => (age < DRAG ? Math.min(1, Math.max(0.02, (0.45 * left) / (DRAG - age))) : 1);
+export const letGo = (t) => (t < OPENS_AT ? 0.1 : 0.1 + 0.9 * Math.min(1, (t - OPENS_AT) / 0.14) ** 1.5); // t: seconds since the hit

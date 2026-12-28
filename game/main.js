@@ -138,8 +138,8 @@ function tick(now) {
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   if (event === 'burst') slow = 0.22;
-  if (event === 'snap') slow = 0.22; // time hangs between the tear and the smash
-  if (event === 'smash') slow = 0.12;
+  if (event === 'snap' && !feel.space) slow = 0.22; // time hangs between the tear and the smash
+  if (event === 'smash' && !feel.space) slow = 0.12; // in space show.js says how time runs
   const { combo } = run;
   if (event === 'charged') show.say({ id: 'charged', once: true, title: 'Break through', line: 'Hold from high up. Don’t let go.', icon: 'through' });
   if (event === 'ignite' && run.stage === 4) show.say({ id: 'awake', once: true, title: 'Awake', line: 'The fastest you can be. A miss ends it.', icon: 'awake' });
@@ -151,7 +151,7 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
     sound.razor(strength);
   } else if (event !== 'crash') {
     view[event]?.(run, strength);
-    sound[event === 'smash' && feel.space ? 'through' : event](strength);
+    sound[(feel.space && { snap: 'drawn', smash: 'through' }[event]) || event](strength);
   }
   if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: event === 'smash', plain: feel.space }); });
   if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing

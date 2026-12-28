@@ -2,17 +2,15 @@
 //
 // Every world has a core, and the charge brings it up: the fuller the charge, the
 // higher it stands under the ground, until it glows right below the surface.
-//   Then a hold from high up opens the ground where the rope is tied, and all light
-//   around is drawn to that place.
-//   Going through is one curve of speed. DRAG: time almost stops, and the light of the
-//   old world is pulled out backwards, into a point far behind the ball. DARK: it is
-//   gone, and only a thin edge of the ball is left. SNAP: the next world bursts open
-//   ahead, all at once. Only the picture and the clock do this, the movement knows nothing of it.
+//   Then a hold from high up makes the ground give way under it, like a cloth.
+//   Going through is one curve of speed. DRAG: time almost stops, and the world itself, its
+//   land, its stars and its planet, is stretched back into one point and loses its colour. Only
+//   the ball keeps its own. SNAP: the cloth lets go. It whips up past the ball, light tears past,
+//   and the next world is there. Only the picture and the clock do this, the movement knows nothing of it.
 // The start ends in light: that one is timed by the thumb, so nothing goes dark there.
-import { beam, soft, lamp, setGrey, pull, edge, lance, sink } from './space.js';
+import { beam, soft, lamp, setGrey, pull, lance, sink } from './space.js';
 import { HEAT, CORE } from './heat.js';
-import { DRAG, OPENS_AT } from './depth.js';
-import { pale } from './mood.js';
+import { OPENS_AT } from './depth.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -31,12 +29,12 @@ let ring = 9; // seconds since it got full
 let open = 0; // how far the ground has opened, 0 to 1
 let wellX = 0, time = 0;
 let gone = null; // the world that was just left
-export function resetCore() { traced = 0; pull.much = 0; shown = open = 0; ring = 9; gone = null; }
+export function resetCore() { pull.much = pull.deep = pull.drag = 0; shown = open = 0; ring = 9; gone = null; }
 export function fullCore() { ring = 0; }
 export function leaveWorld(run, hard, look) { gone = { t: 0, hard, ...look }; shown = open = 0; }
 
 // Below the surface, after the land.
-export function drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, color }) {
+export function drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, drag }) { // drag: 0 to 1, how far the world is stretched
   const { land } = run, want = run.charge || 0, opens = run.breaking && run.aim;
   time += dt; ring += dt;
   shown += (want - shown) * (1 - Math.exp(-dt * (want > shown ? 7 : 14)));
@@ -59,40 +57,28 @@ export function drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, color
     }
     g.globalAlpha = 1;
   }
+  const side = Math.min(w, h), q = drag * drag * (3 - 2 * drag), bx = sx(x);
   pull.much = open > 0.02 ? open : 0;
-  if (open > 0.02) well();
-
-  function well() {
-    const px = sx(wellX), half = (40 + 230 * open) * k, slope = Math.atan((land.ground(wellX + 120) - land.ground(wellX - 120)) / 240), mouth = sy(land.ground(wellX)), top = mouth + 0.3 * open * Math.min(w, h) * 0.42;
-    Object.assign(pull, { x: px, y: mouth, wide: Math.min(w, h) * 0.42 });
-    const p = beam(light);
-    // Its mouth, an opening seen from the side: dark inside, with one sharp edge.
-    glowAt(g, px, top, half * 1.9, light, 0.5);
-    g.globalAlpha = 1; g.fillStyle = '#000'; g.beginPath(); g.ellipse(px, top, half, half * 0.2, -slope, 0, TAU); g.fill();
-    g.strokeStyle = core; g.lineWidth = 3; g.stroke();
-    // Light runs into it, along the ground and out of the sky.
-    for (let i = 0; i < 16; i++) {
-      const side = i % 2 ? 1 : -1, t = (time * (1.6 + hash(i)) + hash(i + 9)) % 1, a = i < 10 ? -slope + (side > 0 ? 0 : Math.PI) : -Math.PI / 2 + side * (0.25 + 1.1 * hash(i + 3)), far = half * (0.9 + 3.6 * (1 - t) ** 1.5) * (i < 10 ? 1.4 : 1), long = half * (0.6 + 1.3 * hash(i + 5)) * (0.4 + (1 - t));
-      g.globalAlpha = open * Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.9;
-      ray(g, p, px + Math.cos(a) * far, top + Math.sin(a) * far, a, long, 5 + 5 * hash(i + 6));
-    }
-    // Light caught by it goes round before it falls in.
-    g.lineCap = 'round';
-    for (let i = 0; i < 7; i++) {
-      const t = (time * (0.7 + 0.5 * hash(i + 2)) + hash(i + 21)) % 1, start = -Math.PI * hash(i + 4), much = open * Math.sin(Math.PI * t);
-      let ox = 0, oy = 0;
-      for (let q = 0; q <= 9; q++) { // a spiral that gets thinner towards its tail
-        const at = clamp(t * 1.25 - q * 0.035), far = pull.wide * (0.25 + 1.5 * (1 - at) ** 1.4), a = start + (hash(i) > 0.5 ? 1 : -1) * 2.6 * at * at, qx = px + Math.cos(a) * far, qy = top + Math.sin(a) * far * 0.85;
-        if (q) { g.strokeStyle = q < 4 ? core : light; g.globalAlpha = much * (1 - q / 10); g.lineWidth = 3.4 * (1 - q / 11); g.beginPath(); g.moveTo(ox, oy); g.lineTo(qx, qy); g.stroke(); }
-        ox = qx; oy = qy;
-      }
-    }
-    g.lineCap = 'butt';
-    // The way up to the ball.
-    g.globalAlpha = 0.5 * open;
-    ray(g, p, px, top, Math.atan2(sy(y) - top, sx(x) - px), Math.hypot(sy(y) - top, sx(x) - px) * 1.05, half * 0.7);
-    g.globalAlpha = 1;
+  pull.drag = q; pull.deep = h * 0.42 * drag ** 1.8;
+  if (!pull.much) return;
+  pull.wide = side * 0.42;
+  pull.x = sx(wellX) + (bx - side * 0.05 * q - sx(wellX)) * smooth(drag * 1.6); // it ends up behind the ball
+  pull.y = sy(land.ground(wellX)) + pull.deep;
+  // Light runs down the cloth, from both sides.
+  const cloth = (px) => sy(land.ground(x + (px - bx) / k)) + sink(px);
+  g.lineCap = g.lineJoin = 'round';
+  for (let i = 0; i < 10; i++) {
+    const way = i % 2 ? 1 : -1, t = (time * (1.1 + 0.8 * hash(i)) + drag * 1.5 + hash(i + 9)) % 1, far = side * 1.1 * (1 - t) ** 1.4, long = side * (0.05 + 0.16 * hash(i + 5)) * (1 - 0.6 * t);
+    g.strokeStyle = i % 3 ? core : '#ffffff'; g.lineWidth = 1.5 + 2.5 * hash(i + 6); g.globalAlpha = open * Math.sin(Math.PI * t) * 0.9;
+    g.beginPath(); for (let n = 0; n <= 6; n++) { const px = pull.x + way * (far + (long * n) / 6); g.lineTo(px, cloth(px)); } g.stroke();
   }
+  g.lineCap = 'butt'; g.lineJoin = 'miter';
+  if (drag > 0) { // the light goes out of everything but the ball, whose own is drawn off it
+    g.globalAlpha = 0.6 * q; g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    const by = sy(y), dx = pull.x - bx, dy = pull.y - by;
+    g.globalAlpha = 0.9; ray(g, beam(run.stage ? HEAT[run.stage - 1] : light), bx, by, Math.atan2(dy, dx), Math.hypot(dx, dy) * smooth(drag * 1.4), 20 * k / 0.2 * (1 - 0.6 * q));
+  }
+  g.globalAlpha = 1;
 }
 
 // ---- inside the light
@@ -128,113 +114,37 @@ export function drawPassage(g, { w, h, x, y, t, into, mouth, light, core, deep }
 }
 
 // ---- through the ground
-const OPENS = 0.2, RUSH = 0.6; // how long that takes, and how long light still tears past after it
-// After the land: the world it leaves behind, falling back.
-export function drawLeaving(g, { w, h, bx, by, dt }) {
-  if (!gone) return;
-  const o = gone, side = Math.min(w, h);
-  o.t += dt;
-  const out = o.t - OPENS_AT;
-  if (out > 1.5) { gone = null; return; }
-  if (out <= 0) return;
-  const u = 1 - (1 - clamp(out / 1.25)) ** 2.6, r = side * (2.3 - 1.8 * u), foot = by - 46 + (h * 0.05 - by + 46) * u ** 1.2, last = 1 - smooth((out - 1) / 0.5), x = bx + (w * 0.3 - bx) * u, y = foot - r, light = pale(o.light, 0);
-  edge(g, x, y, r, light, 0.8 * last);
-  g.globalAlpha = last; g.fillStyle = o.body; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-  g.strokeStyle = o.core; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, r, 0, Math.PI); g.stroke();
-  // Where the ball came out: still open.
-  const at = Math.PI * 0.5 - 0.15, hx = x + Math.cos(at) * r, hy = y + Math.sin(at) * r, cool = 1 - 0.55 * u, p = beam(light), wide = side * 0.15;
-  for (let i = 0; i < 5; i++) { g.globalAlpha = last * cool; ray(g, p, hx, hy - 4, at + (i - 2) * 0.3, side * (0.5 - 0.1 * Math.abs(i - 2)) * cool, wide * 0.12); }
-  g.globalAlpha = last; g.fillStyle = o.core; g.beginPath(); g.ellipse(hx, hy - 2, wide * 0.55 * cool, wide * 0.12, at - Math.PI / 2, 0, TAU); g.fill();
-  g.globalAlpha = 1;
-}
-// The last picture of the old world, taken once, just before the ball goes in.
-const trace = document.createElement('canvas'), smudge = document.createElement('canvas');
-let traced = 0; // seconds since then, or 0 when there is none
-export function keepTrace(canvas) {
-  const part = 400 / Math.max(canvas.width, canvas.height), g = trace.getContext('2d'), W = trace.width = Math.round(canvas.width * part), H = trace.height = Math.round(canvas.height * part);
-  g.drawImage(canvas, 0, 0, W, H);
-  g.globalCompositeOperation = 'destination-out'; // it has no border: it thins out
-  for (const [x, y, u, v] of [[0, 0, W * 0.22, 0], [W, 0, W * 0.78, 0], [0, 0, 0, H * 0.16], [0, H, 0, H * 0.84]]) { const f = g.createLinearGradient(x, y, u || x, v || y); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(0, 0, W, H); }
-  traced = 1;
-}
-// While it is dark nothing behind can be seen, so nothing behind is drawn.
-export const inTheDark = () => Boolean(gone && gone.t > 0.06 && gone.t < OPENS_AT);
-export const wantsTrace = (run) => Boolean(run.torn && run.breaking && !traced && run.height < -run.vy * 0.06);
-// Over everything, the ball too. dx, dy: the way it flies. Returns true once, when the next world opens.
-export function drawVoid(g, { w, h, bx, by, dx, dy, r, light, core }) {
-  if (!gone || gone.t > OPENS_AT + RUSH) return false;
-  const { t, light: old, core: white } = gone, side = Math.min(w, h), size = Math.hypot(w, h), way = Math.atan2(dy, dx);
-  const open = clamp((t - OPENS_AT) / OPENS), mouth = size * 1.25 * open ** 1.8, ax = bx + dx * side * 0.14, ay = by + dy * side * 0.14;
-  g.fillStyle = g.strokeStyle = '#000';
-  const rush = clamp((t - OPENS_AT) / RUSH);
-  if (rush > 0) { // straight back along the way it flies
-    const p = beam(light), shine = beam('#ffffff'), c = Math.cos(way), s = Math.sin(way);
-    for (let i = 0; i < 20; i++) {
-      const off = (hash(i + 40) - 0.5) * size * 0.9, at = size * (0.9 - 2.6 * clamp(rush * 1.5 - 0.5 * hash(i + 60))), px = bx + c * at - s * off, py = by + s * at + c * off;
+const RUSH = 0.65, WHIP = 0.34; // how long light tears past after it, and how long the cloth takes to fly by
+// Over everything, the ball too. dx, dy: the way it flies. Returns true once, when it lets go.
+export function drawVoid(g, { w, h, bx, by, dx, dy, r, dt, light, core }) {
+  if (!gone) return false;
+  gone.t += dt;
+  const { t, light: old, core: white } = gone, side = Math.min(w, h), size = Math.hypot(w, h), way = Math.atan2(dy, dx), after = t - OPENS_AT;
+  if (after > RUSH) { gone = null; return false; }
+  const dark = 0.75 * (1 - smooth(after / 0.16));
+  if (dark > 0.01) {
+    g.globalAlpha = dark; g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1; g.beginPath(); g.arc(bx, by, r, 0, TAU); g.fill();
+    g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.6, r * 0.2); g.stroke();
+  }
+  const up = clamp(t / WHIP);
+  if (up < 1) { // the old land, let go: it whips up past the ball and swings through
+    const level = by + h * (0.12 - 1.25 * up ** 1.5), deep = h * 0.42 * Math.cos(up * 7) * (1 - up) ** 0.8;
+    const line = () => { g.beginPath(); for (let px = -20; px < w + 24; px += 12) g.lineTo(px, level + deep * Math.exp(1 - Math.sqrt(1 + ((px - bx + side * 0.05) / (side * 0.13)) ** 2))); g.stroke(); };
+    g.lineJoin = 'round';
+    for (const [c, wide, much] of [[old, 34, 0.28], [old, 14, 0.8], [white, 5, 1]]) { g.strokeStyle = c; g.lineWidth = wide * (1 - 0.5 * up); g.globalAlpha = much * (1 - up ** 3); line(); }
+    g.lineJoin = 'miter';
+  }
+  if (after > 0) { // light tears back past it, along the way it flies
+    const rush = after / RUSH, p = beam(light), shine = beam('#ffffff'), c = Math.cos(way), s = Math.sin(way);
+    for (let i = 0; i < 56; i++) {
+      const off = (hash(i + 40) - 0.5) * size * 1.1, at = size * (1.0 - 2.9 * clamp(rush * 2.3 - 0.6 * hash(i + 60) ** 2)), px = bx + c * at - s * off, py = by + s * at + c * off;
       if (Math.abs(off) < r * 2.5) continue; // never over the ball
-      g.globalAlpha = 0.85 * (1 - rush); ray(g, i % 3 ? p : shine, px, py, way, size * (0.7 - 0.4 * rush) * (0.4 + 0.6 * hash(i + 50)), 3 + 4 * hash(i + 45));
+      g.globalAlpha = 0.95 * (1 - rush) ** 0.7; ray(g, i % 3 ? p : shine, px, py, way, size * (1.1 - 0.7 * rush) * (0.4 + 0.6 * hash(i + 50)), 3 + 9 * hash(i + 45) * (1 - 0.5 * rush));
     }
-    g.globalAlpha = 1;
   }
-  if (open === 1) return false;
-  if (mouth > 0) { g.lineWidth = size * 2.6; g.beginPath(); g.arc(ax, ay, mouth + size * 1.3, 0, TAU); g.stroke(); } else { g.globalAlpha = smooth(t / 0.05); g.fillRect(0, 0, w, h); }
-  g.lineCap = 'round';
-  if (t < OPENS_AT) {
-    // The point it all goes to falls back faster than the light can follow.
-    const gonePart = clamp(t / DRAG), back = side * (0.3 + 1.0 * (1 - (1 - gonePart) ** 2)), hx = bx - dx * back, hy = by - dy * back;
-    if (traced && gonePart < 1) { // the old world itself, pulled out long and wound up on its way there
-      // Put together small, where eight copies cost next to nothing, then laid on the screen once.
-      const q = gonePart, sw = Math.round(w / 2.5), sh = Math.round(h / 2.5), m = sw / w, pen = smudge.getContext('2d'), c = Math.cos(way), s = Math.sin(way), small = (1 - q) ** 1.1, N = 8;
-      if (smudge.width !== sw || smudge.height !== sh) { smudge.width = sw; smudge.height = sh; }
-      pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, sw, sh);
-      for (let n = N - 1; n >= 0; n--) {
-        const u = n / N, along = small * (1 + u * (0.25 + 2.6 * q)) * (1 + 0.8 * q), across = small * (1 + 0.12 * u) * (1 - 0.35 * q), turn = 0.55 * q * q * (1 - u) + 0.0001, ct = Math.cos(turn), st = Math.sin(turn);
-        // Stretched along the way it flies, after a turn, all around the point.
-        const p = c * ct + s * st, r1 = -c * st + s * ct, p2 = -s * ct + c * st, r2 = s * st + c * ct;
-        const A = along * c * p - across * s * p2, B = along * s * p + across * c * p2, C = along * c * r1 - across * s * r2, D = along * s * r1 + across * c * r2;
-        pen.setTransform(m * A, m * B, m * C, m * D, m * (hx - A * hx - C * hy), m * (hy - B * hx - D * hy));
-        pen.globalAlpha = (1 - q ** 2.2) / (N - n) ** 0.85;
-        pen.drawImage(trace, 0, 0, w, h);
-      }
-      smudge.fresh = smudge.alone = true;
-      g.globalAlpha = 1; g.drawImage(smudge, 0, 0, w, h);
-    }
-    for (let i = 0; i < 30; i++) {
-      const from = side * (0.12 + 1.9 * hash(i + 3)), q = clamp(gonePart * (1.05 + 0.5 * hash(i + 8))), head = from * (1 - q ** 1.6), tail = head + from * (0.1 + 0.9 * Math.sin(Math.PI * Math.min(1, q * 0.9 + 0.1))), a = TAU * hash(i), much = (1 - q) ** 0.7;
-      if (much < 0.02) continue;
-      g.strokeStyle = i % 4 ? old : white;
-      let ox = 0, oy = 0;
-      for (let n = 0; n <= 7; n++) { // bent round the point, more the nearer it is
-        const far = tail + ((head - tail) * n) / 7, b = a + 1.5 * Math.exp(-far / (side * 0.45)) * (0.4 + q), px = hx + Math.cos(b) * far, py = hy + Math.sin(b) * far;
-        if (n) { g.globalAlpha = much * (0.25 + 0.1 * n); g.lineWidth = (0.8 + 2.4 * hash(i + 5)) * (0.3 + 0.1 * n); g.beginPath(); g.moveTo(ox, oy); g.lineTo(px, py); g.stroke(); }
-        ox = px; oy = py;
-      }
-    }
-    // The edge of the old world, drawn out long, until it closes.
-    for (let i = 0; i < 1; i++) {
-      const q = clamp(gonePart * (1.15 - 0.15 * i)), far = side * (0.75 + 0.8 * i) * (1 - q) ** 1.3;
-      if (far < 2) continue;
-      g.strokeStyle = i ? old : white; g.lineWidth = 1 + 2.5 * (1 - q); g.globalAlpha = 1 - 0.5 * i;
-      g.beginPath(); g.ellipse(hx, hy, far * (1 + 1.3 * q), far * (1 - 0.45 * q), way, 0, TAU); g.stroke();
-    }
-    // The ball's own light is pulled off it.
-    const long = back * (1 - smooth((gonePart - 0.45) / 0.55));
-    if (long > r) { g.globalAlpha = 0.9; ray(g, beam(old), bx, by, way + Math.PI, long, r * 1.1); }
-  } else if (open < 1) { // it lets go: light tears past, away from where the ball is going
-    const p = beam(light), shine = beam('#ffffff');
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 34) * TAU + 0.15 * hash(i), far = mouth + side * (0.04 + 0.7 * hash(i + 4)) * open;
-      g.globalAlpha = 0.9; ray(g, i % 3 ? p : shine, ax + Math.cos(a) * far, ay + Math.sin(a) * far, a, side * (0.15 + 1.1 * open) * (0.5 + 0.7 * hash(i + 6)), 3 + 5 * hash(i + 2));
-    }
-    g.globalAlpha = 1; g.strokeStyle = core; g.lineWidth = 5; g.beginPath(); g.arc(ax, ay, mouth, 0, TAU); g.stroke();
-  }
-  if (mouth < side * 0.14 + r * 3) { // all that is left of it in the dark
-    g.globalAlpha = 1; g.fillStyle = '#000'; g.beginPath(); g.arc(bx, by, r, 0, TAU); g.fill();
-    g.strokeStyle = t < OPENS_AT ? white : core; g.globalAlpha = 0.6 + 0.4 * Math.max(1 - t / DRAG, open); g.lineWidth = Math.max(1.3, r * 0.14); g.beginPath(); g.arc(bx, by, r, 0, TAU); g.stroke();
-  }
-  g.lineCap = 'butt'; g.globalAlpha = 1;
-  if (t < OPENS_AT || gone.opened) return false;
-  traced = 0;
+  g.globalAlpha = 1;
+  if (after < 0 || gone.opened) return false;
   return gone.opened = true;
 }
 

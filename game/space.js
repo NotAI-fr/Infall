@@ -98,8 +98,9 @@ export function ready() { // all of it before the run, so nothing is painted in 
 }
 
 // While the ground opens, it pulls: light bends towards it and what lies around sinks in.
-export const pull = { x: 0, y: 0, much: 0, wide: 1 }; // where on the screen, how much, and how far it reaches
-export const sink = (px) => (pull.much > 0.01 ? pull.much * pull.wide * 0.3 * Math.exp(-(((px - pull.x) / (pull.wide * 0.55)) ** 2)) : 0); // pixels down
+export const pull = { x: 0, y: 0, much: 0, wide: 1, deep: 0, drag: 0 }; // where on the screen, how much, how far it reaches, and on the way through: how deep the land hangs, and how far all is stretched
+export const sink = (px) => (pull.much > 0.01 ? pull.much * pull.wide * 0.3 * Math.exp(-(((px - pull.x) / (pull.wide * 0.55)) ** 2)) + pull.deep * Math.exp(1 - Math.sqrt(1 + ((px - pull.x) / (pull.wide * 0.3)) ** 2)) : 0); // pixels down, like a cloth
+export const sunk = () => (pull.much > 0.01 ? sink(pull.x) : 0); // at the deepest
 let grey = 0; // how much of the colour is gone, in a focus and before the first touch
 export const setGrey = (much) => { grey = much; };
 export const lamp = (color) => (grey > 0.5 ? GREY : HEAT.includes(color) ? color : COLD); // which of the painted lights to copy
@@ -120,8 +121,8 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
     g.globalAlpha = alpha * (0.45 + 0.55 * glow);
     if (pull.much > 0.01) { // bent round, and drawn in
       const dx = pull.x - px, dy = pull.y - py, d = Math.hypot(dx, dy) || 1, near = pull.much * Math.exp(-d / (pull.wide * 2.2)), turn = Math.atan2(-dy, -dx) - 0.7, way = Math.atan2(Math.sin(turn - angle), Math.cos(turn - angle)), a = angle + way * Math.min(1, near * 1.6), cc = Math.cos(a), ss = Math.sin(a);
-      g.setTransform(m * cc, m * ss, -m * ss, m * cc, m * (px + dx * near * 0.55), m * (py + dy * near * 0.55));
-      lance(g, picture, -big * 0.5, long + 90 * near, big);
+      g.setTransform(m * cc, m * ss, -m * ss, m * cc, m * (px + dx * near * (0.55 + 0.25 * pull.drag)), m * (py + dy * near * (0.55 + 0.25 * pull.drag)));
+      lance(g, picture, -big * 0.5, long + (90 + 520 * pull.drag) * near, big);
       continue;
     }
     g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * py);
@@ -414,7 +415,7 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   const fast = rate(dash), angle = 0.4 * Math.atan2(-vy, Math.max(600, dash)), white = streak('#ffffff', '#ffffff');
   STARS.forEach(([count, near, size, much, long], n) => lightsBy(g, white, { w, seed: n * 60, count: Math.round(count * clamp(Math.sqrt(w / 412), 1, 1.8)), near, left, k: 0.2, dash, angle, size, reach: w * long * fast * (1 + 0.16 * star * star), alpha: much, y: (v, px) => v * h * 0.7 + lift * 0.03 - 0.35 * h * heave(px, 5) }));
 
-  const drawn = (o) => { const n = 0.16 * pull.much; return n > 0.002 ? { ...o, x: o.x + (pull.x - o.x) * n, y: o.y + (pull.y - o.y) * n } : o; }; // the pull reaches them too
+  const drawn = (o) => { const n = 0.16 * pull.much + 0.7 * pull.drag ** 2; return n > 0.002 ? { ...o, r: o.r * (1 - 0.8 * pull.drag ** 2), x: o.x + (pull.x - o.x) * n, y: o.y + (pull.y - o.y) * n } : o; }; // the pull reaches them too
   const pop = 1 + 0.035 * flare * (1 - flat); // a hit goes through them too
   const shown = (o) => ({ time, to: Math.atan2(by - o.y, bx - o.x), lit: clamp(star / 4), body: color[0], shade: color[1], bright: color[2], glow, push: heave(o.x, 3), links: combo * (1 - flat), spin: turned, flash: flare * (1 - flat), ...drawn({ ...o, r: o.r * pop }) });
   const grow = 0.5 + 0.5 * clamp(swapped / 1.1) ** 0.5, up = lift * 0.1;

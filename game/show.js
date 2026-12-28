@@ -3,7 +3,7 @@
 // a short slowdown.
 import { write, widthOf, glow } from './type.js';
 import { HEAT, CORE } from './heat.js';
-import { crawl, OPENS_AT } from './depth.js';
+import { drag, letGo, DRAG, OPENS_AT } from './depth.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -14,8 +14,8 @@ const PAPER = '#fff', DARK = '#050507';
 // ---- the start: dive.js draws it. From there the view closes in on the play.
 let seat = 0, grey = 0, first = false;
 export const intro = () => seat; // 1 while the view sits around the ball, 0 in play
-export function wait() { seat = 0; grey = 0; focus = null; queue.length = 0; crust = null; over = null; }
-export function land(plain = true) { seat = 1; grey = plain ? 1 : 0; first = true; focus = null; queue.length = 0; crust = null; over = null; } // out of the clouds
+export function wait() { torn = 0; seat = 0; grey = 0; focus = null; queue.length = 0; crust = null; over = null; }
+export function land(plain = true) { torn = 0; seat = 1; grey = plain ? 1 : 0; first = true; focus = null; queue.length = 0; crust = null; over = null; } // out of the clouds
 export function touched() { const was = first; first = false; return was; } // whether this was the first landing: the colour comes with it
 export const diving = () => first;
 export function pace(dt) { if (seat) seat = Math.max(0, seat - dt / 0.6); if (!first && grey) grey = Math.max(0, grey - dt / 0.3); }
@@ -48,9 +48,11 @@ const IN = 0.16, READ = 0.7; // seconds before a tap can close it
 let back = 0.55; // seconds in which time comes back
 // What a touch is to the focus. 'early': too soon to have read it. 'close': it
 // closes it. 'back': time is still slow, so the ball gets it later. '': nothing.
-const through = () => Boolean(crust?.space && crust.age < OPENS_AT);
+let torn = 0; // in space: seconds since the rope tore on the way through
+export const dragged = () => Math.min(1, torn / DRAG); // how far the world is stretched
+const through = () => torn > 0 || Boolean(crust?.space && crust.age < OPENS_AT);
 export function touch() {
-  if (through()) return 'back'; // in the dark the ball cannot answer yet
+  if (through()) return 'back'; // in there the ball cannot answer yet
   if (!focus) return '';
   if (!focus.waits || focus.closed) return strength() > 0.05 ? 'back' : '';
   if (focus.t <= READ) return 'early';
@@ -63,10 +65,13 @@ const strength = () => (focus ? smooth(focus.t / IN) * smooth((focus.hold + back
 // How fast time runs, 0 to 1. real: seconds since the last picture. down: a thumb is on the screen.
 export function pass(real, run, down) {
   let k = 1;
-  if (crust && run.feel.space) { // core.js draws the way through, and says how time runs in it
+  const pulled = run.feel.space && run.torn && run.breaking && !run.dead;
+  torn = pulled ? torn + real : 0;
+  if (pulled) k = drag(torn, run.height / Math.max(1, -run.vy));
+  else if (crust && run.feel.space) { // core.js draws the way through
     crust.age += real;
-    k = crawl(crust.age);
-    if (crust.age > OPENS_AT + 0.12) crust = null;
+    k = letGo(crust.age);
+    if (crust.age > 0.4) crust = null;
   } else if (crust?.hold > 0) { crust.hold -= real; k = 0.08; }
   if (focus) {
     focus.t += real;

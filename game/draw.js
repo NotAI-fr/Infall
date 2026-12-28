@@ -8,10 +8,10 @@ import { ZONES, GRID, BLEND } from './land.js';
 import { mood, pale, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
-import { drawCore, drawLeaving, drawVoid, keepTrace, wantsTrace, inTheDark, leaveWorld, fullCore, resetCore } from './core.js';
+import { drawCore, drawVoid, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
-import { drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
+import { sunk, drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -272,7 +272,7 @@ export function smash(run, strength) {
   else breakOpen(run, strength);
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
-  punch = run.feel.space ? -1.2 : 1 + 0.5 * strength; // in space the push comes when the next world opens
+  punch = run.feel.space ? -1.2 : 1 + 0.5 * strength; // in space the push comes when the old world lets go
 }
 // A skip on charged ground, stronger with every one in a row.
 export function zap(run, strength) {
@@ -322,7 +322,6 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 export function drawDive(dt, best) { picture(() => paintDive(dt, best)); }
 export function draw(...all) {
   picture(() => paint(...all));
-  if (all[0].feel.space && wantsTrace(all[0])) keepTrace(canvas); // while the picture is still on it
 }
 function picture(paint) {
   choose(); // the chip may have been taken away
@@ -413,7 +412,7 @@ function paint(run, x, y, dt, state, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
   wake(run, x, y, dt, state === 'play');
   scene = f.mood ? mood(run, dt) : null;
-  const less = scene && !look ? show.greyness() : 0, tone = (c) => pale(c, less); // the colour goes out of all but the ball
+  const drag = f.space ? show.dragged() : 0, less = scene && !look ? Math.max(show.greyness(), 0.48 * drag) : 0, tone = (c) => pale(c, less); // the colour goes out of all but the ball
   const light = scene && tone(scene.light), core = scene && tone(scene.core);
   if (scene) tint(light, core); else tint();
   const dim = (on) => drawDim(on, w, h, sx(x), sy(y));
@@ -431,8 +430,8 @@ function paint(run, x, y, dt, state, best) {
       stars = scene.night;
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
-    const back = { w, h, foot: lowest(course, left, right, sy), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
-    if (blur < 1 && !inTheDark()) drawBackdrop(g, back);
+    const back = { w, h, foot: lowest(course, left, right, sy) + (f.space ? sunk() : 0), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
+    if (blur < 1) drawBackdrop(g, back);
     show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back), back.foot);
   }
 
@@ -457,7 +456,7 @@ function paint(run, x, y, dt, state, best) {
   if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? light : color[7], core: scene ? core : WHITE });
   if (f.posts && !f.space) drawMarks(run, left, right, k, sx, sy);
   if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? light : color[7], core: scene ? core : WHITE });
-  if (f.space) drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, color });
+  if (f.space) drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, drag });
   else drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
   drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), tone, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
@@ -470,8 +469,7 @@ function paint(run, x, y, dt, state, best) {
 
   const bx = sx(x);
   const by = sy(y);
-  if (f.space) drawLeaving(g, { w, h, bx, by, dt });
-  else show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
+  if (!f.space) show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
   if (!scene || look) show.drain(g, w, h);
   if (less) color = scene.color; // what follows keeps its colour
   show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
@@ -490,7 +488,8 @@ function paint(run, x, y, dt, state, best) {
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
   if (f.space) {
     const fast = Math.hypot(run.dash, run.vy) || 1;
-    if (drawVoid(g, { w, h, bx, by, dx: run.dash / fast, dy: -run.vy / fast, r: Math.max(7, BALL * 1.3 * k), light, core })) { punch = 2.2; shake = 12; strike(1); }
+    if (drawVoid(g, { w, h, bx, by, dx: run.dash / fast, dy: -run.vy / fast, r: Math.max(7, BALL * 1.3 * k), dt, light, core })) { punch = 2.6; shake = 16; strike(1); }
+    if (drag) punch = -1.2 * drag; // the view is drawn in with it
   }
   if (f.spot && state !== 'dead' && state !== 'ready') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
 
