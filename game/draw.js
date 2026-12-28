@@ -143,9 +143,9 @@ export function resize() {
   lookKey = '';
 }
 
-// What this phone could play in last time, and a step better in case it was only busy then.
-export function startDetail(was) {
-  if (was > 0) kept = Math.max(Math.min(FULL, 1), Math.min(FULL, was * 1.25));
+// What this phone could play in last time. better: try one step up, in case it was only busy then.
+export function startDetail(was, better) {
+  if (was > 0) kept = Math.max(Math.min(FULL, 1), Math.min(FULL, better ? was * 1.25 : was));
 }
 export const detailNow = () => kept;
 // Fewer pixels when the phone cannot keep up. Returns false at the minimum.

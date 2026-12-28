@@ -67,7 +67,7 @@ export class Glass {
     this.pts = []; this.subs = []; // the path: points on the canvas, and for each part where it starts and whether it is closed
     this.room(1 << 15);
     this.count = 0; this.jobs = []; this.used = 0;
-    this.words = new Map();
+    this.words = new Map(); this.tint = LIT;
     this.start();
     canvas.flush = () => this.flush(); // before the canvas is copied
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.program = null; });
@@ -372,11 +372,13 @@ export class Glass {
   }
 
   // ---- pictures and words
+  // The same for a white picture, in a colour: one picture for every colour there is.
+  tinted(from, color, ...n) { this.tint = colour(color); this.drawImage(from, ...n); this.tint = LIT; }
   drawImage(from, ...n) {
     if (!from.width || !from.height || !(this.globalAlpha > 0.002)) return;
     let sx = 0, sy = 0, sw = from.width, sh = from.height, [x, y, w = sw, h = sh] = n;
     if (n.length === 8) [sx, sy, sw, sh, x, y, w, h] = n;
-    const p = this.picture(from), { a, b, c, d, e, f } = this, col = this.pack(LIT, this.globalAlpha);
+    const p = this.picture(from), { a, b, c, d, e, f } = this, col = this.pack(this.tint, this.globalAlpha);
     this.job(PLAIN, p.t);
     const u0 = p.x + (sx / p.wide) * p.w, v0 = p.y + (sy / p.high) * p.h, u1 = u0 + (sw / p.wide) * p.w, v1 = v0 + (sh / p.high) * p.h;
     const x0 = a * x + c * y + e, y0 = b * x + d * y + f, x1 = x0 + a * w, y1 = y0 + b * w, x3 = x0 + c * h, y3 = y0 + d * h, x2 = x1 + c * h, y2 = y1 + d * h;

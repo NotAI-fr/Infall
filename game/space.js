@@ -28,15 +28,30 @@ export const about = (land) => WORLDS[worldOf(land)];
 
 // ---- pictures painted once and then only copied
 const COLD = '#c9c9ce', GREY = '#9a9aac';
-const made = new Map();
-function once(key, w, h, paint) {
-  if (!made.has(key)) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    paint(c.getContext('2d'), w, h);
-    made.set(key, c);
+const made = new Map(), begun = new Map(), sent = new Set();
+// later: only begin. paint can be a generator, then `work` paints it a stroke at a time.
+function once(key, w, h, paint, later = false) {
+  if (made.has(key)) return made.get(key);
+  let b = begun.get(key);
+  if (!b) {
+    b = { c: null, steps: null, on() {
+      if (!b.c) { b.c = document.createElement('canvas'); b.c.width = w; b.c.height = h; b.steps = paint(b.c.getContext('2d'), w, h); }
+      if (b.steps?.next && !b.steps.next().done) return true;
+      made.set(key, b.c); begun.delete(key);
+      return false;
+    } };
+    begun.set(key, b);
   }
-  return made.get(key);
+  if (later) return null;
+  while (b.on()); // needed now
+  return b.c;
+}
+// A little in every picture, so none of it holds one up: paints on what was begun, and
+// hands one finished picture to the graphics chip before it is first drawn.
+function work(g) {
+  for (const b of begun.values()) { b.on(); break; }
+  if (!g.picture) return;
+  for (const [key, c] of made) if (!sent.has(key)) { sent.add(key); if (!key.startsWith('gas')) { g.picture(c); break; } }
 }
 export const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round light
   const f = g.createRadialGradient(48, 48, 0, 48, 48, 48);
@@ -92,7 +107,7 @@ const rim = (color, core) => once(`rim ${color}`, 4, RIMMED, (g) => {
 export function ready() { // all of it before the run, so nothing is painted in play
   [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); limb(c); rim(c, i ? CORE[i - 1] : '#ffffff'); });
   rim(GREY, '#ffffff');
-  within('#ffffff'); within(HEAT[0]); above(COLD); above(HEAT[0]); light(SKY.shade, SKY.bright);
+  within('#ffffff'); within(HEAT[0]); above(COLD); above(HEAT[0]); dimmer(); brighter();
   gas(GREY, '#ffffff'); soft(GREY); limb(GREY); soft('#ffffff');
   paintFar(0, 0, ['rgb(4,5,10)', 'rgb(47,56,86)']);
 }
@@ -160,16 +175,30 @@ export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) 
 // From the combo: links (0 to 6), spin (how far the rings have turned) and flash (1 at a hit).
 // They are made like the ball: a dark body with a sharp edge, lit from one side, and
 // a tight glow that begins at the edge and never lies over the body.
-const light = (shade, bright) => once(`light ${shade} ${bright}`, 640, 640, (g) => { // from the right, round the ball and out of sight
-  const f = g.createRadialGradient(320 * 0.45, 320, 0, 320 * 0.45, 320, 320 * 1.55), part = (c, a) => { const n = c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3); return `rgba(${n},${a})`; };
-  for (const [t, c, a] of [[0, shade, 0], [0.78, shade, 0], [0.88, shade, 0.4], [0.945, shade, 1], [0.985, bright, 1], [1, bright, 1]]) f.addColorStop(t, part(c, a));
+const FROM = 320 * 0.45, WIDE = 320 * 1.55; // where the light comes from, in a picture of 640
+function fall(g, stops) { // from the right, round the ball and out of sight
+  const f = g.createRadialGradient(FROM, 320, 0, FROM, 320, WIDE);
+  for (const [t, c] of stops) f.addColorStop(t, c);
   g.fillStyle = f; g.beginPath(); g.arc(320, 320, 319, 0, TAU); g.fill();
-});
+}
+const part = (c, a) => `rgba(${c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3)},${a})`;
+// Its colours change all the time, so the pictures are white and take their colour as they
+// are copied: the soft side, and over it the bright edge. Only as wide as they are lit.
+const DIMMER = [364, 0, 276, 640], EDGE = [560, 110, 80, 420];
+const dimmer = () => once('light', 276, 640, (g) => { g.translate(-364, 0); fall(g, [[0, '#ffffff00'], [0.78, '#ffffff00'], [0.88, '#ffffff66'], [0.945, '#fff'], [1, '#fff']]); });
+const brighter = () => once('light edge', 80, 420, (g) => { g.translate(-560, -110); fall(g, [[0, '#ffffff00'], [0.945, '#ffffff00'], [0.985, '#fff'], [1, '#fff']]); });
+function shine(g, r, shade, bright) {
+  const k = r / 320, put = (c, [x, y, w, h], color) => g.tinted(c, color, (x - 320) * k, (y - 320) * k, w * k, h * k);
+  if (g.tinted) { put(dimmer(), DIMMER, shade); put(brighter(), EDGE, bright); return; }
+  g.save(); g.scale(k, k); g.translate(-320, -320); // a plain canvas: at once, as a copy in every colour would cost far more
+  fall(g, [[0, part(shade, 0)], [0.78, part(shade, 0)], [0.88, part(shade, 0.4)], [0.945, part(shade, 1)], [0.985, part(bright, 1)], [1, part(bright, 1)]]);
+  g.restore();
+}
 const face = (g, { x, y, r, to, lit, shade, bright, flash = 0 }) => { // the side in the light, with a sharp line where it ends
   const m = g.getTransform(), c = Math.cos(to), s = Math.sin(to);
   g.globalAlpha = clamp(0.7 + 0.3 * lit + 0.3 * flash);
   g.setTransform(m.a * c, m.a * s, -m.a * s, m.a * c, m.a * x, m.a * y);
-  g.drawImage(light(shade, bright), -r, -r, r * 2, r * 2);
+  shine(g, r, shade, bright);
   g.setTransform(m);
   g.strokeStyle = bright; g.lineWidth = Math.min(2.4, Math.max(1, r * 0.016));
   for (const half of [1.5, 1.25, 1, 0.75, 0.5]) { g.globalAlpha = 0.3; // fades out towards its ends
@@ -206,7 +235,7 @@ const lively = (on, some = true) => (taste.turning && some ? Math.max(0.5, on) :
 const LINES = [[1.36, 0.008, 0.35], [1.42, 0.02, 0.6], [1.475, 0.034, 0.85], [1.535, 0.034, 1], [1.59, 0.012, 0.7], [1.72, 0.022, 0.75], [1.775, 0.01, 0.5], [1.93, 0.008, 0.4]]; // fine ones with a gap: how far out, how broad, how bright
 const RINGS = [[1.505, 0.04], [1.72, 0.03], [1.93, 0.03]]; // where the light of a combo runs
 // The light round a black hole, seen from above: fine threads, white hot inside and thin outside.
-const whirlpool = (color, core) => once(`whirlpool ${color}`, 960, 960, (g) => {
+const whirlpool = (color, core, later) => once(`whirlpool ${color}`, 960, 960, function* (g) {
   const R = 480, mix = (u) => { const a = [1, 3, 5].map((i) => parseInt(core.slice(i, i + 2), 16)), b = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * u))})`; };
   const f = g.createRadialGradient(R, R, R * 0.36, R, R, R); f.addColorStop(0, `${color}00`); f.addColorStop(0.06, `${color}a0`); f.addColorStop(0.4, `${color}48`); f.addColorStop(1, `${color}00`);
   g.fillStyle = f; g.fillRect(0, 0, R * 2, R * 2); g.lineCap = 'round';
@@ -214,8 +243,9 @@ const whirlpool = (color, core) => once(`whirlpool ${color}`, 960, 960, (g) => {
     const u = hash(i + 0.3) ** 1.5, at = R * (0.39 + 0.58 * u), a = TAU * hash(i + 0.6), long = 0.5 + 2.6 * hash(i + 0.9);
     g.strokeStyle = mix(clamp(u * 1.8)); g.lineWidth = 1.6 + 7.2 * hash(i + 0.15) * (1 - 0.6 * u);
     for (let q = 0; q < 6; q++) { g.globalAlpha = (0.35 + 0.65 * hash(i + 0.45)) * (1 - u) ** 0.5 * (q + 1) / 6; g.beginPath(); g.arc(R, R, at, a + (long * q) / 6, a + (long * (q + 1)) / 6); g.stroke(); }
+    yield;
   }
-});
+}, later);
 // The light round an eclipse is drawn as shapes that thin out to a point, never as a
 // picture, so it is as sharp as the screen.
 function blade(g, n, at, wide) { // along at(0 to 1), wide(0 to 1) to each side
@@ -238,7 +268,7 @@ function caught(g, { r, on, seen, time, spin, heat, flash, push, flame, core }) 
 }
 // Its far side, bent up over the hole and, thinner, round below it: the same threads, which leave the disc at its sides.
 const BENT = 2.15; // how far they reach, against the hole
-const bent = (color, core) => once(`bent ${color}`, 960, 960, (g) => {
+const bent = (color, core, later) => once(`bent ${color}`, 960, 960, function* (g) {
   const R = 480 / BENT; // the hole
   for (let i = 0; i < 90; i++) {
     const over = i % 4 > 0, u = hash(i + 0.25) ** 1.3, wide = R * (1.04 + 1.02 * u), high = R * (1.04 + (over ? 0.4 : 0.13) * u), from = over ? Math.PI : 0, start = Math.PI * 0.45 * hash(i + 0.55) * u, end = Math.PI * (1 - 0.45 * hash(i + 0.75) * u);
@@ -248,8 +278,9 @@ const bent = (color, core) => once(`bent ${color}`, 960, 960, (g) => {
       g.globalAlpha = (over ? 0.95 : 0.6) * (1 - u) ** 0.6 * (0.45 + 0.55 * hash(i + 0.45)) * Math.min(1, 0.35 + Math.sin((Math.PI * (q + 0.5)) / 12));
       g.beginPath(); g.ellipse(480, 480, wide, high, 0, from + a, from + b + 0.004); g.stroke();
     }
+    yield;
   }
-});
+}, later);
 const BODIES = {
   small(g, o) {
     disc(g, o.x, o.y, o.r, o.body);
@@ -381,6 +412,7 @@ export const drawBody = (g, kind, o) => BODIES[kind](g, { time: 0, ...o });
 // heave: how a hit lifts a place. combo: 0 to 6. flat: 1 after a miss. star: 0 to 4, the stage, eased.
 const STARS = [[34, 0.012, 1.4, 0.8, 0.035], [24, 0.035, 1.8, 0.95, 0.1], [14, 0.09, 2.3, 1, 0.22]]; // how many, how near, how big, how bright, how long at full speed
 const farSky = document.createElement('canvas');
+farSky.alone = true;
 let farKey = '';
 function paintFar(star, full, color) {
   const key = `${color[0]}${color[1]}${Math.round(star * 12)} ${Math.round(full * 2)} ${grey > 0.5}`;
@@ -406,7 +438,8 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   grey = gone;
   const kind = worldOf(land), side = Math.min(w, h);
   if (kind !== world) { swapped = world ? 0 : 9; world = kind; }
-  if (kind === 'orbit') for (const [i, c] of [COLD, ...HEAT].entries()) if (swapped < 3 + i && swapped + dt >= 3 + i) { const core = i ? CORE[i - 1] : '#ffffff'; whirlpool(c, core); bent(c, core); } // the next world's light, one colour at a time, well before it is needed
+  if (kind === 'meteor' || kind === 'orbit') [COLD, ...HEAT, GREY].forEach((c) => { const core = CORE[HEAT.indexOf(c)] ?? '#ffffff'; whirlpool(c, core, true); bent(c, core, true); }); // the light of Singularity, begun long before it is needed
+  work(g);
   swapped += dt;
   turn(dt, combo, flat);
   // What hardly moves is painted small, only when its colours change, and copied once.
@@ -560,6 +593,7 @@ export const hangs = (e, px, bx) => e.top + e.R - Math.sqrt(Math.max(0, e.R ** 2
 // s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels. warm: the fire of the ball.
 export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 'dawn' }) {
   grey = 0;
+  work(g);
   const side = Math.min(w, h), heat = smooth((s - 0.45) / 0.35);
   g.fillStyle = '#020203'; g.fillRect(0, 0, w, h);
   const white = beam('#ffffff'), down = Math.atan2(1, LEAN);
@@ -602,4 +636,13 @@ export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 
     drops(g, white, w, h, far, [[12, 0.8, 2.4, 0.8, 260]], v, down, 400, v);
     drops(g, beam(heat > 0 ? air : COLD), w, h, far, [[9, 1.4, 5, 0.95, 520]], v, down, 500, v * (0.4 + 0.6 * heat));
   }
+}
+
+// ---- the end: the world you got to, hanging over the numbers of the run
+// foot: how far down its lower edge reaches, 0 to 1. come: 0 to 1 while it sinks into sight.
+export function overEnd(g, w, h, { land, depth, tint, core, foot, come, time }) {
+  const kind = worldOf(land), side = Math.min(w, h), r = side * (kind === 'hole' ? 0.4 : 0.62), x = w / 2, y = h * foot * (kind === 'orbit' ? 0.55 : 1) - r - (1 - come) * h * foot;
+  grey = 0;
+  drawBody(g, kind, { x, y, r, seed: depth, time, to: Math.PI / 2, lit: 0.8, links: 3, spin: time * 0.25, ...SKY, bright: core, shade: deep(tint, 0.6), glow: tint, alone: true });
+  g.globalAlpha = 1;
 }
