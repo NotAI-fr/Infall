@@ -62,7 +62,7 @@ function noise(x, y, cells) {
 }
 const many = (x, y) => { let sum = 0; for (let o = 0, a = 0.5, c = 3; o < 5; o++, a /= 2, c *= 2) sum += a * noise((x / NW) * c, (y / NW) * c, c); return sum; };
 let shape = null;
-const DEEP = { [COLD]: '#3c3c42', [GREY]: '#5c5c70', [HEAT[0]]: '#7a0a4c', [HEAT[1]]: '#3f17c4', [HEAT[2]]: '#2b2bd6', [HEAT[3]]: '#4a4a52' }; // the thin outer gas
+const DEEP = { [COLD]: '#3c3c42', [GREY]: '#5c5c70', [HEAT[0]]: '#4a000c', [HEAT[1]]: '#3f17c4', [HEAT[2]]: '#2b2bd6', [HEAT[3]]: '#4a4a52' }; // the thin outer gas
 function gas(color, core) {
   return once(`gas ${color}`, NW, NH, (g) => {
     if (!shape) {
