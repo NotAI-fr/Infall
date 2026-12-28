@@ -112,13 +112,16 @@ export const beam = (color) => { if (color === '#ffffff') return streak(color, c
 // ---- streaks
 // One layer of lights, near: how fast they pass, next to the land. Slow they are
 // round points. angle: the way you fly. from, to: where on the screen, up and down.
+// Each light has numbers of its own, which never change.
+const chances = [];
+const chance = (id) => (chances[id] ??= [hash(id), hash(id + 0.2), hash(id + 0.4), hash(id + 0.5), hash(id + 0.7), hash(id + 0.9)]);
 function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size, reach, alpha, y }) {
   const m = g.getTransform().a, c = Math.cos(angle), s = Math.sin(angle);
   for (let i = 0; i < count; i++) {
-    const id = seed + i, big = size * (0.6 + 0.8 * hash(id + 0.2)), long = big * 1.6 + reach * (0.45 + 0.9 * hash(id + 0.7)), span = w + long + 60;
-    const px = wrap(hash(id) * span * 3 - left * k * near * (0.8 + 0.4 * hash(id + 0.4)), span) - long - 20, py = y(hash(id + 0.5), px, id);
+    const id = seed + i, [place, broad, pace, height, far, glow] = chance(id), big = size * (0.6 + 0.8 * broad), long = big * 1.6 + reach * (0.45 + 0.9 * far), span = w + long + 60;
+    const px = wrap(place * span * 3 - left * k * near * (0.8 + 0.4 * pace), span) - long - 20, py = y(height, px, id);
     if (py < -20) continue;
-    g.globalAlpha = alpha * (0.45 + 0.55 * hash(id + 0.9));
+    g.globalAlpha = alpha * (0.45 + 0.55 * glow);
     if (pull.much > 0.01) { // bent round, and drawn in
       const dx = pull.x - px, dy = pull.y - py, d = Math.hypot(dx, dy) || 1, near = pull.much * Math.exp(-d / (pull.wide * 2.2)), turn = Math.atan2(-dy, -dx) - 0.7, way = Math.atan2(Math.sin(turn - angle), Math.cos(turn - angle)), a = angle + way * Math.min(1, near * 1.6), cc = Math.cos(a), ss = Math.sin(a);
       g.setTransform(m * cc, m * ss, -m * ss, m * cc, m * (px + dx * near * 0.55), m * (py + dy * near * 0.55));
@@ -334,7 +337,7 @@ const STARS = [[34, 0.012, 1.4, 0.8, 0.035], [24, 0.035, 1.8, 0.95, 0.1], [14, 0
 const farSky = document.createElement('canvas');
 let farKey = '';
 function paintFar(star, full, color) {
-  const key = `${color[0]}${color[1]}${Math.round(star * 24)} ${Math.round(full * 2)} ${grey > 0.5}`;
+  const key = `${color[0]}${color[1]}${Math.round(star * 12)} ${Math.round(full * 2)} ${grey > 0.5}`;
   if (key === farKey) return;
   farKey = key;
   farSky.fresh = true; // painted again: a copy kept by the graphics chip is out of date
