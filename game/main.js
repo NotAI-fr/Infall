@@ -190,7 +190,13 @@ function crashed() {
   settle = 0.5;
   view.jolt(12);
   sound.crash();
-  if (!feel.plain) show.finish(run, Math.max(best, run.score), run.score > best && best > 0);
+  if (!feel.plain) {
+    let had = null;
+    try { had = JSON.parse(load('swing.marks.1')); } catch { /* not readable: as if there were none */ }
+    show.finish(run, best, had);
+    const now = show.marks(run);
+    store('swing.marks.1', JSON.stringify(Object.fromEntries(Object.entries(now).map(([key, v]) => [key, Math.max(v, had?.[key] ?? 0)]))));
+  }
   if (run.score > best) {
     best = run.score;
     store(`swing.best.13.${version}`, best);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.61.0 - 2026-12-28
+
+- A new end screen. The world you got to hangs over it, lit in the colour of your top speed, and the line of your run has the colour of your speed at every point.
+- It shows the world you reached, your top speed, the most moves you linked in a row and your time. A number that beats your own best is in colour.
+- A new best score says by how much.
+- The movement is the same as in 0.60.1.
+
 ## 0.60.1 - 2026-12-28
 
 - The first colour of your speed is a deep blood red, in place of the brighter crimson of 0.60.0.

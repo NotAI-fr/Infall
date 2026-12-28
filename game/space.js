@@ -603,3 +603,12 @@ export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 
     drops(g, beam(heat > 0 ? air : COLD), w, h, far, [[9, 1.4, 5, 0.95, 520]], v, down, 500, v * (0.4 + 0.6 * heat));
   }
 }
+
+// ---- the end: the world you got to, hanging over the numbers of the run
+// foot: how far down its lower edge reaches, 0 to 1. come: 0 to 1 while it sinks into sight.
+export function overEnd(g, w, h, { land, depth, tint, core, foot, come, time }) {
+  const kind = worldOf(land), side = Math.min(w, h), r = side * (kind === 'hole' ? 0.4 : 0.62), x = w / 2, y = h * foot * (kind === 'orbit' ? 0.55 : 1) - r - (1 - come) * h * foot;
+  grey = 0;
+  drawBody(g, kind, { x, y, r, seed: depth, time, to: Math.PI / 2, lit: 0.8, links: 3, spin: time * 0.25, ...SKY, bright: core, shade: deep(tint, 0.6), glow: tint, alone: true });
+  g.globalAlpha = 1;
+}

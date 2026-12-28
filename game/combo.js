@@ -22,6 +22,7 @@ export class Combo {
     this.steps = steps;
     this.links = 0; // in a row
     this.best = 0; // highest level so far
+    this.most = 0; // most links in a row so far
     this.reset();
   }
 
@@ -73,6 +74,7 @@ export class Combo {
     this.before = this.move;
     this.move = move;
     this.links++;
+    this.most = Math.max(this.most, this.links);
     this.sum += worth;
     const was = this.level;
     while (this.level < this.steps.length && this.sum >= this.steps[this.level]) this.level++;
