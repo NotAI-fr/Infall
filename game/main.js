@@ -11,6 +11,7 @@ import * as scene from './draw.js';
 import * as plain from './plain.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
+import { about } from './space.js';
 import * as sound from './sound.js';
 
 let view = scene; // or the bare one
@@ -140,8 +141,8 @@ function tick(now) {
 // What the run reports, turned into sound, vibration and pictures.
 function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   if (event === 'burst') slow = 0.22;
-  if (event === 'snap') slow = 0.22; // time hangs between the tear and the smash
-  if (event === 'smash') slow = 0.12;
+  if (event === 'snap' && !feel.space) slow = 0.22; // time hangs between the tear and the smash
+  if (event === 'smash' && !feel.space) slow = 0.12; // in space show.js says how time runs
   const { combo } = run;
   if (event === 'charged') show.say({ id: 'charged', once: true, title: 'Break through', line: 'Hold from high up. Don’t let go.', icon: 'through' });
   if (event === 'ignite' && run.stage === 4) show.say({ id: 'awake', once: true, title: 'Awake', line: 'The fastest you can be. A miss ends it.', icon: 'awake' });
@@ -153,9 +154,9 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
     sound.razor(strength);
   } else if (event !== 'crash') {
     view[event]?.(run, strength);
-    sound[event](strength);
+    sound[(feel.space && { snap: 'drawn', smash: 'through' }[event]) || event](strength);
   }
-  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land; show.say({ id: `land ${name}`, title: name[0].toUpperCase() + name.slice(1), over: `Land ${run.depth}`, line: LANDS[name], icon: 'land', now: event === 'smash' }); });
+  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: event === 'smash', plain: feel.space }); });
   if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing
     if (event === 'skip' && run.combo) { run.combo.sum += 1 + 2 * power; }
     if (event === 'tumble' || event === 'scrape') queueMicrotask(() => dive.mend(run));
@@ -188,7 +189,7 @@ function begin(much) { // out of the clouds, into the game
   view.resetView(run);
   dive.enter(run, much, down);
   oldX = run.x; oldY = run.y;
-  show.land();
+  show.land(!feel.space);
   state = 'play';
 }
 function leap(again) { // from a touch to the clouds
@@ -267,7 +268,7 @@ function adapt() {
     view.resetView(run);
     redraw();
   }
-  picker.show(state !== 'play' && !feel.plain);
+  picker.show(state !== 'play' && !feel.plain && !feel.space);
 }
 // The choices show between runs only.
 const choice = setupChoice(SHOWN, LABELS, (name) => {
@@ -285,7 +286,7 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   redraw();
   between(true);
 });
-function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain); update.show(yes && state === 'ready'); } // the bare view has no looks
+function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain && !feel.space); update.show(yes && state === 'ready'); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();

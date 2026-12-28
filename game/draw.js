@@ -8,8 +8,10 @@ import { ZONES, GRID, BLEND } from './land.js';
 import { mood, pale, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
+import { drawCore, drawVoid, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
+import { sunk, drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -66,7 +68,9 @@ export function still(yes) { const want = yes ? FULL : kept; if (want !== detail
 // An earned look replaces the background, the land and the trail, and gives the
 // colours of all the rest. null is the plain look, drawn here.
 let look = null;
-export const setLook = (l) => { look = l; lookKey = ''; choose(); };
+let picked = null; // it waits while the version has a look of its own
+export const setLook = (l) => { picked = l; wear(l); };
+const wear = (l) => { look = l; lookKey = ''; choose(); };
 
 let zoom = 2000; // world units across the screen
 let beyond = 0; // 0 to 1: the stage beyond blue, where the land comes so fast that the view opens up
@@ -154,6 +158,8 @@ export function lowerDetail() {
 export function resetView(run) {
   resetBall();
   resetBackdrop();
+  resetSpace();
+  resetCore();
   for (const b of bits) b.life = 0;
   shake = lift = dip = brink = fear = 0;
   clear();
@@ -173,6 +179,7 @@ export function resetView(run) {
 export function link(run, much) {
   shock(run, much);
   if (run.feel.mood) knock(run.x, run.combo.force);
+  if (run.feel.space) strike(run.combo.force);
 }
 export function broke(run, lost) {
   calm(run, lost);
@@ -250,6 +257,7 @@ export function burst(run) {
 // The charge got full: the light runs out through the ground.
 export function charged(run) {
   full(run);
+  if (run.feel.space) fullCore();
   punch = 0.6;
 }
 export function snap(run) { // the rope tears, no way back
@@ -260,10 +268,11 @@ export function snap(run) { // the rope tears, no way back
 // pieces fly up, because the ball falls away from them.
 export function smash(run, strength) {
   show.dig(run, strength, color, scene ? scene.light : CHARGE, scene ? scene.core : WHITE);
-  breakOpen(run, strength);
+  if (run.feel.space) leaveWorld(run, strength, { light: scene.light, core: scene.core, body: color[5], deep: color[3] });
+  else breakOpen(run, strength);
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
-  punch = 1 + 0.5 * strength;
+  punch = run.feel.space ? -1.2 : 1 + 0.5 * strength; // in space the push comes when the old world lets go
 }
 // A skip on charged ground, stronger with every one in a row.
 export function zap(run, strength) {
@@ -336,6 +345,8 @@ function paint(run, x, y, dt, state, best) {
     return;
   }
   const f = run.feel;
+  const worn = f.space ? null : picked;
+  if (worn !== look) wear(worn);
   const course = run.land;
   clock += dt;
   const ease = (rate) => 1 - Math.exp(-dt * rate);
@@ -361,6 +372,7 @@ function paint(run, x, y, dt, state, best) {
   hit *= Math.exp(-dt * 5);
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
+  if (f.space && run.breaking && run.aim) punch += (-1.3 - punch) * ease(5); // drawn in with it
   const level = course.levelAt(x);
   lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5 - lift) * ease(5);
   const pull = run.hooked && !run.diving ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
@@ -398,7 +410,7 @@ function paint(run, x, y, dt, state, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
   wake(run, x, y, dt, state === 'play');
   scene = f.mood ? mood(run, dt) : null;
-  const less = scene && !look ? show.greyness() : 0, tone = (c) => pale(c, less); // the colour goes out of all but the ball
+  const drag = f.space ? show.dragged() : 0, less = scene && !look ? Math.max(show.greyness(), 0.48 * drag) : 0, tone = (c) => pale(c, less); // the colour goes out of all but the ball
   const light = scene && tone(scene.light), core = scene && tone(scene.core);
   if (scene) tint(light, core); else tint();
   const dim = (on) => drawDim(on, w, h, sx(x), sy(y));
@@ -416,7 +428,7 @@ function paint(run, x, y, dt, state, best) {
       stars = scene.night;
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
-    const back = { w, h, foot: lowest(course, left, right, sy), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined };
+    const back = { w, h, foot: lowest(course, left, right, sy) + (f.space ? sunk() : 0), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
     if (blur < 1) drawBackdrop(g, back);
     show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back), back.foot);
   }
@@ -434,13 +446,16 @@ function paint(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
 
-  if (f.posts) drawPosts(run, left, right, k, sx, sy);
+  if (f.space) drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light, dt, combo: run.combo ? run.combo.level + run.combo.fill : 0 });
+  else if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
+  else if (f.space) drawGround(g, { course, dash: run.dash, left, right, k, w, h, bx: sx(x), sx, sy, color, light: scene.light, star: scene.star, dt });
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? light : color[7], core: scene ? core : WHITE });
-  if (f.posts) drawMarks(run, left, right, k, sx, sy);
+  if (f.posts && !f.space) drawMarks(run, left, right, k, sx, sy);
   if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? light : color[7], core: scene ? core : WHITE });
-  drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
+  if (f.space) drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, drag });
+  else drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
   drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), tone, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
@@ -448,16 +463,16 @@ function paint(run, x, y, dt, state, best) {
   const coming = !(run.held || run.skid > 0 || run.vy > 300);
   const spot = state === 'play' && coming ? run.landing(f.steep ? 1.1 : 0.7) : null;
   if (state === 'play') drawSkip(run, f.spot ? null : spot, course, k, sx, sy, tone);
-  drawWind(run, k, left);
+  if (!f.space) drawWind(run, k, left);
 
   const bx = sx(x);
   const by = sy(y);
-  show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
+  if (!f.space) show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
   if (!scene || look) show.drain(g, w, h);
   if (less) color = scene.color; // what follows keeps its colour
   show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
   if (look) paintTrail(g, look);
-  drawFall(g, { run, w, h, k, left, dt, sx, sy });
+  if (!f.space) drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
 
   ballX = bx;
@@ -469,6 +484,11 @@ function paint(run, x, y, dt, state, best) {
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
+  if (f.space) {
+    const fast = Math.hypot(run.dash, run.vy) || 1;
+    if (drawVoid(g, { w, h, bx, by, dx: run.dash / fast, dy: -run.vy / fast, r: Math.max(7, BALL * 1.3 * k), dt, light, core })) { punch = 2.6; shake = 16; strike(1); }
+    if (drag) punch = -1.2 * drag; // the view is drawn in with it
+  }
   if (f.spot && state !== 'dead' && state !== 'ready') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
 
   drawText(run, state, best);
@@ -828,6 +848,7 @@ function drawBits(run, dt, state, k, sx, sy) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     if (!b.spark) b.vy -= 1500 * dt;
+    if (run.feel.space) { drawPuff(g, sx(b.x), sy(b.y), k, b.life, scene.light, b.vx - run.vx, -b.vy); continue; }
     g.globalAlpha = Math.max(0, Math.min(1, b.life * 3));
     g.fillStyle = b.spark ? heatColor() : color[4];
     const s = (b.spark ? 16 : 22) * k;

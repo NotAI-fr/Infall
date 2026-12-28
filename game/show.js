@@ -3,6 +3,7 @@
 // a short slowdown.
 import { write, widthOf, glow } from './type.js';
 import { HEAT, CORE } from './heat.js';
+import { drag, letGo, DRAG, OPENS_AT } from './depth.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -13,8 +14,8 @@ const PAPER = '#fff', DARK = '#050507';
 // ---- the start: dive.js draws it. From there the view closes in on the play.
 let seat = 0, grey = 0, first = false;
 export const intro = () => seat; // 1 while the view sits around the ball, 0 in play
-export function wait() { seat = 0; grey = 0; focus = null; queue.length = 0; crust = null; over = null; }
-export function land() { seat = 1; grey = 1; first = true; focus = null; queue.length = 0; crust = null; over = null; } // out of the clouds
+export function wait() { torn = 0; seat = 0; grey = 0; focus = null; queue.length = 0; crust = null; over = null; }
+export function land(plain = true) { torn = 0; seat = 1; grey = plain ? 1 : 0; first = true; focus = null; queue.length = 0; crust = null; over = null; } // out of the clouds
 export function touched() { const was = first; first = false; return was; } // whether this was the first landing: the colour comes with it
 export const diving = () => first;
 export function pace(dt) { if (seat) seat = Math.max(0, seat - dt / 0.6); if (!first && grey) grey = Math.max(0, grey - dt / 0.3); }
@@ -39,28 +40,39 @@ export function fresh() { said.clear(); }
 export function say(what) { // { id, once, over, title, line, icon, now }
   if (what.once && said.has(what.id)) return;
   said.add(what.id);
-  const waits = !known.has(what.id);
+  const waits = !what.plain && !known.has(what.id); // plain: only the words, time runs on
   if (waits) { known.add(what.id); keep([...known]); }
-  queue.push({ now: false, age: 0, ...what, waits, line: waits ? what.line : '', hold: waits ? Infinity : 0.75, slow: waits ? 0.985 : what.now ? 0.5 : 0.35 });
+  queue.push({ now: false, age: 0, ...what, waits, line: waits || what.plain ? what.line : '', hold: waits ? Infinity : what.plain ? 1.5 : 0.75, slow: what.plain ? 0 : waits ? 0.985 : what.now ? 0.5 : 0.35 });
 }
 const IN = 0.16, READ = 0.7; // seconds before a tap can close it
 let back = 0.55; // seconds in which time comes back
 // What a touch is to the focus. 'early': too soon to have read it. 'close': it
 // closes it. 'back': time is still slow, so the ball gets it later. '': nothing.
+let torn = 0; // in space: seconds since the rope tore on the way through
+export const dragged = () => Math.min(1, torn / DRAG); // how far the world is stretched
+const through = () => torn > 0 || Boolean(crust?.space && crust.age < OPENS_AT);
 export function touch() {
+  if (through()) return 'back'; // in there the ball cannot answer yet
   if (!focus) return '';
   if (!focus.waits || focus.closed) return strength() > 0.05 ? 'back' : '';
   if (focus.t <= READ) return 'early';
   focus.closed = true; focus.hold = focus.t;
   return 'close';
 }
-export const speed = () => (focus ? 1 - focus.slow * strength() : 1);
+export const speed = () => (through() ? 0 : focus ? 1 - focus.slow * strength() : 1);
 export const since = () => (focus ? 0 : 2.5 - rest); // seconds since the last focus
 const strength = () => (focus ? smooth(focus.t / IN) * smooth((focus.hold + back - focus.t) / back) : 0);
 // How fast time runs, 0 to 1. real: seconds since the last picture. down: a thumb is on the screen.
 export function pass(real, run, down) {
   let k = 1;
-  if (crust?.hold > 0) { crust.hold -= real; k = 0.08; }
+  const pulled = run.feel.space && run.torn && run.breaking && !run.dead;
+  torn = pulled ? torn + real : 0;
+  if (pulled) k = drag(torn, run.height / Math.max(1, -run.vy));
+  else if (crust && run.feel.space) { // core.js draws the way through
+    crust.age += real;
+    k = letGo(crust.age);
+    if (crust.age > 0.4) crust = null;
+  } else if (crust?.hold > 0) { crust.hold -= real; k = 0.08; }
   if (focus) {
     focus.t += real;
     if (!focus.waits && focus.t > 0.15 && focus.t < focus.hold && run.vy < 0 && run.height < 200 - run.vy * 0.5) focus.hold = focus.t; // never into a landing
@@ -70,7 +82,7 @@ export function pass(real, run, down) {
   if (!focus && queue.length) {
     const next = queue[0], rising = rest <= 0 && run.vy > 250 && run.height > 200; // else, through the ground, only while the landing is far off
     next.age += real;
-    if (!down && !run.held && (rising || (next.now && (!crust || crust.out > 0.12) && run.vy < 0 && run.height > -run.vy * 0.7))) { focus = queue.shift(); focus.t = 0; } else if (next.age > 8) queue.shift();
+    if (next.plain ? !crust || crust.age > 0.3 : !down && !run.held && (rising || (next.now && (!crust || crust.out > 0.12) && run.vy < 0 && run.height > -run.vy * 0.7))) { focus = queue.shift(); focus.t = 0; } else if (next.age > 8) queue.shift();
   }
   return k * (focus ? 1 - focus.slow * strength() : 1);
 }
@@ -170,7 +182,7 @@ const ICONS = {
 const THICK = 1500;
 let crust = null;
 export function dig(run, hard, color, light, core) { // while the old land is still the land
-  crust = { land: run.land, x: run.x, y: run.y, under: run.y - THICK, color: color[5], line: color[6], light, core, hard, hold: 0.09, path: [[run.x - run.dash * 0.05, run.y + 160]], out: 0, age: 0 };
+  crust = { space: run.feel.space, land: run.land, x: run.x, y: run.y, under: run.y - THICK, color: color[5], line: color[6], light, core, hard, hold: 0.09, path: [[run.x - run.dash * 0.05, run.y + 160]], out: 0, age: 0 };
 }
 const jag = (n) => 260 * (hash(n) - 0.5) + 190 * (hash(n * 0.37 + 5) - 0.5);
 export function drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone }) {

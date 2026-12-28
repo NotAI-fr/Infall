@@ -1922,3 +1922,10 @@ test('bold lands: the random ones differ from run to run, and never repeat a lan
   assert.ok(new Set(names).size > 12);
   for (const [name, land] of [['Wild', 'hills'], ['Cliffs', 'cliffs'], ['Ridges', 'ridges'], ['Chutes', 'chutes']]) assert.equal(new Run(numbers(name), 1).land.name, land);
 });
+
+test('the space look changes nothing but the picture', () => {
+  const { space, ...numbers } = VERSIONS.Space, { space: none, ...main } = VERSIONS.Endless;
+  assert.equal(space, true);
+  assert.ok(!none);
+  assert.deepEqual(numbers, main);
+});

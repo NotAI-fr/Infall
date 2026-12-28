@@ -6,6 +6,7 @@
 //   A miss makes it flat and still for a moment.
 // The surface of the land, where you land, never moves.
 import { dimming } from './ball.js';
+import { drawSky, lightEdge } from './space.js';
 
 const SHAPES = [ // outlines of the hills
   (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
@@ -41,6 +42,22 @@ const FORMS = {
     return f < 0.86 ? 0.4 - 0.75 * ((f - 0.8) / 0.06) : -0.35 + 1.6 * Math.min(1, (f - 0.86) / 0.1);
   },
 };
+// The ridges of the space look. None of them repeats: how high and how broad each part is comes
+// from its place alone. Each world has its own kind of edge.
+const soft = (p, n = 0) => { const i = Math.floor(p), f = p - i; return hash(i + n) + (hash(i + 1 + n) - hash(i + n)) * f * f * (3 - 2 * f); };
+const sharp = (p, n = 0) => { const i = Math.floor(p), f = p - i; return hash(i + n) + (hash(i + 1 + n) - hash(i + n)) * f; };
+const warp = (p, n) => p + 0.9 * soft(p * 0.6, n); // parts of uneven breadth
+FORMS.moon = (p) => 0.1 + 0.75 * soft(p * 0.55, 3) ** 1.4 + 0.16 * soft(p * 1.6, 40); // broad and smooth, worn down
+FORMS.skim = (p) => { // plates of ice, tilted, most of them low
+  const q = warp(p * 0.7, 9), i = Math.floor(q), f = q - i, high = 0.1 + 0.55 * hash(i + 60) ** 2.2, next = 0.1 + 0.55 * hash(i + 61) ** 2.2;
+  return f < 0.9 ? high * (1 - 0.55 * f) : high * 0.505 + (next - high * 0.505) * ((f - 0.9) / 0.1);
+};
+FORMS.meteor = (p) => 0.05 + 1.15 * sharp(warp(p * 0.8, 21), 80) ** 1.9 + 0.2 * sharp(p * 2.7, 120) + 0.08 * sharp(p * 6.1, 160); // shattered peaks
+FORMS.orbit = (p) => { // what is left standing between great bowls
+  const q = warp(p * 0.55, 33), i = Math.floor(q), f = q - i, one = 0.25 + 0.75 * hash(i + 200), two = 0.25 + 0.75 * hash(i + 201);
+  return 0.08 + (one * (1 - f) ** 3.2 + two * f ** 3.2);
+};
+const SPACED = { hills: 'moon', shelves: 'skim', steps: 'meteor', basins: 'orbit' };
 const TREADS = 4, MORPH = 0.9; // how fast one shape turns into the next, a second
 const ramp = (t) => { const c = clamp(t); return c * c * (3 - 2 * c); };
 const forms = [{ hills: 1 }, { hills: 1 }]; // how much of each shape the near and the far hills have
@@ -89,6 +106,7 @@ function blow(t, heavy, rise) {
 }
 // The shock at a place on screen, as a share of its height. layer: 0 in the land,
 // then outwards. Everything jumps on the frame of the hit, and the wave runs through on top.
+let calm = 1;
 function heave(px, layer) {
   let sum = 0;
   for (const v of waves) {
@@ -97,7 +115,7 @@ function heave(px, layer) {
     const far = Math.abs(px - v.from) / (TRAVEL * wide) + DEEPER * layer;
     sum += v.high * (1.25 - 0.25 * v.heavy) * (v.jump + 0.85 * blow(v.age - far, v.heavy, 0.03 + 0.03 * v.heavy));
   }
-  return sum;
+  return sum * calm;
 }
 // For the layers inside the land: pixels down. They stay under its surface.
 export const sag = (px, h) => clamp(-heave(px, 0) * h * 0.5, -3, 60);
@@ -162,15 +180,16 @@ function mix(a, b, t) { // two colours as rgb(), t rounded and remembered
 // mood: the colours follow the ball already, so there is no dark to add. tilt: the slope
 // of the land, which the hills lean with. swell: how much the sun has grown.
 // land: the name of the land, 'steps' or 'steps and shelves', or nothing for plain hills.
+// space: what the space look needs, where that is the one.
 // foot: everything below this is behind the land.
-export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills' }) {
+export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills', space = null }) {
   wide = w; ballX = bx;
   time += dt;
   for (const v of waves) v.age += dt;
   combo += ((now ? Math.min(LEVELS, now.level + now.fill) : 0) - combo) * (1 - Math.exp(-dt * 5));
   still -= dt;
   flat += ((still > 0 ? 1 : 0) - flat) * (1 - Math.exp(-dt * (still > 0 ? 14 : 2.5)));
-  const [first, second = first] = land.split(' and ').map((name) => (name in FORMS ? name : 'hills'));
+  const [first, second = first] = land.split(' and ').map((name) => (space && SPACED[name] ? SPACED[name] : name in FORMS ? name : 'hills'));
   forms.forEach((form, i) => {
     const to = i ? second : first;
     for (const name in FORMS) {
@@ -179,42 +198,48 @@ export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now
     }
   });
   fresh = false;
-  const tall = (1 + (0.9 * combo) / LEVELS) * (1 - 0.85 * flat);
+  calm = space ? 0.16 : 1;
+  // In space a combo shows in the streaks, and the ridges keep still and low.
+  const tall = space ? 0.72 : (1 + (0.9 * combo) / LEVELS) * (1 - 0.85 * flat);
 
   // The sky: broad layers with soft edges like far land.
   const tone = (t) => mix(color[0], color[1], t);
   low[0] = foot;
-  for (let i = 0; i < 3; i++) {
+  if (!space) for (let i = 0; i < 3; i++) {
     const base = h * (0.17 + 0.145 * i) + lift * (0.05 + 0.03 * i), swing = h * 0.022 * (1 - flat), go = left * (0.004 + 0.004 * i);
     shape(w, h, 5 - i, 0.42 + 0.12 * i, (px) => base + swing * (Math.sin((px + go) / 95 + i * 2) + 0.5 * Math.sin((px + go) / 41 + i)));
   }
   hill(2, 0.85, left * 0.02, 170, h * 0.66 + lift * 0.2, h * 0.17);
   hill(1, 1, left * 0.075, 260, h * 0.77 + lift * 0.45, h * 0.16);
-  g.fillStyle = tone(0);
-  g.fillRect(0, 0, w, Math.min(h, low[5] + 2));
-  for (let i = 0; i < 3; i++) {
-    g.fillStyle = tone(0.3 + 0.35 * i);
-    layer(g, h, 5 - i);
-  }
-  if (stars > 0) {
-    g.fillStyle = WHITE;
-    g.globalAlpha = stars * 0.7;
-    for (let i = 0; i < 26; i++) {
-      const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
-      g.fillRect(px, hash(i + 40) * h * 0.5 - 0.5 * h * heave(px, 4), 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+  if (space) drawSky(g, { w, h, foot: Math.min(h, low[2] + 2), bx, left, lift, dt, time, combo, flat, color, land, heave, ...space });
+  else air();
+  function air() {
+    g.fillStyle = tone(0);
+    g.fillRect(0, 0, w, Math.min(h, low[5] + 2));
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = tone(0.3 + 0.35 * i);
+      layer(g, h, 5 - i);
     }
-    g.globalAlpha = 1;
+    if (stars > 0) {
+      g.fillStyle = WHITE;
+      g.globalAlpha = stars * 0.7;
+      for (let i = 0; i < 26; i++) {
+        const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
+        g.fillRect(px, hash(i + 40) * h * 0.5 - 0.5 * h * heave(px, 4), 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+      }
+      g.globalAlpha = 1;
+    }
+    const x = w * sun[0];
+    g.fillStyle = color[2];
+    dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2] * (1 + swell));
+    if (!mood) dim(g);
   }
-  const x = w * sun[0];
-  g.fillStyle = color[2];
-  dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2] * (1 + swell));
-  if (!mood) dim(g);
 
   // From here on in front of the dark, with as much of it mixed in.
   const dark = dimming(), shade = (c) => (mood ? c : mix(c, dark.color, dark.much));
   g.fillStyle = color[2];
   g.globalAlpha = 0.4;
-  for (let n = 5; n > 2; n--) fold(g, h, n);
+  if (!space) for (let n = 5; n > 2; n--) fold(g, h, n);
   g.globalAlpha = 1;
   function hill(n, much, shift, wave, base, size) {
     const form = forms[n - 1], from = -(((shift % STEP) + STEP) % STEP), lean = tilt * much * (0.2 + 0.3 * ramp(form.hills));
@@ -232,9 +257,10 @@ export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now
   for (const n of [2, 1]) {
     g.fillStyle = shade(color[5 - n]);
     layer(g, h, n);
+    if (space) lightEdge(g, w, bx, color[2], crest[n - 1], counts[n], starts[n], STEP, n === 1 ? 0.85 : 0.45);
     g.fillStyle = color[2];
     g.globalAlpha = 0.75;
-    fold(g, h, n);
+    if (!space) fold(g, h, n);
     g.globalAlpha = 1;
   }
 }

@@ -210,6 +210,7 @@ export const FEEL = {
   looksDown: false, // draw.js: the view follows long steep slopes down, and keeps every drop in mind, not only the last one built
   mirror: null, // skim.js: every: one long low place in so many has it. apart: seconds between two swings that count, at least. kick, pace: as for charged, for low swings in a row. least: what the highest of them still gets of it
   missAir: 0, // seconds in the air after a miss, at least
+  space: false, // draw.js: the space look, with the ball as the only light. It needs mood
   mood: false, // draw.js: the colours of the whole scene follow the ball
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
   spot: false, // plain.js: the shadow of the ball lies where it will land
@@ -358,15 +359,17 @@ export function numbers(name, on = {}) {
 // Lands that keep coming: Steps for throws, Basins for low swings, then mixes, each harder. The last three start further down.
 VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endless: true, lift: { per: 130, upTo: 1000 }, more: [1.5, 12] } };
 // Endless without the hover: the ball always comes down on land close below it, and a tap a little early skips instead of swinging.
-VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 } };
+VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 }, space: true }; // drawn in the space look
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
 VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
 for (const [name, start] of [['Cliffs', 5], ['Ridges', 6], ['Chutes', 7], ['Mixed', 8]]) VERSIONS[name] = { ...VERSIONS.Wild, lands: { ...VERSIONS.Wild.lands, start } };
+VERSIONS.Space = { ...VERSIONS.Endless, space: true }; // for looking at each world: Endless in the space look, from the start of each
+for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singularity', 5]]) VERSIONS[name] = { ...VERSIONS.Space, lands: { ...VERSIONS.Space.lands, start } };
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Close']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.
