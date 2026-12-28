@@ -15,8 +15,8 @@ The rules in full, the versions behind them, and the tools to change them.
 - Speed: low over the land the ball covers more of it, high up less. How high and how long it flies does not change with that.
 - A miss costs half the pace and leaves time for a tap. A miss with little pace left ends the run.
 - Combo (`game/combo.js`): linking different moves builds it, through five levels, fastest with all three, and so do quick skips low over the land. The same move over and over builds less each time, plain tapping hardly anything. No timer: only a miss breaks it. From the first level on, every link gives an extra kick at the hit, and the two highest levels open a fourth speed stage. Without a combo a run is exactly the same.
-- The main game is `Endless` in `game/feel.js`: `Charged` with lands that keep coming.
-- `Close`, on its own page, is `Endless` without the hover: once the ball falls, close above land that falls away, its path bends down along with it, so it never hangs and touches when it looks like it will. A skip that is just leaving the land is never a second touch. It only turns, and gives no speed. A quick tap up to 0.32 seconds early still skips instead of becoming a small swing, and up to 0.5 seconds early at the first landing of a run and after a break, where you see the land late, and more taps before the touch change nothing. Holding on swings as before. Numbers: `near`.
+- The main game is `Close` in `game/feel.js`. It was `Endless` up to 0.57.3: `Charged` with lands that keep coming.
+- `Close` is `Endless` without the hover: once the ball falls, close above land that falls away, its path bends down along with it, so it never hangs and touches when it looks like it will. A skip that is just leaving the land is never a second touch. It only turns, and gives no speed. A quick tap up to 0.32 seconds early still skips instead of becoming a small swing, and up to 0.5 seconds early at the first landing of a run and after a break, where you see the land late, and more taps before the touch change nothing. Holding on swings as before. Numbers: `near`.
 - `Charged` is `Lands` with charged ground.
 - `Lands` is `Main` with charge, break and edge. The rules of those are in `game/depth.js`, their numbers in `lands`, and what each land is made of is in `LANDS` in `game/land.js`.
 - `Main` was the main game up to 0.47.0. It is `Reel`, Swing with a throw that hauls the ball down (`sling`). Holding on turns it into a low swing.
@@ -73,6 +73,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/combo.js`: the combo, which counts what a run reports
 - `game/land.js`: generates the land
 - `game/draw.js`: screen and camera
+- `game/glass.js`: a pen for the graphics chip (WebGL). It takes the same calls as a canvas pen, collects the whole picture as triangles and sends it off in one go
 - `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays
 - `sound/`: makes `game/sounds.json`
 - `game/dive.js`: the start, from space to the land
@@ -104,6 +105,15 @@ The sounds load in the background while the page opens. The game never waits for
 The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`), and cello, piano and bass drum from VSCO 2 Community Edition by Versilian Studios (npm `@minicut/music-samples-1` and `-2`). To change a sound, unpack those packages into the folders named at the top of `sound/dsp.py` and run `SOUNDS=<that folder> python3 sound/build.py` (needs numpy and ffmpeg).
 
 ## Drawing on a weak phone
+
+The game is drawn with WebGL, on a canvas over `#game`. The drawing code does not notice: `g` is a `Glass` with the calls of a canvas pen. The earned looks, and devices with no graphics chip to use, draw on `#game` itself as before.
+
+- `Glass` leaves out shadows, filters, radial fades and all ways of mixing but `source-over` and `lighter`. Paint such things once on a canvas of their own and copy it with `drawImage`
+- the chip keeps its own copy of every canvas it draws. After painting on one again, set `canvas.fresh = true`. One that is painted again in most pictures also gets `canvas.alone = true`, before it is first drawn
+- pictures up to 440 pixels a side share one texture and cost the least
+- the layer for words (`#ink`) is only as tall as the words need, and every layer over the whole screen counts
+- before the game's canvas is copied, call `canvas.flush?.()`
+- on a processor that only imitates a chip it is not used. `GLASS=1 node test/browser.mjs` uses it all the same
 
 Things that looked harmless and made the game stutter, so keep them out of a run:
 

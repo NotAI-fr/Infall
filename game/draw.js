@@ -1,6 +1,7 @@
 // Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
+import { Glass } from './glass.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
 import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
@@ -27,15 +28,33 @@ const LOOK = {
 const SUN = { dunes: [0.7, 0.42, 0.17], canyon: [0.3, 0.2, 0.09], peaks: [0.62, 0.5, 0.22], descent: [0.75, 0.16, 0.07] };
 const WHITE = '#fff';
 
-const canvas = document.getElementById('game');
-const g = canvas.getContext('2d', { alpha: false });
+// The game is drawn by the graphics chip, on a sheet of glass over the plain canvas.
+// The plain one takes over for the looks, which need more than the glass can do, and
+// where there is no chip to use.
+const flat = document.getElementById('game'), pane = document.createElement('canvas');
+const glass = Glass.on(pane);
+if (glass) { pane.id = 'glass'; pane.style.pointerEvents = 'none'; flat.after(pane); }
+let canvas = glass ? pane : flat;
+let g = glass ?? flat.getContext('2d', { alpha: false });
+function choose() {
+  const wants = glass?.program && !look ? pane : flat;
+  if (wants === canvas) return;
+  canvas = wants;
+  g = wants === pane ? glass : flat.getContext('2d', { alpha: false });
+  if (glass) pane.style.display = wants === pane ? '' : 'none';
+  resize();
+}
 let w = 0, h = 0; // size in CSS pixels
 const FULL = Math.min(2, window.devicePixelRatio || 1);
 let detail = FULL, kept = FULL; // kept: what this phone can play in
 // Words and signs have a layer of their own, always as sharp as the screen.
 const paper = document.getElementById('ink'), ink = paper.getContext('2d');
 let sharp = 1, inked = true;
-function clean(uses) { // before each picture. uses: whether something will be written
+// before each picture. uses: whether something will be written. deep: how far down,
+// as every part of this layer costs time, also an empty one
+function clean(uses, deep = h) {
+  const high = Math.round(deep * sharp);
+  if (uses && paper.height !== high) { paper.height = high; paper.style.height = `${deep}px`; }
   if (inked) { ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, paper.width, paper.height); }
   if (inked !== uses) paper.style.display = uses ? '' : 'none'; // even empty it would cost time in every picture
   inked = uses;
@@ -47,7 +66,7 @@ export function still(yes) { const want = yes ? FULL : kept; if (want !== detail
 // An earned look replaces the background, the land and the trail, and gives the
 // colours of all the rest. null is the plain look, drawn here.
 let look = null;
-export const setLook = (l) => { look = l; lookKey = ''; };
+export const setLook = (l) => { look = l; lookKey = ''; choose(); };
 
 let zoom = 2000; // world units across the screen
 let beyond = 0; // 0 to 1: the stage beyond blue, where the land comes so fast that the view opens up
@@ -109,12 +128,12 @@ function throwBit(x, y, vx, vy, spark) {
 }
 
 export function resize() {
-  w = canvas.clientWidth;
-  h = canvas.clientHeight;
+  w = flat.clientWidth;
+  h = flat.clientHeight;
   canvas.width = Math.round(w * detail);
   canvas.height = Math.round(h * detail);
   sharp = Math.min(3, window.devicePixelRatio || 1);
-  if (paper.width !== Math.round(w * sharp) || paper.height !== Math.round(h * sharp)) { paper.width = Math.round(w * sharp); paper.height = Math.round(h * sharp); }
+  if (paper.width !== Math.round(w * sharp) || paper.height !== Math.round(h * sharp)) { paper.width = Math.round(w * sharp); paper.height = Math.round(h * sharp); paper.style.height = ''; }
   lookKey = '';
 }
 
@@ -291,7 +310,14 @@ const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2,
 const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
 // The start, before there is a run to draw.
-export function drawDive(dt, best) {
+export function drawDive(dt, best) { picture(() => paintDive(dt, best)); }
+export function draw(...all) { picture(() => paint(...all)); }
+function picture(paint) {
+  choose(); // the chip may have been taken away
+  paint();
+  canvas.flush?.();
+}
+function paintDive(dt, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
   clean(dive.speaks());
   const at = dive.paintBack(g, w, h, dt), [x, y] = dive.carry(dt), k = 0.2, r = Math.min(24, w * 0.05);
@@ -302,8 +328,8 @@ export function drawDive(dt, best) {
 }
 export function resetDive() { resetBall(); }
 
-export function draw(run, x, y, dt, state, best) {
-  clean(show.speaks());
+function paint(run, x, y, dt, state, best) {
+  clean(show.speaks(), show.reach(h));
   if (show.ended()) { // the picture stands still behind the end
     g.setTransform(detail, 0, 0, detail, 0, 0);
     show.drawEnd(g, ink, canvas, w, h, dt);
@@ -392,7 +418,7 @@ export function draw(run, x, y, dt, state, best) {
     }
     const back = { w, h, foot: lowest(course, left, right, sy), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined };
     if (blur < 1) drawBackdrop(g, back);
-    show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back));
+    show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back), back.foot);
   }
 
   if (state === 'play') show.pace(dt);

@@ -364,7 +364,7 @@ for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS
 VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
 for (const [name, start] of [['Cliffs', 5], ['Ridges', 6], ['Chutes', 7], ['Mixed', 8]]) VERSIONS[name] = { ...VERSIONS.Wild, lands: { ...VERSIONS.Wild.lands, start } };
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
-export const SHOWN = ['Endless']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Close']; // the buttons between runs, the first one on at the start
 
 export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
