@@ -117,4 +117,4 @@ jobs:
             echo "::error::There already is a $VERSION. Add the new version to CHANGELOG.md first."
             exit 1
           fi
-          gh release create "v$VERSION" out/* "$APK" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Swing $VERSION" --notes-file notes.md
+          gh release create "v$VERSION" out/* "$APK" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Infall $VERSION" --notes-file notes.md

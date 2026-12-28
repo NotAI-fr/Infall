@@ -11,6 +11,7 @@ import { MAIN as SAVED_MAIN } from '../versions/0.46.0-main.js';
 import { LANDS as SAVED_LANDS } from '../versions/0.46.0-lands.js';
 import { CHARGED as SAVED_CHARGED } from '../versions/0.49.2-charged.js';
 import { CLOSE as SAVED_CLOSE } from '../versions/0.58.0-close.js';
+import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
@@ -1138,7 +1139,7 @@ test('Swing: odd thumbs never stall the ball, and drumming on the screen does no
 // David likes this version. If one of these fails, the change belongs in a new
 // version next to it, not in Swing, and never in the numbers below.
 test('Swing: the versions David likes keep their numbers', () => {
-  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL], ['Main', SAVED_MAIN], ['Lands', SAVED_LANDS], ['Charged', SAVED_CHARGED], ['Endless', SAVED_ENDLESS], ['Close', SAVED_CLOSE]]) {
+  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL], ['Main', SAVED_MAIN], ['Lands', SAVED_LANDS], ['Charged', SAVED_CHARGED], ['Endless', SAVED_ENDLESS], ['Close', SAVED_CLOSE], ['Loose', SAVED_LOOSE]]) {
     const now = numbers(name);
     for (const key in saved) assert.deepEqual(now[key], saved[key], `${name}: ${key}`);
   }
@@ -1155,6 +1156,7 @@ for (const [name, over, seconds, print, version = 'Swing'] of [
   ['0.49.2, Charged', {}, 415, 'cb41bc8017d2aa28', 'Charged'],
   ['0.52.0, Endless', {}, 415, '1f619a84f42ab9c5', 'Endless'],
   ['0.58.0, Close', {}, 442, 'dd4ec4a80600cc9d', 'Close'],
+  ['0.62.0, Loose', {}, 413, 'c81e06df153659c8', 'Loose'],
   ['0.52.0, Steps', {}, 442, 'fb39bb0bf0ca15a0', 'Steps'],
   ['0.52.0, Basins', {}, 442, '252141510bd13fa7', 'Basins'],
   ['0.52.0, Deep', {}, 410, '29307a5020f3e996', 'Deep'],
@@ -1833,6 +1835,103 @@ test('close: it plays like Endless: mixing moves wins, and drumming on the scree
   const mixed = pace('Close', MOVES.mixed);
   for (const one of [MOVES.skips, MOVES.swings, () => SLOPPY.mashing]) assert.ok(mixed > 1.1 * pace('Close', one));
   assert.ok(Math.abs(mixed / pace('Endless', MOVES.mixed) - 1) < 0.1);
+});
+
+// Loose: Close, where a landing that looks right never costs speed
+
+// One press this long before the touch, held this long, from falls in simulated play: share that ends as `good`.
+const landings = (name, lead, held, good) => {
+  const f = numbers(name), copy = (r) => Object.assign(Object.create(Run.prototype), r, { swing: { ...r.swing }, apart: [...r.apart], combo: null, tell: null });
+  let n = 0, fine = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    let ready = true;
+    play(f, seed, MOVES.mixed(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+      if (r.opening || r.hooked || r.held || r.skid > 0 || r.armed || r.bending) { ready = true; return; }
+      const time = ready && !r.first && r.landing(1.4)?.time;
+      ready = false;
+      if (!time || time < lead) return;
+      const run = copy(r), at = r.time + time - lead, events = [];
+      run.tell = (event) => events.push(event);
+      while (run.time < at) run.step();
+      run.press();
+      while (run.time < at + held) run.step();
+      run.release();
+      while (run.time < at + lead + 0.15) run.step();
+      n++;
+      fine += good(events);
+    } });
+  }
+  assert.ok(n > 60, String(n));
+  return fine / n;
+};
+
+test('loose: a skip stays a skip when the thumb is slow to let go', () => {
+  const kept = (events) => events.includes('skip') && !events.includes('slip');
+  assert.ok(landings('Close', 0.05, 0.4, kept) < 0.4);
+  assert.ok(landings('Loose', 0.05, 0.4, kept) > 0.95);
+});
+
+test('loose: an early tap also skips right after a throw or another skip', () => {
+  const skips = (events) => events.includes('skip');
+  assert.ok(landings('Close', 0.26, 0.08, skips) < 0.85);
+  assert.ok(landings('Loose', 0.26, 0.08, skips) > 0.95);
+});
+
+test('loose: taps in a hurry while the ball floats low are no swings, and end in a skip', () => {
+  const skips = (name) => { // from low flights that last, tapping all the time: share that skips before anything else happens
+    let n = 0, good = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      let from = null, low = 0;
+      play(numbers(name), seed, MOVES.mixed(), { thumb: 0.04, maxTime: 40, watch: (r) => {
+        if (!r.held && !r.hooked && !(r.skid > 0) && !r.opening && !r.first && r.height < 420 + BALL) {
+          low += STEP;
+          from ??= Object.assign(Object.create(Run.prototype), r, { swing: { ...r.swing }, apart: [...r.apart], combo: null, tell: null });
+          return;
+        }
+        if (low > 0.55) {
+          let first = '', next = from.time + 0.15;
+          from.tell = (event) => { if (['skip', 'good', 'cut', 'tumble', 'scrape'].includes(event)) first ||= event; };
+          for (let i = 0; i < 1.8 / STEP && !first; i++) {
+            if (from.time >= next) { if (from.held) from.release(); else from.press(); next = from.time + (from.held ? 0.06 : 0.12); }
+            from.step();
+          }
+          n++;
+          good += first === 'skip';
+        }
+        from = null;
+        low = 0;
+      } });
+    }
+    assert.ok(n > 10, String(n));
+    return good / n;
+  };
+  assert.ok(skips('Close') < 0.4);
+  assert.ok(skips('Loose') > 0.9);
+});
+
+test('loose: holding on through a break, or again in the fall, swings clear of the next land', () => {
+  const touches = (name, at) => {
+    let n = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const r = new Run(numbers(name), seed);
+      Object.assign(r, { opening: false, x: 4000, y: r.land.ground(4000) + 300, vx: 6000, vy: -3500, charge: 1.2, pace: 1.2, held: at === 0 });
+      smash(r);
+      const from = r.time;
+      while (r.time - from < 2.5 && !(r.lowest >= 0 && r.hooked && r.angle > 0.15)) {
+        if (at && !r.held && r.time - from >= at) r.press();
+        r.step();
+        if (r.height <= BALL + 0.5) { n++; break; }
+      }
+    }
+    return n;
+  };
+  assert.equal(touches('Close', 0), 8);
+  for (const at of [0, 0.3, 0.8]) assert.equal(touches('Loose', at), 0, String(at));
+});
+
+test('loose: never letting go still costs, and drumming on the screen does not pay', () => {
+  const pace = (name, thumb) => { let x = 0, time = 0; for (let seed = 1; seed <= 6; seed++) { const r = play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 40 }); x += r.x; time += r.time; } return x / time; };
+  for (const name of ['mashing', 'quick taps', 'never lets go', 'holds right through']) assert.ok(pace('Loose', SLOPPY[name]) < 1.05 * pace('Close', SLOPPY[name]), name);
 });
 
 test('mirrors: every low swing in a row pays more, and the lower it is, the more', () => {

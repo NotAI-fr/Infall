@@ -59,18 +59,18 @@ func usb(adb, app string) error {
 			return nil
 		}
 		if err := exec.Command(adb, "uninstall", "fr.notai.swing").Run(); err != nil {
-			return errors.New("the old Swing could not be removed. Remove it on the phone, then start again")
+			return errors.New("the old Infall could not be removed. Remove it on the phone, then start again")
 		}
 		said, err = exec.Command(adb, "install", app).CombinedOutput()
 	}
 	if err != nil {
 		return errors.New(strings.TrimSpace(string(said)))
 	}
-	fmt.Println("Done. Swing is on the phone.")
+	fmt.Println("Done. Infall is on the phone.")
 	return nil
 }
 
-const otherKey = `The app you make here is signed with a key of your own. It cannot update a Swing
+const otherKey = `The app you make here is signed with a key of your own. It cannot update an Infall
 that came from somewhere else, such as the official release: remove that one from
 the phone first. Its best score goes with it.`
 

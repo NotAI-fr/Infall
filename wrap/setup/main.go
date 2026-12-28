@@ -50,7 +50,7 @@ func setup() error {
 	if _, err := os.Stat("game/main.js"); err != nil {
 		return errors.New("the game files are not here. Unzip the whole folder first, then start this from inside it")
 	}
-	fmt.Println("Swing setup")
+	fmt.Println("Infall setup")
 	switch choose("Where do you want to play?", "On this computer", "On an Android phone or tablet, as an app", "On another computer", "In a browser, on any device on this Wi-Fi") {
 	case 0:
 		return here()
@@ -181,9 +181,9 @@ func here() error {
 	}
 	game := filepath.Join(folder, "Play Swing"+map[bool]string{true: ".exe"}[windows])
 	if said, err := exec.Command(game, "install").CombinedOutput(); err != nil { // the game does that itself
-		return fmt.Errorf("%s. If Swing is open, close it first", strings.TrimSpace(string(said)))
+		return fmt.Errorf("%s. If Infall is open, close it first", strings.TrimSpace(string(said)))
 	}
-	fmt.Println("\nDone. Swing is now in your menu, and this folder is no longer needed.")
+	fmt.Println("\nDone. Infall is now in your menu, and this folder is no longer needed.")
 	if yes("Start it now?") {
 		return exec.Command(game).Start()
 	}

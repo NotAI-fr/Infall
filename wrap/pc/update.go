@@ -189,7 +189,7 @@ func download() {
 		defer u.Unlock()
 		u.state, u.program = "loaded", program
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "Swing: no update:", err)
+			fmt.Fprintln(os.Stderr, "Infall: no update:", err)
 			u.state = "failed"
 		}
 	}(files+"v"+u.version+"/"+u.asset.Name, u.asset)
@@ -251,7 +251,7 @@ func replace(program []byte) error {
 		return err
 	}
 	if !isSwing(draft) {
-		return errors.New("the download is not Swing")
+		return errors.New("the download is not Infall")
 	}
 	packs.Lock()
 	defer packs.Unlock()

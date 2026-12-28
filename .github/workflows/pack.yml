@@ -50,9 +50,9 @@ jobs:
           printf '1\nn\n\n' | ./install.exe
           printf '2\n%s\n\n' "$(command -v adb >/dev/null && echo 3)" | ./install.exe
           test -s dist/swing.apk
-          test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing.lnk"
+          test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Infall.lnk"
           reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing'
-          rm "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing"*.lnk # the next step starts without it
+          rm "$APPDATA/Microsoft/Windows/Start Menu/Programs/Infall"*.lnk # the next step starts without it
       - run: node test/window.mjs dist/Swing-windows dist/old/windows
   android:
     needs: linux

@@ -126,7 +126,7 @@ export function paintFront(g, ink, w, h, best) {
     g = ink;
     const up = falling ? -far * 0.16 : 0, size = Math.min(w * 0.135, 74);
     g.globalAlpha = left;
-    write(g, 'SWING', w / 2, h * 0.63 + up, size, { weight: 300, space: 0.34 });
+    write(g, 'INFALL', w / 2, h * 0.63 + up, size, { weight: 300, space: 0.34 });
     write(g, 'Hold to fall', w / 2, h - 66, 19, { weight: 500 });
     g.globalAlpha = 0.65 * left;
     write(g, 'Let go, then tap as you land', w / 2, h - 40, 16);
@@ -161,10 +161,11 @@ export function carry(dt) {
 export function enter(run, power, held) {
   const at = 2400, f = run.feel;
   run.x = 0; run.opening = false;
-  run.y = Math.max(run.land.ground(0), run.land.ground(at)) + 3300;
+  run.y = Math.max(run.land.ground(0), run.land.ground(at)) + (f.near?.open?.from ?? 3300);
   run.pace = 0.5 + 0.35 * power; run.stage = 1; run.bare = false;
   run.vx = 2800; run.vy = -(2300 + 700 * power);
   run.first = run.threw = run.slung = true; run.peak = run.y;
+  run.coming = Boolean(f.near?.open); // so there is time to see the land and time the first skip
   run.held = run.hooked = false;
   if (held) run.press(); // still holding: the throw goes on
   return f;

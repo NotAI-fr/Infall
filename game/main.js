@@ -20,8 +20,10 @@ const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
-// The main game was called Endless up to 0.57.3: its best score and sliders go on in Close.
-for (const key of ['swing.best.13.', 'swing.tune.25.']) if (load(`${key}Close`) === null && load(`${key}Endless`) !== null) store(`${key}Close`, load(`${key}Endless`));
+// The main game was called Endless up to 0.57.3 and Close up to 0.61.1: its best score and sliders go on in Loose.
+for (const [was, now] of [['Endless', 'Close'], ['Close', 'Loose']]) {
+  for (const key of ['swing.best.13.', 'swing.tune.25.']) if (load(key + now) === null && load(key + was) !== null) store(key + now, load(key + was));
+}
 
 const feel = { ...FEEL }; // the panel changes these
 const wardrobe = new Wardrobe(() => load('swing.looks.15'), (text) => store('swing.looks.15', text));
