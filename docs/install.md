@@ -11,7 +11,7 @@ On a PC, unpack the download. It has two programs.
 - Play Infall: just plays. It adds nothing to the computer but a small folder with the best score and settings.
 - Install Infall: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. The best score stays with every update.
 
-The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Infall settings and in the list of installed apps. In a terminal: `infall`, `infall settings`, `infall uninstall`, and `infall --fullscreen` or `--window`. The program is `~/.local/bin/swing`, or `%LOCALAPPDATA%\infall\Infall.exe`.
+The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Infall settings and in the list of installed apps. In a terminal: `infall`, `infall settings`, `infall uninstall`, and `infall --fullscreen` or `--window`. The program is `~/.local/bin/infall`, or `%LOCALAPPDATA%\infall\Infall.exe`.
 
 ## Updates
 
