@@ -106,7 +106,7 @@ You start with Dusk and earn the rest by playing. A look changes the picture, ne
 
 ## Get it
 
-No ads, no accounts, no internet needed. Everything is on the [latest release](https://github.com/NotAI-fr/Swing/releases/latest).
+No ads, no accounts, no internet needed to play. New versions install from inside the game. Everything is on the [latest release](https://github.com/NotAI-fr/Swing/releases/latest).
 
 | | Download | Then |
 | :-- | :-- | :-- |

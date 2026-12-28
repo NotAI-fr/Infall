@@ -9,27 +9,38 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /** One full-screen web view that plays the game files inside the app. */
 public class Game extends Activity {
   // An address Google keeps free for files inside an app. Never change it: the best score is saved under it.
   private static final String HOME = "https://appassets.androidplatform.net/";
+  private static Updates updates; // one for the app, however often this window is made
   private WebView web;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
+    if (updates == null) updates = new Updates(this);
     web = new WebView(this);
     web.setBackgroundColor(Color.BLACK);
     WebSettings settings = web.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true); // best score, looks and sliders
+    settings.setBlockNetworkLoads(true); // the game never goes online, only the look for updates does
     settings.setMediaPlaybackRequiresUserGesture(false);
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         if (!request.getUrl().toString().startsWith(HOME)) return null;
         String name = request.getUrl().getPath().substring(1);
         if (name.isEmpty()) name = "index.html";
+        if (name.equals("update")) return said(updates.facts());
+        if (request.getMethod().equals("POST")) {
+          if (name.equals("app/update")) updates.download();
+          if (name.equals("app/apply")) updates.install(Game.this);
+          return said("");
+        }
         try {
           return new WebResourceResponse(type(name), "utf-8", getAssets().open(name));
         } catch (IOException e) {
@@ -39,6 +50,10 @@ public class Game extends Activity {
     });
     setContentView(web);
     web.loadUrl(HOME);
+  }
+
+  private static WebResourceResponse said(String text) {
+    return new WebResourceResponse("application/json", "utf-8", new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
   }
 
   private static String type(String name) {

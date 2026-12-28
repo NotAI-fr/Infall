@@ -5,6 +5,7 @@ import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
 import { Wardrobe } from './looks/index.js';
 import { setupPicker } from './looks/picker.js';
+import { setupUpdate } from './update.js';
 import * as scene from './draw.js';
 import * as plain from './plain.js';
 import * as show from './show.js';
@@ -229,6 +230,7 @@ function press() {
 
 const useTuning = setupPanel(feel, () => redraw(), () => adapt());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
+const update = setupUpdate(() => state === 'ready' || state === 'dead', () => state === 'ready');
 // A switch may have changed the view, or the land that is still to come.
 function adapt() {
   if (!run) return;
@@ -257,7 +259,7 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   redraw();
   between(true);
 });
-function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain); } // the bare view has no looks
+function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain); update.show(yes && state === 'ready'); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();

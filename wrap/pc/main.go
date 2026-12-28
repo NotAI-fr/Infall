@@ -1,7 +1,7 @@
 // Swing on Windows and Linux. The setup puts the game files at the end of this
 // program. It serves them to this computer only, and opens them in a window of
-// a browser that is already here. It can also install itself, for this user
-// only. Build: wrap/build.sh
+// a browser that is already here. It can also install and update itself, for
+// this user only. Build: wrap/build.sh
 package main
 
 import (
@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -43,9 +44,11 @@ var (
 		Browser    string
 		Fullscreen bool
 	}
-	key    = rand.Text() // only our own pages know it, so no website can press the buttons
-	failed error         // why installing did not work
-	remove string        // what to do once the window is closed: "", "keep" or "all"
+	key    = rand.Text()   // only our own pages know it, so no website can press the buttons
+	failed error           // why installing did not work
+	pack   *zip.ReadCloser // the game files, at the end of this program
+	packs  sync.RWMutex    // an update changes them
+	remove string          // what to do once the window is closed: "", "keep" or "all"
 )
 
 func main() {
@@ -61,8 +64,9 @@ func main() {
 	if data, err := os.ReadFile(filepath.Join(saves, "settings.json")); err == nil {
 		json.Unmarshal(data, &chosen)
 	}
-	pack, err := zip.OpenReader(self)
+	pack, err = zip.OpenReader(self)
 	check(err)
+	tidy()
 
 	full, show, command, args, extra := chosen.Fullscreen, false, "play", os.Args[1:], []string(nil)
 	if i := slices.Index(args, "--"); i >= 0 { // the rest goes to the browser, for the automatic check
@@ -104,7 +108,7 @@ func main() {
 	go func() {
 		for {
 			if c, err := server.Accept(); err == nil {
-				go answer(c, &pack.Reader)
+				go answer(c)
 			}
 		}
 	}()
@@ -144,7 +148,7 @@ func firstError(all ...error) error {
 	return nil
 }
 
-func answer(c net.Conn, pack *zip.Reader) {
+func answer(c net.Conn) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(30 * time.Second))
 	in := bufio.NewReader(io.LimitReader(c, 1<<16))
@@ -181,13 +185,18 @@ func answer(c net.Conn, pack *zip.Reader) {
 		}
 		facts, _ := json.Marshal(map[string]any{"key": key, "browsers": browsers(), "chosen": chosen, "installed": isSwing(installed()), "failed": why})
 		say("200 OK", types[".html"], []byte(strings.Replace(page, "FACTS", string(facts), 1)))
+	case name == "update":
+		say("200 OK", types[".json"], updateFacts())
 	case name == "favicon.ico":
 		say("200 OK", types[".ico"], icon)
 	default:
 		if name == "" {
 			name = "index.html"
 		}
-		if body, err := read(pack, name); err == nil {
+		packs.RLock()
+		body, err := read(&pack.Reader, name)
+		packs.RUnlock()
+		if err == nil {
 			say("200 OK", types[filepath.Ext(name)], body)
 		} else {
 			say("404 Not Found", "text/plain", nil)
@@ -216,6 +225,11 @@ func press(button, value string) error {
 		}
 	case "fullscreen":
 		chosen.Fullscreen = value == "true"
+	case "update":
+		download()
+		return nil
+	case "apply":
+		return apply()
 	case "uninstall":
 		remove = map[bool]string{true: "all", false: "keep"}[value == "all"]
 		return nil

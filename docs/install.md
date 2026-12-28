@@ -9,9 +9,20 @@ Every [release](https://github.com/NotAI-fr/Swing/releases) has the ready game f
 On a PC, unpack the download. It has two programs:
 
 - Play Swing: just plays. It adds nothing to the computer but a small folder with the best score and settings.
-- Install Swing: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. For an update, do the same with the new download; the best score stays.
+- Install Swing: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. The best score stays with every update.
 
 The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Swing settings and in the list of installed apps. In a terminal: `swing`, `swing settings`, `swing uninstall`, and `swing --fullscreen` or `--window`. The program is `~/.local/bin/swing`, or `%LOCALAPPDATA%\swing-game\Swing.exe`.
+
+## Updates
+
+When there is a newer release, an Update button is on the start screen, never during a run. It downloads inside the game.
+
+- Android then shows its install prompt. The first time it also asks to allow Swing to install apps.
+- On Windows and Linux the game replaces itself and starts again as the new one, wherever the program is.
+
+When it opens, the game asks GitHub for the newest release. It sends nothing about you or the device, and it does without when there is no internet. Versions before 0.57.0 have no button: install the new download over them, by hand.
+
+The button only comes for the official game. An Android app signed with another key, or a PC game with changed files, never looks for updates, so your own version is not replaced.
 
 ## Build your own
 
@@ -30,11 +41,11 @@ Changes in the folder `game` are in whatever you make next. Things to know:
 
 To make a release: run the Release workflow on GitHub, which prepares a draft without the Android app. Sign that one and add it to the draft as `Swing-<version>.apk`. Then run the Publish workflow, which checks the signature, plays the app in an emulator and publishes the release.
 
-How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one.
+How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one. The updates are in `wrap/pc/update.go` and `wrap/android/Updates.java`, and the button is in `game/update.js`. They take the files of the latest release by their names, `Swing-<version>.apk`, `-windows.zip` and `-linux.tar.gz`, and check them against the SHA-256 that GitHub lists. So keep those names, and keep the repository public.
 
 ## Run it in a browser
 
-The whole game is `index.html` and the `game` folder, 1.7 MB together. There is nothing to install or build, and it never needs the internet. The other folders are for development.
+The whole game is `index.html` and the `game` folder, 1.7 MB together. There is nothing to install or build, and in a browser it never needs the internet. The other folders are for development.
 
 On a computer with Python 3:
 

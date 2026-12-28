@@ -14,7 +14,9 @@ trap 'code=$?; [ $code = 0 ] || tail -40 emulator.log; adb emu kill >/dev/null 2
 timeout 90 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 sleep 15
-adb root >/dev/null; sleep 3; adb wait-for-device
+for i in 1 2 3 4 5; do adb root >/dev/null && break; sleep 3; done # a new emulator sometimes drops the line once
+sleep 3; adb wait-for-device; [ "$(adb shell id -u | tr -d '\r')" = 0 ]
+adb shell settings put secure immersive_mode_confirmations confirmed # or Android's hint about full screen covers the game
 app=fr.notai.swing
 
 # With READY set to an app, that one is played instead of one made here.
@@ -58,4 +60,50 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb exec-out screencap -p > sideways.png
 if adb logcat -d | grep -E 'FATAL EXCEPTION|INFO:CONSOLE.*(Error|blocked by CORS)'; then exit 1; fi
 adb logcat -d | grep 'INFO:CONSOLE' || true
+
+# An old version from test/old.sh updates itself: the button, Android's question whether Swing
+# may install apps, and its install prompt. Not for a finished release, which has no old version.
+if [ -f dist/old/old.apk ]; then
+  adb uninstall $app >/dev/null
+  mkdir -p feed/v9.9.9; cp dist/old/new.apk feed/v9.9.9/Swing-9.9.9.apk
+  printf '{"tag_name":"v9.9.9","assets":[{"name":"Swing-9.9.9.apk","size":%s,"digest":"sha256:%s"}]}' "$(stat -c %s dist/old/new.apk)" "$(sha256sum dist/old/new.apk | cut -d' ' -f1)" > feed/latest
+  python3 -m http.server 8099 --bind 127.0.0.1 --directory feed >feed.log 2>&1 & server=$!
+  adb reverse tcp:8099 tcp:8099
+  adb shell settings put system user_rotation 0
+  # Taps what has this text on it, once it is on the screen.
+  touch_text() {
+    for i in $(seq 25); do
+      adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
+      at=$(grep -oiE "(text|content-desc)=\"($1)\"[^>]*bounds=\"[^\"]*\"" seen.xml | head -1 | grep -oE '[0-9]+' | tail -4 | xargs || true)
+      if [ -n "$at" ]; then
+        set -- $at; adb exec-out screencap -p > "update-$((++shot)).png"
+        adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return
+      fi
+      sleep 1
+    done
+    adb exec-out screencap -p > update-stuck.png; grep -oE 'text="[^"]+"' seen.xml; cat feed.log; echo "not on the screen: $1"; exit 1
+  }
+  version() { adb shell dumpsys package $app | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
+  shot=0
+  adb install dist/old/old.apk
+  [ "$(version)" = 0.0.1 ]
+  adb shell am start -W -n $app/.Game | grep 'Status: ok'
+  touch_text Update
+  touch_text Settings
+  touch_text 'Allow from this source'
+  sleep 2; adb shell input keyevent BACK; sleep 3
+  adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
+  # Some Androids close the game with that switch: then it takes the button once more.
+  if ! grep -qiE 'text="(Update|Install)"' seen.xml || grep -q 'class="android.webkit.WebView"' seen.xml; then
+    echo 'the button once more'
+    adb shell am start -W -n $app/.Game >/dev/null; touch_text Update
+    sleep 3
+  fi
+  touch_text 'Update|Install'
+  for i in $(seq 20); do [ "$(version)" = 0.0.1 ] || break; sleep 1; done
+  sleep 2; adb exec-out screencap -p > update-done.png
+  [ "$(version)" != 0.0.1 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
+  echo "updated itself to $(version)"
+  kill $server
+fi
 echo 'Android check passed'
