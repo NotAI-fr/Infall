@@ -4,7 +4,7 @@
 // huge first skip. In space (space.js) there are planets in place of the clouds. All in black and white: only the ball has a colour.
 import { write } from './type.js';
 import { HEAT } from './heat.js';
-import { fallBack, ready } from './space.js';
+import { fallBack, ready, titleFor } from './space.js';
 import { fallOutOf } from './core.js';
 import { wear } from './ball.js';
 
@@ -13,7 +13,7 @@ const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const hash = (n) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
 const mix = (a, b, t) => a + (b - a) * t;
 
-export const title = { view: 'rings', light: null }; // which sky it hangs in (TITLES in space.js), and the ball's light there: flame and core, or null for that of its stage
+export const title = { deepest: 1, view: null, light: null }; // the deepest world reached, which chooses the sky it hangs in (or a view of TITLES in space.js), and the ball's light there: flame and core, or null for that of its stage
 let s = 0, age = 0, clock = 0, pace = 0, power = 0, far = 0, snapped = 9, falling = false, quick = false, out = 9;
 export const ball = { feel: null, stage: 1, pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0, height: 1e5, bare: false, land: { ground: () => -1e6 } };
 let x = 0, y = 0;
@@ -96,7 +96,7 @@ export function paintBack(g, w, h, dt) {
   const at = { x: hx + Math.sin(clock * 0.9) * 9 * still, y: hy + Math.sin(clock * 1.3) * 5 * still + (falling ? h * 0.07 * Math.sin(Math.min(1, age / 0.9) * Math.PI) : 0) };
   const own = falling || !ball.feel?.space ? null : title.light;
   wear(...(own ?? []));
-  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, view: title.view, tint: own?.[0] ?? HEAT[Math.max(0, ball.stage - 1)] });
+  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, view: title.view ?? titleFor(title.deepest), tint: own?.[0] ?? HEAT[Math.max(0, ball.stage - 1)] });
   else airBack(g, w, h, v);
   // Its rope, out of the dark above.
   const gone = falling ? snapped / 0.22 : 0;

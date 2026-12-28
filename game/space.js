@@ -560,11 +560,12 @@ function drops(g, picture, w, h, far, layers, v, down, seed, much) {
 const LEAN = 0.42; // the way of the fall
 // The title: what the ball hangs under, before you fall. foot: where its lower edge is, down the screen.
 export const TITLES = {
-  rings: { kind: 'moon', at: 0, x: -0.62, y: 0.1, r: 0.6, near: 0.55, tilt: -0.3 },
+  dawn: null, // nothing but a light that rises behind the world below
   eclipse: { kind: 'orbit', at: 0, x: 0, foot: 0.31, r: 0.62, near: 0.55 },
   hole: { kind: 'hole', at: 0, x: 0, foot: 0.3, r: 0.4, near: 0.55 },
-  dawn: null, // nothing but a light that rises behind the world below
 };
+// Which one: the title shows how deep you have ever been.
+export const titleFor = (depth) => (depth >= 5 ? 'hole' : depth >= 4 ? 'eclipse' : 'dawn');
 const PASSED = [ // the worlds you fall past: when, where, how big, how near. All too big for the screen, so you only see a part.
   { kind: 'meteor', at: 0.36, x: 0.72, y: 0.55, r: 0.5, near: 2.6, seed: 2 },
   { kind: 'moon', at: 0.62, x: -0.6, y: 0.55, r: 0.55, near: 3.2, tilt: 0.3 },
@@ -588,7 +589,7 @@ export function horizon(w, h, s) {
 }
 export const hangs = (e, px, bx) => e.top + e.R - Math.sqrt(Math.max(0, e.R ** 2 - (px - e.cx) ** 2)) + e.dip * Math.exp(1 - Math.sqrt(1 + ((px - bx) / e.wide) ** 2));
 // s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels. warm: the fire of the ball.
-export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 'rings' }) {
+export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 'dawn' }) {
   grey = 0;
   const side = Math.min(w, h), heat = smooth((s - 0.45) / 0.35);
   g.fillStyle = '#020203'; g.fillRect(0, 0, w, h);
