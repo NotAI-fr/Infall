@@ -30,7 +30,7 @@ const HOT = HEAT.map((c, i) => [c, half(c, CORE[i]), CORE[i]]); // three shades 
 const COLD = [PALE, PALE, '#ffffff'], GOOD = [CORE[1], CORE[1], '#ffffff'];
 
 const LAST = HEAT.length;
-const DIM = ['#2b0a18', '#200b26', '#0a1148', '#12042a'], DIMMED = [0.34, 0.54, 0.76, 0.9]; // the dark of each stage, and how much of it
+const DIM = ['#2b0a18', '#200b26', '#0a1148', '#060608'], DIMMED = [0.34, 0.54, 0.76, 0.9]; // the dark of each stage, and how much of it
 
 let time = 0;
 let power = 0; // the stage and the way to the next one, eased: 0 to 4.6
@@ -171,8 +171,9 @@ function drawCracks(g, { w, k, sx, sy, ground, dt, sharp, tone }) {
 
 export function flare() { gust = 1; } // the trail blows out behind it, as when a stage lights
 export function douse() { sputter = 1; gust = 0; } // the light goes out for a moment
-export function resetBall() {
-  burn = gust = sputter = level = kept = tilt = power = was = 0;
+export function resetBall(stage = 0) { // stage: the light it comes with
+  burn = stage;
+  gust = sputter = level = kept = tilt = power = was = 0;
   since = 9;
   for (const c of cracks) c.age = 9;
   for (const e of embers) e.life = 0;
@@ -222,18 +223,22 @@ export function wake(run, x, y, dt, playing) {
 }
 
 // A soft round light in the colour of a stage, painted once and then only copied.
-const lights = [];
-function light(n) {
-  if (lights[n]) return lights[n];
-  const canvas = lights[n] = document.createElement('canvas'), size = canvas.width = canvas.height = 64;
+const lights = new Map();
+function light(color) {
+  let canvas = lights.get(color);
+  if (canvas) return canvas;
+  lights.set(color, canvas = document.createElement('canvas'));
+  const size = canvas.width = canvas.height = 64;
   const g = canvas.getContext('2d'), fade = g.createRadialGradient(32, 32, 4, 32, 32, 32);
-  for (const [at, much] of [[0, 'cc'], [0.35, '66'], [0.7, '1a'], [1, '00']]) fade.addColorStop(at, HOT[n][0] + much);
+  for (const [at, much] of [[0, 'cc'], [0.35, '66'], [0.7, '1a'], [1, '00']]) fade.addColorStop(at, color + much);
   g.fillStyle = fade;
   g.fillRect(0, 0, size, size);
   return canvas;
 }
 
-const shade = () => HOT[clamp(Math.round(burn) - 1, 0, LAST - 1)];
+let worn = null; // a light of its own on the title, in place of the one of its stage
+export function wear(flame, core) { if (worn?.[0] !== flame) worn = flame ? [flame, half(flame, core), core] : null; }
+const shade = () => worn ?? HOT[clamp(Math.round(burn) - 1, 0, LAST - 1)];
 
 // The dark of the stage, for what is drawn after it: a colour, and how much of it.
 const DARKS = DIM.map((c) => `rgb(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))})`);
@@ -330,7 +335,7 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
     const ct = Math.cos(angle), st = Math.sin(angle), many = Math.max(1, Math.round(burn));
     const soft = r * (2.4 + 0.7 * power + 2.2 * gust) * pull;
     g.globalAlpha = awake * 0.75;
-    g.drawImage(light(clamp(Math.round(burn) - 1, 0, LAST - 1)), bx - soft, by - soft, soft * 2, soft * 2);
+    g.drawImage(light(shade()[0]), bx - soft, by - soft, soft * 2, soft * 2);
     if (burn > 2) rays();
     for (let n = 0; n < many; n++) for (const hot of [0, 1]) {
       if (gone(n + 70)) continue;

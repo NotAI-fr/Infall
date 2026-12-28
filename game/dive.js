@@ -4,20 +4,22 @@
 // huge first skip. In space (space.js) there are planets in place of the clouds. All in black and white: only the ball has a colour.
 import { write } from './type.js';
 import { HEAT } from './heat.js';
-import { fallBack, ENTRY, ready } from './space.js';
-import { fallInto, fallOutOf } from './core.js';
+import { fallBack, ready, titleFor } from './space.js';
+import { fallOutOf } from './core.js';
+import { wear } from './ball.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const hash = (n) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
 const mix = (a, b, t) => a + (b - a) * t;
 
+export const title = { deepest: 1, view: null }; // the deepest world reached, which chooses the sky it hangs in (or a view of TITLES in space.js)
 let s = 0, age = 0, clock = 0, pace = 0, power = 0, far = 0, snapped = 9, falling = false, quick = false, out = 9;
 export const ball = { feel: null, stage: 1, pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0, height: 1e5, bare: false, land: { ground: () => -1e6 } };
 let x = 0, y = 0;
 export function hang(feel, stage) {
   if (feel.space) ready();
-  Object.assign(ball, { feel, stage: Math.max(1, stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
+  Object.assign(ball, { feel, stage: Math.max(1, feel.space ? Math.min(3, stage) : stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
 export function drop(again) { falling = true; quick = again; age = 0; power = 0; snapped = 0; if (again) { s = 0.42; far = 9000; pace = 0.6; } ball.stage = ball.feel?.space ? 1 : 0; ball.pace = 0; }
 // Returns how hard it was driven, 0 to 1, once it is through; before that null.
 export function step(dt, held) {
@@ -30,7 +32,7 @@ export function step(dt, held) {
   ball.stage = ball.feel?.space || power > 0.55 ? 1 : 0; // the glow it takes along into the run
   return s >= 1 ? power : null;
 }
-export function through() { falling = false; out = 0; }
+export function through() { wear(); falling = false; out = 0; }
 
 // Clouds: flat shapes with a lit upper edge, painted once.
 const sprites = [];
@@ -92,7 +94,9 @@ export function paintBack(g, w, h, dt) {
   const v = falling ? smooth(pace) : 0;
   const hx = w / 2, hy = h * 0.4, still = falling ? Math.max(0, 1 - snapped * 3) : 1;
   const at = { x: hx + Math.sin(clock * 0.9) * 9 * still, y: hy + Math.sin(clock * 1.3) * 5 * still + (falling ? h * 0.07 * Math.sin(Math.min(1, age / 0.9) * Math.PI) : 0) };
-  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, tint: HEAT[Math.max(0, ball.stage - 1)] });
+  const plain = !falling && ball.feel?.space ? '#ffffff' : null; // all black and white, like the icon, until it falls
+  wear(plain, plain);
+  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, view: title.view ?? titleFor(title.deepest), tint: plain ?? HEAT[Math.max(0, ball.stage - 1)] });
   else airBack(g, w, h, v);
   // Its rope, out of the dark above.
   const gone = falling ? snapped / 0.22 : 0;
@@ -114,8 +118,7 @@ function clouds(g, w, h, front) {
 export const speaks = () => !quick && !(falling && age >= 0.4); // whether there are words
 // What passes in front of it, and the words.
 export function paintFront(g, ink, w, h, best) {
-  if (ball.feel?.space) fallInto(g, w, h, s, { x: w / 2, y: h * 0.4 }, ENTRY);
-  else clouds(g, w, h, true);
+  if (!ball.feel?.space) clouds(g, w, h, true);
   const y0 = h * 1.05 + (0.86 - s) * h * 9;
   if (!ball.feel?.space && y0 < h + w * 0.2) { g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, 1, 3); g.rect(0, y0, w, h * 3); g.fill(); }
   const left = falling ? 1 - smooth(age / 0.4) : 1;
@@ -131,11 +134,18 @@ export function paintFront(g, ink, w, h, best) {
     g.globalAlpha = 1;
   }
 }
+// The same in space, behind the ball. Returns true once, as it goes through.
+export function paintThrough(g, w, h, dt, bx, by, r) {
+  if (!ball.feel?.space || out > 0.45) return false;
+  const first = out === 0;
+  out += dt;
+  fallOutOf(g, w, h, out / 0.42, bx, by, r);
+  return first;
+}
 // Out of the bank, over the first moments of the real game.
 export function paintOut(g, w, h, dt) {
-  if (out > 0.45) return;
+  if (ball.feel?.space || out > 0.45) return;
   out += dt;
-  if (ball.feel?.space) return fallOutOf(g, w, h, out / 0.42, { x: w / 2, y: h * 0.4 }, ENTRY);
   const y0 = h * 1.12 - (out / 0.42) * h * 1.35;
   g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, -1, 8); if (y0 > 0) g.rect(0, -5, w, y0 + 5); g.fill();
 }

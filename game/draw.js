@@ -156,8 +156,8 @@ export function lowerDetail() {
   return true;
 }
 
-export function resetView(run) {
-  resetBall();
+export function resetView(run, stage = 0) {
+  resetBall(stage);
   resetBackdrop();
   resetSpace();
   resetCore();
@@ -167,13 +167,13 @@ export function resetView(run) {
   zoom = 2400;
   beyond = 0;
   resetCharge();
-  resetMood();
+  resetMood(stage);
   resetField();
   resetMirror();
   leaning = 0;
   near = hit = kick = 0;
   cruise = run.vx;
-  ahead = catchUp = punch = over = burn = 0;
+  ahead = catchUp = punch = over = 0; burn = stage;
   ripple = 9;
   clearStage();
 }
@@ -487,6 +487,7 @@ function paint(run, x, y, dt, state, best) {
   drawTear(g, dt, sx, sy);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
+  if (dive.paintThrough(g, w, h, dt, bx, by, Math.max(7, BALL * 1.3 * k))) { punch = 1.6; shake = 10; }
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
   if (f.space) {
     const fast = Math.hypot(run.dash, run.vy) || 1;
@@ -599,7 +600,7 @@ function drawShadow(run, x, y, dt, sx, sy) {
   ready = now ? Math.min(1, ready + dt / 0.05) : 0;
   warmth += ((falls ? Math.max(0, 1 - up / WARMS) : 0) - warmth) * (1 - Math.exp(-dt * 12));
   if (!now && warmth < 0.02) return;
-  const hot = run.stage ? HEAT[run.stage - 1] : '#ffb066', top = sy(run.land.ground(x)), pop = 1 - (1 - ready) ** 2;
+  const hot = run.stage ? HEAT[run.stage - 1] : '#ff8a9a', top = sy(run.land.ground(x)), pop = 1 - (1 - ready) ** 2;
   const deep = now ? 26 : 15 + 11 * warmth, soak = g.createLinearGradient(0, top - 4, 0, top + deep);
   soak.addColorStop(0, hot);
   soak.addColorStop(1, `${hot}00`);

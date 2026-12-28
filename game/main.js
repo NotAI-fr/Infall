@@ -12,7 +12,7 @@ import * as plain from './plain.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
 import * as pausing from './pause.js';
-import { about } from './space.js';
+import { about, worldOf } from './space.js';
 import * as sound from './sound.js';
 
 let view = scene; // or the bare one
@@ -54,7 +54,10 @@ let kept = null; // a touch from while time was slow, until the ball can use it
 let letGo = 0; // when a kept tap ends, in the time of the run
 let power = 0; // how hard the start was driven
 let top = Number(load('swing.top')) || 1; // the hottest stage so far: the ball waits in its colour
-show.remember(JSON.parse(load('swing.known.1') || '[]'), (list) => store('swing.known.1', JSON.stringify(list)));
+// The deepest world so far, for the title. Before 0.60 only the lands that were named were kept.
+const known = JSON.parse(load('swing.known.1') || '[]');
+dive.title.deepest = Number(load('swing.deepest')) || Math.max(1, ...known.filter((id) => id.startsWith('land ')).map((id) => ({ orbit: 4, hole: 5 })[worldOf(id.slice(5))] ?? 1));
+show.remember(known, (list) => store('swing.known.1', JSON.stringify(list)));
 
 const LANDS = { shelves: 'Gentle climbs. Good for quick skips.', steps: 'Big drops. Good for throws.', basins: 'Deep bowls. Good for low swings.' };
 const fresh = () => {
@@ -166,6 +169,7 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
     view[event]?.(run, strength);
     sound[(feel.space && { snap: 'drawn', smash: 'through' }[event]) || event](strength);
   }
+  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { if (run.depth > dive.title.deepest) store('swing.deepest', dive.title.deepest = run.depth); });
   if (event === 'smash') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: true, plain: feel.space }); });
   if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing
     if (event === 'skip' && run.combo) { run.combo.sum += 1 + 2 * power; }
@@ -196,7 +200,7 @@ function crashed() {
 function begin(much) { // out of the clouds, into the game
   power = much;
   dive.through();
-  view.resetView(run);
+  view.resetView(run, feel.space ? 1 : 0); // it brings its light along
   dive.enter(run, much, down);
   oldX = run.x; oldY = run.y;
   show.land(!feel.space);
