@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.57.3 - 2026-12-28
+
+- A phone that shows 1 picture in 10 too late now gets fewer pixels. Before, it took 1 in 5, and a Redmi A5 stuttered just below that. Measured on that phone: at half the detail, 8 late pictures in 5.5 seconds instead of 43. The game goes down in steps, and not as far as half.
+
 ## 0.57.2 - 2026-12-28
 
 - After a late picture the game makes up the lost time smoothly, over the next few pictures. In 0.57.1 that time was dropped, so after a few hitches the ball landed later than your thumb expected.
