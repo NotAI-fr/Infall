@@ -5,6 +5,17 @@
 - The first colour of your speed is a deep blood red, in place of the brighter crimson of 0.60.0.
 - The movement is the same as in 0.60.0.
 
+Also new since 0.57.0:
+
+- A new look: space. Five worlds, Moon, Skim, Meteor, Orbit and Singularity, with black planets that answer to your combo.
+- Speed goes from blood red to violet to blue, and at the top all colour is gone.
+- A black and white title that shows how deep you have been.
+- Much smoother on phones: the graphics chip draws the game now.
+- The ball no longer hangs over land that falls away under it, and a quick tap a little too early still skips.
+- Tap with two fingers to pause. The game also pauses by itself when you switch apps or pull down the notifications.
+- A settings cog in place of Tune.
+- The earned looks are away for now. What you have earned is kept.
+
 ## 0.60.0 - 2026-12-28
 
 - New colours for your speed: crimson, violet, blue, and then all colour is gone and the world is black and white.
