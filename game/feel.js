@@ -364,7 +364,7 @@ for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
 VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
 for (const [name, start] of [['Cliffs', 5], ['Ridges', 6], ['Chutes', 7], ['Mixed', 8]]) VERSIONS[name] = { ...VERSIONS.Wild, lands: { ...VERSIONS.Wild.lands, start } };
-VERSIONS.Space = { ...VERSIONS.Close }; // the main game again, and from the start of each of its worlds
+VERSIONS.Space = { ...VERSIONS.Endless, space: true }; // for looking at each world: Endless in the space look, from the start of each
 for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singularity', 5]]) VERSIONS[name] = { ...VERSIONS.Space, lands: { ...VERSIONS.Space.lands, start } };
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Close']; // the buttons between runs, the first one on at the start
