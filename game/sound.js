@@ -5,6 +5,7 @@
 // The recordings are in sounds.json, made by sound/build.py. Also the vibration.
 
 import { under } from './skim.js';
+import { OPENS_AT } from './depth.js';
 
 export const VOLUMES = [
   { id: 'volume', name: 'Volume', start: 50 },
@@ -231,6 +232,18 @@ export function smash(hard) {
   if (ctx) { hush(ctx.currentTime + 1.7); slide(flow.gain, 0, 0.005); flow.gain.setTargetAtTime(1, ctx.currentTime + 0.35, 0.35); }
   play('smash', { gain: 1.1 + 0.35 * hard, into: top });
   buzz([90, 20, 60, 25, 40, 30, 25, 40, 15]);
+}
+// The same in space: it sinks away with the light, near silence, and then the next world opens.
+export function through(hard) {
+  strain = 0;
+  const t = ctx?.currentTime ?? 0;
+  if (ctx) {
+    hush(t + 1.7); slide(flow.gain, 0, 0.005); flow.gain.setTargetAtTime(1, t + OPENS_AT, 0.3);
+    slide(top.gain, 0.03 * gainOf('effects'), 0.1, t + 0.12); top.gain.setTargetAtTime(gainOf('effects'), t + OPENS_AT - 0.02, 0.005);
+  }
+  play('smash', { gain: 0.9 + 0.3 * hard, rate: 0.7, into: top });
+  play('smash', { gain: 1 + 0.35 * hard, rate: 1.2, at: t + OPENS_AT, into: top });
+  buzz([60, 30, 25, 40, 10, 515, 90, 20, 50, 25, 25]);
 }
 export function deeper() { play('deeper'); buzz(35); }
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }

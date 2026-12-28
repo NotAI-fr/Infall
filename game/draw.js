@@ -8,7 +8,7 @@ import { ZONES, GRID, BLEND } from './land.js';
 import { mood, pale, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
-import { drawCore, drawLeaving, leaveWorld, fullCore, resetCore } from './core.js';
+import { drawCore, drawLeaving, drawVoid, keepTrace, wantsTrace, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
 import { drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
@@ -268,7 +268,7 @@ export function smash(run, strength) {
   else breakOpen(run, strength);
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
-  punch = 1 + 0.5 * strength;
+  punch = run.feel.space ? -1.2 : 1 + 0.5 * strength; // in space the push comes when the next world opens
 }
 // A skip on charged ground, stronger with every one in a row.
 export function zap(run, strength) {
@@ -316,7 +316,10 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 
 // The start, before there is a run to draw.
 export function drawDive(dt, best) { picture(() => paintDive(dt, best)); }
-export function draw(...all) { picture(() => paint(...all)); }
+export function draw(...all) {
+  picture(() => paint(...all));
+  if (all[0].feel.space && wantsTrace(all[0])) keepTrace(canvas); // while the picture is still on it
+}
 function picture(paint) {
   choose(); // the chip may have been taken away
   paint();
@@ -463,7 +466,7 @@ function paint(run, x, y, dt, state, best) {
 
   const bx = sx(x);
   const by = sy(y);
-  if (f.space) { const fast = Math.hypot(run.dash, run.vy) || 1; drawLeaving(g, { w, h, bx: sx(x), by: sy(y), dx: run.dash / fast, dy: -run.vy / fast, dt }); }
+  if (f.space) drawLeaving(g, { w, h, bx, by, dt });
   else show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
   if (!scene || look) show.drain(g, w, h);
   if (less) color = scene.color; // what follows keeps its colour
@@ -481,6 +484,10 @@ function paint(run, x, y, dt, state, best) {
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
+  if (f.space) {
+    const fast = Math.hypot(run.dash, run.vy) || 1;
+    if (drawVoid(g, { w, h, bx, by, dx: run.dash / fast, dy: -run.vy / fast, r: Math.max(7, BALL * 1.3 * k), light, core })) { punch = 2.2; shake = 12; strike(1); }
+  }
   if (f.spot && state !== 'dead' && state !== 'ready') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
 
   drawText(run, state, best);

@@ -151,9 +151,9 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
     sound.razor(strength);
   } else if (event !== 'crash') {
     view[event]?.(run, strength);
-    sound[event](strength);
+    sound[event === 'smash' && feel.space ? 'through' : event](strength);
   }
-  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: event === 'smash' }); });
+  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: event === 'smash', plain: feel.space }); });
   if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing
     if (event === 'skip' && run.combo) { run.combo.sum += 1 + 2 * power; }
     if (event === 'tumble' || event === 'scrape') queueMicrotask(() => dive.mend(run));

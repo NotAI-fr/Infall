@@ -67,3 +67,9 @@ export function age(run) {
     run.say('deeper', 0.3);
   }
 }
+
+// The way through in space: how long it takes on the clock on the wall, for the picture,
+// the sound and the speed of time.
+export const DRAG = 0.5, OPENS_AT = 0.68; // seconds: until the last light is gone, and until the next world opens
+// How fast time runs, t seconds after the ground broke.
+export const crawl = (t) => (t < OPENS_AT ? 0.03 + 0.5 * Math.exp(-t / 0.07) : 0.03 + 0.97 * Math.min(1, (t - OPENS_AT) / 0.1) ** 2);
