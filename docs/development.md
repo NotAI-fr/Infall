@@ -23,6 +23,7 @@ The rules in full, the versions behind them, and the tools to change them.
 - Throw experiment, on its own page: `Fling`, `Reel` and `Slingshot` are Swing with a harder throw. That page is this code with `SHOWN = ['Swing', 'Fling', 'Reel', 'Slingshot']`.
 - Charged ground: stretches of land where every skip kicks harder than the last and a miss costs more. The rules are in `game/charged.js`, the numbers in `charged` in `game/feel.js`. It never changes the shape of the land. A run lists the stretches in `run.land.charged`.
 - Endless lands (`Steps`, `Basins` and `Deep` are the same game from land 3, 4 and 7): after Hills and Shelves come Steps, made for hard throws, and Basins, made for low swings, then mixes of two. Each deeper land needs more charge, builds its shapes closer and larger, and lifts the speed of a slow ball. Plans are in `game/land.js` (`planOf`), numbers in `Endless` in `game/feel.js`. A run names its land in `run.land.name`.
+- Space look, on its own page (`SHOWN = ['Space', 'Skim', 'Meteor', 'Orbit', 'Singularity']`, from land 1 to 5): `Endless` with `space: true`, drawn by `game/space.js`. The ball is the only light, and stars turn into streaks with speed. Each land has its own thing in the sky (`WORLDS`, `BODIES`). Lights, streaks and gas are painted once in `ready()` and then only copied.
 - Bolder lands, on their own page (`SHOWN = ['Wild', 'Cliffs', 'Ridges', 'Chutes', 'Mixed']`, from land 1, 5, 6, 7 and 8): Cliffs with huge falls and ramps, Ridges with tight even waves, Chutes with long rushes downhill and deep ravines, then random mixes of all places in sizes further apart. Shapes and rounds are in `game/land.js`.
 - Mirrors, in the same version: still water where every low swing in a row pays more, the lower the more, until you touch it.
 - Places (`PLACES` in `game/land.js`, how often in `places` in `game/feel.js`): stretches of land between the hills that suit one move. `shelf` climbs, so skips come quicker, `drop` is for a throw, `slide` for low swings. A run lists the ones it has in `run.land.places`.
@@ -87,6 +88,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
+- `game/clock.js`: how much time each picture and each touch counts for. A single late picture counts for about two ordinary ones, so the ball never jumps ahead. A touch counts from the moment it was made
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
 - `install.sh`, `wrap/`: the setup, and the shells it puts the game into
 - `sim/`: simulated thumbs, from exact to sloppy
@@ -100,6 +102,17 @@ Everything is in D major and on one pulse. Speed is a pulse of bowed strings and
 The sounds load in the background while the page opens. The game never waits for them. In the sliders, Wind is the sound of speed and Effects is everything you do.
 
 The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`), and cello, piano and bass drum from VSCO 2 Community Edition by Versilian Studios (npm `@minicut/music-samples-1` and `-2`). To change a sound, unpack those packages into the folders named at the top of `sound/dsp.py` and run `SOUNDS=<that folder> python3 sound/build.py` (needs numpy and ffmpeg).
+
+## Drawing on a weak phone
+
+Things that looked harmless and made the game stutter, so keep them out of a run:
+
+- a blend mode over the whole screen (`saturation` cost as much as ten full-screen fills). `pale()` in `game/mood.js` takes the colour out of the colours before they are used
+- copying the game's canvas while it is being drawn. What has to be blurred is painted small in the first place, `soften()` in `game/show.js`
+- changing the size of a canvas near a landing. It happens at the first touch, and in a run only on the way up
+- painting what is covered anyway. Each layer in `game/backdrop.js` ends where the one in front hides it
+
+The earned looks still use the first two in a focus, because their colours are not known to it.
 
 ## Commands (Node 22)
 

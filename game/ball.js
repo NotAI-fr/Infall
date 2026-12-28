@@ -122,7 +122,7 @@ function splinter(g, many, foot) {
   for (let i = 0; i < many; i++) { const s = foot * (1 - i / (many - 1)); g[i ? 'lineTo' : 'moveTo'](edge[i * 2] + ax * s, edge[i * 2 + 1] + ay * s); }
   for (let i = many - 2; i >= 0; i--) { const s = foot * (1 - i / (many - 1)); g.lineTo(edge[i * 2] - ax * s, edge[i * 2 + 1] - ay * s); }
 }
-function drawCracks(g, { w, k, sx, sy, ground, dt, sharp }) {
+function drawCracks(g, { w, k, sx, sy, ground, dt, sharp, tone }) {
   g.lineCap = 'butt';
   g.lineJoin = 'miter';
   for (const c of cracks) {
@@ -157,11 +157,11 @@ function drawCracks(g, { w, k, sx, sy, ground, dt, sharp }) {
     g.lineWidth = thick * 2.1;
     path(1, 1);
     if (!hot) continue;
-    g.strokeStyle = c.shade[0];
+    g.strokeStyle = tone(c.shade[0]);
     g.globalAlpha = hot;
     g.lineWidth = thick;
     path(1, 1);
-    g.strokeStyle = c.shade[2]; // hottest near the touch, for a moment
+    g.strokeStyle = tone(c.shade[2]); // hottest near the touch, for a moment
     g.globalAlpha = clamp(1 - c.age / 0.35);
     g.lineWidth = thick * 0.45;
     if (c.age < 0.35) path(0.8, TWIGS + 1);
@@ -260,12 +260,13 @@ export function drawDim(g, w, h, bx, by) {
 }
 
 // After the land. ground(x): height of the land. w: width of the screen, left: world x of its left side.
-export function drawGlow(g, { w, k, left, sx, sy, ground, dt, sharp = false }) {
-  drawCracks(g, { w, k, sx, sy, ground, dt, sharp });
+// tone: what becomes of a colour on its way to the screen.
+export function drawGlow(g, { w, k, left, sx, sy, ground, dt, sharp = false, tone = (c) => c }) {
+  drawCracks(g, { w, k, sx, sy, ground, dt, sharp, tone });
   if (burn < 0.05) return;
   // A thin edge, so the land stays clear of the dark behind it.
   const gap = Math.max(12, w / 60);
-  g.strokeStyle = shade()[0];
+  g.strokeStyle = tone(shade()[0]);
   g.globalAlpha = 0.4 * Math.min(1, burn);
   g.lineWidth = 1.2;
   g.beginPath();

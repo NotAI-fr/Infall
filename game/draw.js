@@ -4,7 +4,7 @@ import { HEAT } from './heat.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
 import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
-import { mood, resetMood, drain } from './mood.js';
+import { mood, pale, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
 import * as show from './show.js';
@@ -121,6 +121,11 @@ export function resize() {
   lookKey = '';
 }
 
+// What this phone could play in last time, and a step better in case it was only busy then.
+export function startDetail(was) {
+  if (was > 0) kept = Math.max(Math.min(FULL, 1), Math.min(FULL, was * 1.25));
+}
+export const detailNow = () => kept;
 // Fewer pixels when the phone cannot keep up. Returns false at the minimum.
 export function lowerDetail() {
   const least = Math.min(FULL, Math.max(1, FULL * 0.6));
@@ -292,7 +297,7 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 // The start, before there is a run to draw.
 export function drawDive(dt, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
-  clean(true);
+  clean(dive.speaks());
   const at = dive.paintBack(g, w, h, dt), [x, y] = dive.carry(dt), k = 0.2, r = Math.min(24, w * 0.05);
   wake(dive.ball, x, y, dt, true);
   drawBall(g, { run: dive.ball, x, y, bx: at.x, by: at.y, r, dt, playing: true, sx: (wx) => (wx - x) * k + at.x, sy: (wy) => at.y - (wy - y) * k, flash: 0 });
@@ -373,25 +378,30 @@ export function draw(run, x, y, dt, state, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
   wake(run, x, y, dt, state === 'play');
   scene = f.mood ? mood(run, dt) : null;
-  if (scene) tint(scene.light, scene.core); else tint();
-  const dim = () => drawDim(g, w, h, sx(x), sy(y));
+  const less = scene && !look ? show.greyness() : 0, tone = (c) => pale(c, less); // the colour goes out of all but the ball
+  const light = scene && tone(scene.light), core = scene && tone(scene.core);
+  if (scene) tint(light, core); else tint();
+  const dim = (on) => drawDim(on, w, h, sx(x), sy(y));
+  const blur = show.blurred();
   if (look) {
     paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
-    if (!look.dims) dim();
+    if (!look.dims) dim(g);
+    show.soften(g, w, h, blur, canvas);
   } else {
     setColors(course, x + 500);
     if (scene) {
-      color = scene.color;
+      color = less ? scene.color.map(tone) : scene.color;
       lookKey = '';
       hills = HILLS.dunes; // round, like the land you ride
       stars = scene.night;
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
-    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1 } : null });
+    const back = { w, h, foot: lowest(course, left, right, sy), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
+    if (blur < 1) drawBackdrop(g, back);
+    show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back));
   }
 
   if (state === 'play') show.pace(dt);
-  show.soften(g, canvas, w, h);
   // High line, following the land.
   if (!course.ceiling && seat < 1) {
     g.strokeStyle = WHITE;
@@ -409,23 +419,24 @@ export function draw(run, x, y, dt, state, best) {
   if (look) paintLand(g, look);
   else if (f.space) drawGround(g, { course, dash: run.dash, left, right, k, h, sx, sy, color, light: scene.light, star: scene.star, sag });
   else drawLand(course, run.speed, left, right, k, sx, sy);
-  if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? scene.light : color[7], core: scene ? scene.core : WHITE });
+  if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? light : color[7], core: scene ? core : WHITE });
   if (f.posts && !f.space) drawMarks(run, left, right, k, sx, sy);
-  if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? scene.light : color[7], core: scene ? scene.core : WHITE });
+  if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? light : color[7], core: scene ? core : WHITE });
   drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
-  drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), sx, sy, ground: (wx) => course.ground(wx) });
+  drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), tone, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
   // for a tap, the line of a swing where only a swing works.
   const coming = !(run.held || run.skid > 0 || run.vy > 300);
   const spot = state === 'play' && coming ? run.landing(f.steep ? 1.1 : 0.7) : null;
-  if (state === 'play') drawSkip(run, f.spot ? null : spot, course, k, sx, sy);
+  if (state === 'play') drawSkip(run, f.spot ? null : spot, course, k, sx, sy, tone);
   if (!f.space) drawWind(run, k, left);
 
   const bx = sx(x);
   const by = sy(y);
-  show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy });
-  show.drain(g, w, h);
+  show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
+  if (!scene || look) show.drain(g, w, h);
+  if (less) color = scene.color; // what follows keeps its colour
   show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
   if (look) paintTrail(g, look);
   drawFall(g, { run, w, h, k, left, dt, sx, sy });
@@ -677,10 +688,10 @@ function surface(course, from, to, k, sx, sy, rise = 0) {
 // the stretch in which a hold makes a skip. It shoots up and
 // turns white while a hold works.
 // From the last skip, a wave runs along the land to both sides.
-function drawSkip(run, spot, course, k, sx, sy) {
+function drawSkip(run, spot, course, k, sx, sy, tone) {
   if (ripple < 0.5) {
     const t = ripple / 0.5, big = run.feel.signs ? rippleSize : 1;
-    g.strokeStyle = big > 1 ? HEAT[Math.max(0, run.stage - 1)] : WHITE; // a throw that paid runs further, in the colour of the fire
+    g.strokeStyle = big > 1 ? tone(HEAT[Math.max(0, run.stage - 1)]) : WHITE; // a throw that paid runs further, in the colour of the fire
     g.lineWidth = (big > 1 ? 6 : 5) * (1 - t);
     // Only behind the ball where the shadow shows the next skip: ahead it would look like that.
     for (const side of run.feel.spot ? [-1] : [-1, 1]) {
@@ -703,6 +714,14 @@ function drawSkip(run, spot, course, k, sx, sy) {
   g.fill();
 }
 
+// Where the surface of the land is lowest on the screen: everything below is covered by it.
+function lowest(course, left, right, sy) {
+  if (left < course.from) return h; // no land there yet
+  course.build(right + GRID * 2);
+  let low = Infinity;
+  for (let i = Math.floor((left - course.from) / GRID); i <= Math.ceil((right - course.from) / GRID); i++) low = Math.min(low, course.height(i));
+  return Math.min(h, sy(low) + 2);
+}
 function drawLand(course, speed, left, right, k, sx, sy) {
   const a = Math.max(0, Math.floor((left - course.from) / GRID));
   const b = Math.ceil((right - course.from) / GRID);
@@ -728,19 +747,17 @@ function drawLand(course, speed, left, right, k, sx, sy) {
   }
   g.globalAlpha = 1;
   // Flecks in the land, drawn out by speed.
-  g.beginPath();
+  g.fillStyle = color[6];
   const smear = 20 + speed * 0.022;
   for (let i = a; i < b; i++) {
     const r = hash(i + 0.5);
     if (r > 0.7) continue;
     const py = sy(course.height(i) - 40 - r * 700) + sag(px(i), h);
-    g.rect(px(i), py, smear * k, 2.2);
+    g.fillRect(px(i), py, smear * k, 2.2);
   }
-  g.fillStyle = color[6];
-  g.fill();
   // Grass on the surface. Close to the ball it shows the speed; it lies down
-  // in the wind of a fast ball.
-  g.beginPath();
+  // in the wind of a fast ball. Each one by itself: a phone paints many small shapes faster than a wide one full of holes.
+  g.fillStyle = color[5];
   const lean = 20 + speed * 0.02;
   for (let i = a; i < b; i++) {
     const r = hash(i);
@@ -748,12 +765,12 @@ function drawLand(course, speed, left, right, k, sx, sy) {
     const tall = (50 + r * 210) * k;
     const x0 = px(i) + r * 40 * k;
     const y0 = sy(course.height(i)) + 2;
+    g.beginPath();
     g.moveTo(x0 - 9 * k, y0);
     g.lineTo(x0 - (lean + r * 60) * k, y0 - tall);
     g.lineTo(x0 + 9 * k, y0);
+    g.fill();
   }
-  g.fillStyle = color[5];
-  g.fill();
 }
 
 function drawWind(run, k, left) {

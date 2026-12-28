@@ -6,6 +6,7 @@
 // Each land is a world of its own, told by the one thing in its sky.
 import { GRID } from './land.js';
 import { HEAT, CORE } from './heat.js';
+import { pale } from './mood.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -37,7 +38,7 @@ function once(key, w, h, paint) {
   }
   return made.get(key);
 }
-export const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round light
+const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round light
   const f = g.createRadialGradient(48, 48, 0, 48, 48, 48);
   for (const [at, a] of [[0, 'aa'], [0.3, '66'], [0.6, '22'], [0.82, '08'], [1, '00']]) f.addColorStop(at, color + a);
   g.fillStyle = f; g.fillRect(0, 0, 96, 96);
@@ -81,9 +82,13 @@ function gas(color, core) {
 }
 export function ready() { // all of it before the run, so nothing is painted in play
   [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); streak(c, i ? CORE[i - 1] : '#ffffff'); });
-  gas(GREY, '#ffffff'); soft(GREY); streak('#ffffff', '#ffffff');
+  gas(GREY, '#ffffff'); soft(GREY); soft('#ffffff'); streak(GREY, '#ffffff'); streak('#ffffff', '#ffffff');
   paintFar(0, 0, ['rgb(4,5,10)', 'rgb(47,56,86)']);
 }
+
+let grey = 0; // how much of the colour is gone, in a focus and before the first touch
+const lamp = (color) => (grey > 0.5 ? GREY : HEAT.includes(color) ? color : COLD); // which of the painted lights to copy
+const beam = (color) => { const c = lamp(color), n = HEAT.indexOf(c); return streak(c, n < 0 ? '#ffffff' : CORE[n]); };
 
 // ---- streaks
 // One layer of lights, near: how fast they pass, next to the land. Slow they are
@@ -104,9 +109,9 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
 const rate = (dash) => clamp((dash - 1800) / 7500, 0, 1.25);
 // In front of the hills and behind the ball: the near ones, which carry the speed.
 export function drawRush(g, { run, w, h, left, k, by, star, light }) {
-  const fast = rate(run.dash), angle = 0.55 * Math.atan2(-run.vy, Math.max(600, run.dash)), n = HEAT.indexOf(light);
+  const fast = rate(run.dash), angle = 0.55 * Math.atan2(-run.vy, Math.max(600, run.dash));
   if (fast < 0.02) return;
-  const hot = streak(n < 0 ? COLD : light, n < 0 ? '#ffffff' : CORE[n]), white = streak('#ffffff', '#ffffff'), hush = (v) => { const y = v * h * 0.72; return Math.abs(y - by) < 16 ? -99 : y; }; // never right through the ball
+  const hot = beam(light), white = streak('#ffffff', '#ffffff'), hush = (v) => { const y = v * h * 0.72; return Math.abs(y - by) < 16 ? -99 : y; }; // never right through the ball
   lightsBy(g, white, { w, seed: 300, count: 12 + Math.round(10 * fast), near: 0.55, left, k, dash: run.dash, angle, size: 2.4, reach: w * (0.34 + 0.05 * star) * fast, alpha: 0.7 * clamp(fast * 2), y: hush });
   lightsBy(g, hot, { w, seed: 500, count: 7 + Math.round(2.5 * star), near: 1.25, left, k, dash: run.dash, angle, size: 5 + 0.9 * star, reach: w * (0.3 + 0.16 * star) * fast, alpha: 0.5 + 0.11 * star, y: hush });
 }
@@ -121,7 +126,7 @@ const face = (g, { x, y, r, to, lit, shade, bright }) => { // the side in the li
   g.globalAlpha = 0.95; side(out * 0.2);
   g.globalAlpha = 1;
 };
-const halo = (g, x, y, r, color, much) => { g.globalAlpha = much; g.drawImage(soft(color), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+const halo = (g, x, y, r, color, much) => { g.globalAlpha = much; g.drawImage(soft(color === '#ffffff' ? color : lamp(color)), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
 const RINGS = [[1.42, 0.05, 0.5], [1.6, 0.13, 0.85], [1.83, 0.03, 0.45], [1.98, 0.08, 0.6], [2.2, 0.02, 0.35]]; // how far out, how broad, how bright
 const BODIES = {
   small(g, o) {
@@ -154,7 +159,7 @@ const BODIES = {
     const bands = (front) => {
       for (let i = 0; i < 13; i++) {
         const a = r * (1.35 + 0.2 * i + 0.1 * hash(i)) * (1 + push * (0.3 + 0.05 * i)), v = hash(i + 41);
-        g.strokeStyle = v > 0.6 ? bright : v > 0.3 ? glow : shade; g.lineWidth = r * (0.015 + 0.12 * hash(i + 23) ** 2); g.globalAlpha = (front ? 0.62 : 0.25) * (0.35 + 0.65 * v) * (0.6 + 0.4 * lit);
+        g.strokeStyle = v > 0.6 ? bright : v > 0.3 ? pale(glow, grey) : shade; g.lineWidth = r * (0.015 + 0.12 * hash(i + 23) ** 2); g.globalAlpha = (front ? 0.62 : 0.25) * (0.35 + 0.65 * v) * (0.6 + 0.4 * lit);
         g.beginPath(); g.ellipse(x, y, a, a * flat, tilt, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
       }
       g.globalAlpha = 1;
@@ -175,7 +180,7 @@ const BODIES = {
   meteor(g, { x, y, r, to, lit, body, shade, bright, glow, push = 0, time, seed = 0 }) { // struck: it broke open from the side, and still burns inside
     const hit = 0.8 + 2 * hash(seed + 2), hx = x + Math.cos(hit) * r * 0.42, hy = y + Math.sin(hit) * r * 0.42, N = 8;
     halo(g, hx, hy, r * (2.2 + 0.5 * lit), glow, 0.6 + 0.35 * lit);
-    g.fillStyle = glow; g.globalAlpha = 0.55; g.beginPath(); g.arc(x, y, r * 0.98, 0, TAU); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = pale(glow, grey); g.globalAlpha = 0.55; g.beginPath(); g.arc(x, y, r * 0.98, 0, TAU); g.fill(); g.globalAlpha = 1;
     const cut = (i) => ((i + 0.7 * hash(wrap(i, N) + seed * 3)) / N) * TAU, open = 0.02 + 0.012 * Math.sin(time * 0.7) + 1.6 * push;
     const rim = (a) => { const dx = Math.cos(a), dy = Math.sin(a), ex = hx - x, ey = hy - y, d = ex * dx + ey * dy; return -d + Math.sqrt(d * d - ex * ex - ey * ey + r * r); }; // from the hit out to the edge
     g.lineJoin = 'round';
@@ -188,7 +193,7 @@ const BODIES = {
       g.fillStyle = body; g.fill();
       g.fillStyle = shade; g.globalAlpha = 0.2 + 0.5 * near * (0.4 + 0.6 * lit); g.fill(); g.globalAlpha = 1;
       g.beginPath(); for (const p of crack) g.lineTo(...p);
-      g.strokeStyle = glow; g.globalAlpha = 0.35; g.lineWidth = r * 0.07; g.stroke();
+      g.strokeStyle = pale(glow, grey); g.globalAlpha = 0.35; g.lineWidth = r * 0.07; g.stroke();
       g.strokeStyle = bright; g.globalAlpha = 1; g.lineWidth = Math.max(1.2, r * 0.026); g.stroke();
       g.globalAlpha = 0.2 + 0.7 * near; g.beginPath(); for (const p of out) g.lineTo(...p); g.stroke(); g.globalAlpha = 1;
     }
@@ -202,7 +207,7 @@ const BODIES = {
   },
   orbit(g, { x, y, r, body, shade, bright, glow, lit, push = 0, time }) { // a sun so near that it does not fit, eclipsed: only its rim burns
     halo(g, x, y, r * 1.9, glow, 0.95);
-    const n = HEAT.indexOf(glow), ray = streak(n < 0 ? COLD : glow, n < 0 ? '#ffffff' : CORE[n]), m = g.getTransform();
+    const ray = beam(glow), m = g.getTransform();
     for (let i = 0; i < 44; i++) { // its corona
       const a = (i / 44) * TAU + 0.015 * time + 0.06 * hash(i), beat = 0.75 + 0.25 * Math.sin(time * (0.5 + hash(i + 2)) + i), long = r * ((0.16 + 0.5 * hash(i) ** 2) * beat + 1.4 * push), size = r * (0.05 + 0.05 * hash(i + 7)), c = Math.cos(a), s = Math.sin(a);
       if (y + s * r < -r * 0.3) continue;
@@ -231,7 +236,7 @@ const BODIES = {
     const band = (front) => { // the disc of light, seen almost from the side
       for (let i = 0; i < 9; i++) {
         const a = r * (1.45 + 0.21 * i) * wide, hot = 1 - i / 9;
-        g.strokeStyle = i < 3 ? bright : glow; g.lineWidth = r * (0.045 + 0.1 * hash(i + 2)) ; g.globalAlpha = (0.25 + 0.7 * hot) * (0.75 + 0.25 * lit);
+        g.strokeStyle = i < 3 ? bright : pale(glow, grey); g.lineWidth = r * (0.045 + 0.1 * hash(i + 2)) ; g.globalAlpha = (0.25 + 0.7 * hot) * (0.75 + 0.25 * lit);
         g.beginPath(); g.ellipse(x, y, a, a * 0.13, tilt, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
       }
       g.globalAlpha = 1;
@@ -239,7 +244,7 @@ const BODIES = {
     band(false);
     for (let i = 0; i < 6; i++) { // its far side, seen over the top and, thinner, below
       const far = r * (1.09 + 0.1 * i) * (1 + push * 0.4);
-      g.strokeStyle = i < 2 ? bright : glow; g.lineWidth = r * 0.1; g.globalAlpha = 0.85 - 0.13 * i;
+      g.strokeStyle = i < 2 ? bright : pale(glow, grey); g.lineWidth = r * 0.1; g.globalAlpha = 0.85 - 0.13 * i;
       g.beginPath(); g.ellipse(x, y, far, far * (1 - 0.02 * i), tilt, Math.PI * 1.0, TAU); g.stroke();
       if (i > 2) continue;
       g.lineWidth = r * 0.045; g.beginPath(); g.ellipse(x, y, r * (1.05 + 0.055 * i), r * (1.05 + 0.055 * i), tilt, 0, Math.PI); g.stroke();
@@ -262,7 +267,7 @@ const STARS = [[32, 0.012, 1.5, 0.75, 0.02], [20, 0.035, 2.1, 0.9, 0.07], [11, 0
 const farSky = document.createElement('canvas');
 let farKey = '';
 function paintFar(star, full, color) {
-  const key = `${color[0]}${color[1]}${Math.round(star * 24)} ${Math.round(full * 2)}`;
+  const key = `${color[0]}${color[1]}${Math.round(star * 24)} ${Math.round(full * 2)} ${grey > 0.5}`;
   if (key === farKey) return;
   farKey = key;
   if (farSky.width !== NW) { farSky.width = NW; farSky.height = NH; }
@@ -271,7 +276,7 @@ function paintFar(star, full, color) {
   for (const [n, much] of [[low, 1 - part], [low + 1, part]]) { // in the colours of the two stages the ball is between
     if (much < 0.03 || n > 4) continue;
     g.globalAlpha = clamp(much * (0.62 + 0.04 * full + 0.04 * star));
-    g.drawImage(gas(n ? HEAT[n - 1] : COLD, n ? CORE[n - 1] : '#ffffff'), 0, -NH * 0.1, NW, NH * 0.86);
+    g.drawImage(grey > 0.5 ? gas(GREY, '#ffffff') : gas(n ? HEAT[n - 1] : COLD, n ? CORE[n - 1] : '#ffffff'), 0, -NH * 0.1, NW, NH * 0.86);
   }
   g.globalAlpha = 1;
   const air = g.createLinearGradient(0, NH * 0.42, 0, NH * 0.8);
@@ -281,7 +286,8 @@ function paintFar(star, full, color) {
 const edge = new Float32Array(200);
 let world = '', swapped = 9;
 export function resetSpace() { world = ''; }
-export function drawSky(g, { w, h, bx, by, left, k, lift, dt, time, combo, flat, star, dash, vy, color, glow, land, depth, heave }) {
+export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, dt, time, combo, flat, star, dash, vy, color, glow, land, depth, heave }) {
+  grey = gone;
   const kind = worldOf(land), side = Math.min(w, h);
   if (kind !== world) { swapped = world ? 0 : 9; world = kind; }
   swapped += dt;
@@ -317,7 +323,7 @@ export function drawSky(g, { w, h, bx, by, left, k, lift, dt, time, combo, flat,
   }
 
   function shower() { // others come down too, and light the horizon where they hit
-    const n = HEAT.indexOf(glow), p = streak(n < 0 ? COLD : glow, n < 0 ? '#ffffff' : CORE[n]), m = g.getTransform().a, a = 1.05, c = Math.cos(a), s = Math.sin(a);
+    const p = beam(glow), m = g.getTransform().a, a = 1.05, c = Math.cos(a), s = Math.sin(a);
     for (let i = 0; i < 4; i++) {
       const every = 2.3 + 0.9 * i, turn = Math.floor(time / every + i * 0.37), t = (time / every + i * 0.37 - turn) * every / 0.55, land = w * (0.15 + 1.1 * hash(turn * 3.1 + i)), foot = h * 0.66;
       if (t < 1) { // it flies from the right, down to the left
@@ -377,7 +383,7 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
     g.globalAlpha = 0.9; g.lineWidth = Math.max(1.2, 11 * k); g.beginPath(); g.ellipse(x, y, size * 1.2, size * 0.36, -slope, 0.15, Math.PI - 0.15); g.stroke();
   }
   // Streaks under the surface, still in the land: these show how fast you go.
-  const gap = 150, m = g.getTransform().a, n0 = HEAT.indexOf(light), p = streak(n0 < 0 ? COLD : light, n0 < 0 ? '#ffffff' : CORE[n0]);
+  const gap = 150, m = g.getTransform().a, p = beam(light);
   for (let n = Math.floor((left - 900) / gap); n * gap < right; n++) {
     const at = (n + 0.8 * hash(n + 0.2)) * gap, v = hash(n + 0.6), y = sy(course.ground(at) - 46 - 520 * v * v), x = sx(at);
     if (y > h + 10) continue;
@@ -396,7 +402,7 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
 export function drawPuff(g, x, y, k, life, light) {
   const r = (45 + 150 * (0.6 - life)) * k;
   g.globalAlpha = clamp(life * 1.6) * 0.6;
-  g.drawImage(soft(light), x - r, y - r, r * 2, r * 2);
+  g.drawImage(soft(lamp(light)), x - r, y - r, r * 2, r * 2);
 }
 
 // ---- the start: from open space down to the moon, through the dust that circles it
@@ -424,6 +430,7 @@ function lens(g, x, y, long, thick) { // a strand of dust, a point at both ends
 }
 // s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels.
 export function fallBack(g, w, h, { s, v, far, bx, by, warm }) {
+  grey = 1; // only the ball has a colour until you land
   g.fillStyle = '#030306'; g.fillRect(0, 0, w, h);
   const gasUp = h * 0.1 - far * 0.02;
   g.globalAlpha = 0.34; g.drawImage(gas(GREY, '#ffffff'), -w * 0.6, gasUp, w * 2.4, h * 0.75); g.globalAlpha = 1;

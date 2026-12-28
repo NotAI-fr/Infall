@@ -1,5 +1,6 @@
 // Ties it together: one thumb in, fixed physics steps, one drawing per frame.
 import { Run, STEP } from './run.js';
+import { Clock } from './clock.js';
 import { FEEL, SHOWN, LABELS } from './feel.js';
 import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
@@ -21,13 +22,15 @@ const store = (name, value) => { try { localStorage.setItem(name, value); } catc
 const feel = { ...FEEL }; // the panel changes these
 const wardrobe = new Wardrobe(() => load('swing.looks.15'), (text) => store('swing.looks.15', text));
 scene.setLook(wardrobe.look);
+scene.startDetail(Number(load('swing.detail.1')));
 let version = '';
 let best = 0;
 
 let run;
 let state = 'ready'; // ready, play, paused, dead
 let thumb = null; // the pointer that is holding
-let last = 0;
+const clock = new Clock();
+let passed = 0; // seconds of play since the last picture
 let spare = 0; // time not yet simulated
 let oldX = 0; // the ball one physics step ago
 let oldY = 0;
@@ -37,6 +40,7 @@ let slow = 0; // seconds of slow motion left, after breaking through
 let beat = 0; // seconds to the next beat of the chaser
 let slowFrames = 0;
 let frames = 0;
+let heavy = false; // this phone needs fewer pixels
 let down = false; // a thumb or the space bar
 let kept = null; // a touch from while time was slow, until the ball can use it
 let letGo = 0; // when a kept tap ends, in the time of the run
@@ -58,31 +62,45 @@ const fresh = () => {
 
 function wakeLoop() {
   if (frame) return;
-  last = performance.now();
+  clock.start(performance.now());
+  passed = 0;
   frame = requestAnimationFrame(tick);
+}
+
+// Plays on by this many seconds.
+function advance(dt) {
+  if (run.dead || !dt) return;
+  passed += dt;
+  slow = Math.max(0, slow - dt);
+  spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1) * show.pass(dt, run, down);
+  beat -= dt;
+  if (run.danger > 0.1 && beat <= 0) {
+    sound.near(run.danger);
+    beat = 0.95 - 0.6 * run.danger;
+  }
+  while (spare >= STEP && !run.dead) {
+    oldX = run.x;
+    oldY = run.y;
+    hand();
+    run.step();
+    spare -= STEP;
+  }
+}
+// Plays on until a touch, so it counts from the moment the thumb came down or up,
+// however late the last picture was. Whether the run is still on.
+function reach(when) {
+  if (state === 'play' && frame) advance(clock.touch(when, performance.now()));
+  return !(state === 'play' && run.dead);
 }
 
 function tick(now) {
   frame = 0;
-  const gap = Math.max(0, now - last);
-  const dt = Math.min(0.05, gap / 1000);
-  last = now;
+  let dt = clock.frame(now);
 
   if (state === 'play') {
-    slow = Math.max(0, slow - dt);
-    spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1) * show.pass(dt, run, down);
-    beat -= dt;
-    if (run.danger > 0.1 && beat <= 0) {
-      sound.near(run.danger);
-      beat = 0.95 - 0.6 * run.danger;
-    }
-    while (spare >= STEP && !run.dead) {
-      oldX = run.x;
-      oldY = run.y;
-      hand();
-      run.step();
-      spare -= STEP;
-    }
+    advance(dt);
+    dt = passed;
+    passed = 0;
     if (!feel.plain) wardrobe.check(run);
     if (run.stage > top) { top = run.stage; store('swing.top', top); }
     if (show.diving() && run.hooked && run.vy > 0) show.touched(); // held on: the swing carries it in
@@ -91,10 +109,14 @@ function tick(now) {
     else sound.live(run);
 
     if (!show.speaks()) frames++;
-    if (gap > 22 && !show.speaks()) slowFrames++;
-    if (frames === 120) {
-      if (slowFrames > 30) view.lowerDetail();
+    if (clock.gap > 20 && !show.speaks()) slowFrames++;
+    if (frames === 60) {
+      if (slowFrames > 12) heavy = true;
       frames = slowFrames = 0;
+    }
+    if (heavy && !run.held && run.vy > 0 && run.height > 500) { // it takes a moment, so never near a landing
+      heavy = false;
+      if (view.lowerDetail()) store('swing.detail.1', view.detailNow?.() ?? '');
     }
   } else settle -= dt;
   if (!feel.plain && (state === 'ready' || state === 'dive')) { // above the clouds
@@ -161,7 +183,6 @@ function crashed() {
 function begin(much) { // out of the clouds, into the game
   power = much;
   dive.through();
-  view.still?.(false);
   view.resetView(run);
   dive.enter(run, much, down);
   oldX = run.x; oldY = run.y;
@@ -169,7 +190,7 @@ function begin(much) { // out of the clouds, into the game
   state = 'play';
 }
 function leap(again) { // from a touch to the clouds
-  view.still?.(true);
+  view.still?.(false); // here, where nothing has to be timed yet
   view.resetDive();
   dive.drop(again);
   state = 'dive';
@@ -201,11 +222,13 @@ function pause() {
   wakeLoop();
 }
 
-function lift() {
+function lift(when) {
+  if (!reach(when)) return;
   if (kept) { if (kept.closing) kept = null; else kept.up = true; } else if (!letGo && (run.held || state === 'play')) run.release();
 }
 
-function press() {
+function press(when) {
+  if (!reach(when)) return; // meant for the run that just ended
   const said = state === 'play' ? show.touch() : '';
   if (said === 'early') return;
   if (said) { // the tap that closes it does nothing else, unless you keep holding
@@ -267,16 +290,16 @@ canvas.addEventListener('pointerdown', (e) => {
   sound.wake();
   if (thumb !== null) return;
   thumb = e.pointerId;
+  press(e.timeStamp);
   down = true;
-  press();
 });
 for (const type of ['pointerup', 'pointercancel']) {
   window.addEventListener(type, (e) => {
     sound.wake();
     if (e.pointerId !== thumb) return;
     thumb = null;
+    lift(e.timeStamp);
     down = false;
-    lift();
   });
 }
 window.addEventListener('keydown', (e) => {
@@ -284,10 +307,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || e.repeat || e.target.tagName === 'BUTTON') return;
   e.preventDefault();
   sound.wake();
+  press(e.timeStamp);
   down = true;
-  press();
 });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space') { down = false; lift(); } });
+window.addEventListener('keyup', (e) => { if (e.code === 'Space') { lift(e.timeStamp); down = false; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
