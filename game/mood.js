@@ -21,6 +21,24 @@ let ash = 0; // 1 after a miss, then fading
 let key = '';
 const now = { color: [], light: EMBER[0], core: EMBER[1], night: 0 };
 
+// A colour without this much of its colour, 0 to 1, as bright as it was. Mixed
+// here because taking the colour out of a finished picture is far too much work for a phone.
+const pales = new Map();
+export function pale(color, much) {
+  const step = Math.round(clamp(much) * 20);
+  if (!step) return color;
+  const key = `${color}${step}`;
+  let got = pales.get(key);
+  if (!got) {
+    if (pales.size > 600) pales.clear();
+    const c = color[0] === '#' ? [1, 3, 5].map((i) => parseInt(color.length < 7 ? color[(i + 1) / 2].repeat(2) : color.slice(i, i + 2), 16)) : color.match(/\d+/g).map(Number);
+    const grey = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+    const now = c.map((v) => Math.round(v + ((grey - v) * step) / 20));
+    pales.set(key, got = color[0] === '#' ? `#${now.map((v) => v.toString(16).padStart(2, '0')).join('')}` : `rgb(${now})`); // written as it came
+  }
+  return got;
+}
+
 export function resetMood() { at = ash = 0; }
 export function drain(lost) { ash = Math.max(ash, 0.55 + 0.45 * lost); }
 

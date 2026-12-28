@@ -100,6 +100,7 @@ function clouds(g, w, h, front) {
     g.drawImage(cloud(c.n), c.x * w * 1.3 - wide * 0.5 - (s - c.at) * w * 1.6, py, wide, tall);
   }
 }
+export const speaks = () => !quick && !(falling && age >= 0.4); // whether there are words
 // What passes in front of it, and the words.
 export function paintFront(g, ink, w, h, best) {
   clouds(g, w, h, true);
