@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.60.0 - 2026-12-28
+
+- New colours for your speed: crimson, violet, blue, and then all colour is gone and the world is black and white.
+- The planets are black with one sharp lit edge, like the ball. Meteor is cracked by its hits.
+- Orbit is an eclipse, with arcs of light that race round it and grow with your combo.
+- The light of Singularity bends round the whole hole.
+- The title shows how deep you have been: a dawn, an eclipse once you have reached Orbit, and a black hole once you have reached Singularity.
+- The fall ends at the edge of the first world. It sinks under the ball like cloth, lets go and whips past you.
+- The movement is the same as in 0.59.0.
+
+## 0.59.0 - 2026-12-28
+
+- Tap with two fingers to pause, in a run and in the fall before it. On a keyboard, Esc or P.
+- The game pauses by itself when you switch apps, pull down the notifications or go to another window.
+- Going on takes a touch. A line of light shows where the ball is about to fly and draws back into it, and when it is gone the run goes on. If you were on the rope when it paused, the rope waits for your thumb.
+- A settings cog in place of Tune. The volume comes first, the feel sliders are under Advanced.
+- The name and description of the next world only show when you break through. They also showed when a world ended by itself.
+- The movement is the same as in 0.58.0.
+
 ## 0.58.1 - 2026-12-28
 
 - On lands with steps, a ball falling just past an edge no longer snaps down after the ground. It still comes down without hanging.

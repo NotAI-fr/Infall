@@ -184,7 +184,8 @@ try {
     assert.equal(await page.evaluate(() => document.getElementById('look').inert), true, 'the bare view has no looks');
     if (version === 'Mix') { // each switch acts at once, also on the view, and Copy names them all
       const feel = (key) => page.evaluate((k) => window.swing.run.feel[k], key);
-      await page.locator('#tune').tap();
+      await page.locator('#settings').tap();
+      await page.locator('#advanced summary').tap();
       await page.waitForTimeout(300);
       await snap('switches');
       assert.equal(await feel('plain'), true);
@@ -227,13 +228,12 @@ try {
   if (await state() !== 'play') { await page.waitForTimeout(600); await page.touchscreen.tap(180, 600); }
   const gravity = () => page.evaluate(() => window.swing.run.feel.gravity);
   const before = await gravity();
-  await page.locator('#tune').tap();
+  await page.locator('#settings').tap();
+  await page.locator('#advanced summary').tap();
   assert.equal(await state(), 'dead', 'never in the middle of a run');
   await page.waitForTimeout(300);
   await snap('panel');
   assert.equal(await page.locator('#throw').isVisible(), false, 'no slider that does nothing');
-  const [land, top] = await page.evaluate(() => [document.getElementById('game').getBoundingClientRect().bottom, document.getElementById('panel').getBoundingClientRect().top]);
-  assert.ok(Math.abs(land - top) < 2, `the game ends where the panel begins: ${land} ${top}`);
   await page.locator('#weight').fill('150');
   assert.ok(Math.abs(await gravity() - before * 1.5) < 1);
   await page.locator('#reset').tap();
