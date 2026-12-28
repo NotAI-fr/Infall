@@ -1,13 +1,16 @@
 // Plays the packed game in its real window, then installs, updates, sets up and removes it.
-//   node test/window.mjs dist/Swing-linux     (or dist/Swing-windows)
+//   node test/window.mjs dist/Swing-linux dist/old/linux     (or windows)
+// The second one is an old version from test/old.sh, which updates itself to the first.
 // Needs Node 22 and a Chromium-type browser.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const [, , folder] = process.argv, port = 9333, windows = process.platform === 'win32';
+const [, , folder, older] = process.argv, port = 9333, windows = process.platform === 'win32';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const home = mkdtempSync(join(tmpdir(), 'swing-'));
 const game = join(home, 'Play Swing' + (windows ? '.exe' : '')), installer = join(home, 'Install Swing' + (windows ? '.exe' : ''));
@@ -106,4 +109,52 @@ await w.press('all');
 await w.close();
 for (let i = 0; i < 40 && existsSync(installed); i++) await wait(250);
 assert.ok(!existsSync(installed) && !existsSync(entry) && !existsSync(saves), 'all of it is gone');
+// An old version updates itself: the Update button, in place, with the score.
+const end = windows ? 'windows.zip' : 'linux.tar.gz', pack = join(home, `Swing-9.9.9-${end}`);
+execFileSync(windows ? 'C:/Windows/System32/tar.exe' : 'tar', windows ? ['-a', '-cf', pack, '-C', resolve(folder), '.'] : ['-czf', pack, '-C', resolve(folder, '..'), 'Swing-linux']);
+const file = readFileSync(pack), right = createHash('sha256').update(file).digest('hex');
+let digest = '0'.repeat(64), asked = 0;
+const feed = createServer((q, a) => {
+  asked++;
+  if (q.url === '/latest') a.end(JSON.stringify({ tag_name: 'v9.9.9', assets: [{ name: `Swing-9.9.9-${end}`, size: file.length, digest: `sha256:${digest}` }] }));
+  else if (q.url === `/v9.9.9/Swing-9.9.9-${end}`) a.end(file);
+  else a.writeHead(404).end();
+}).listen(8099, '127.0.0.1');
+const label = "document.getElementById('update').hidden ? '' : document.getElementById('update').textContent";
+const tap = "document.getElementById('update').click()";
+const before = join(home, 'before' + (windows ? '.exe' : ''));
+cpSync(resolve(older, 'Play Swing' + (windows ? '.exe' : '')), before);
+execFileSync(before, ['install'], { env });
+w = await open(installed);
+await w.playing();
+await w.ask("localStorage.setItem('swing.best.13.Endless', '777')");
+await w.until(`${label} === 'Update'`, 'the button is there');
+await w.ask(tap);
+await w.until(`${label}.includes('failed')`, 'a damaged download is refused');
+assert.ok(same(installed, before), 'and changes nothing');
+await w.close();
+digest = right;
+w = await open(installed);
+await w.playing();
+await w.until(`${label} === 'Update'`, 'the button is there again');
+await wait(500);
+for (const type of ['mousePressed', 'mouseReleased']) await w.send('Input.dispatchMouseEvent', { type, x: wide / 2, y: high * 0.7, button: 'left', clickCount: 1 });
+assert.equal(await w.ask(label), '', 'never during a run');
+await w.close();
+w = await open(installed);
+await w.playing();
+await w.until(`${label} === 'Update'`, 'the button is there once more');
+await w.ask('window.old = true');
+await w.ask(tap);
+await w.until("!window.old && window.swing?.state === 'ready'", 'the new one starts');
+assert.ok(same(installed, join(resolve(folder), 'Play Swing' + (windows ? '.exe' : ''))), 'the program is the new one');
+assert.equal(await w.ask(best), '777', 'with the score');
+await wait(1500);
+assert.equal(await w.ask(label), '', 'and nothing more to update');
+await w.close();
+w = await open(installed);
+await w.playing();
+assert.ok(!existsSync(`${installed}.old`) && !existsSync(`${installed}.new`), 'nothing is left behind');
+await w.close();
+feed.close(); feed.closeAllConnections();
 console.log(`Window check passed: ${wide} by ${high}, best score ${score} kept`);

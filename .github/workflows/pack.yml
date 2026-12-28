@@ -4,7 +4,7 @@ name: Setup
 on:
   workflow_dispatch:
   pull_request:
-    paths: [install.sh, 'wrap/**', test/setup.sh, test/window.mjs, test/android.sh, .github/workflows/pack.yml]
+    paths: [install.sh, 'wrap/**', test/setup.sh, test/old.sh, game/update.js, test/window.mjs, test/android.sh, .github/workflows/pack.yml]
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,8 @@ jobs:
           cache-dependency-path: wrap/go.sum
       - run: sh wrap/build.sh
       - run: bash test/setup.sh
-      - run: xvfb-run -a node test/window.mjs dist/Swing-linux
+      - run: bash test/old.sh
+      - run: xvfb-run -a node test/window.mjs dist/Swing-linux dist/old/linux
       - uses: actions/upload-artifact@v4
         with:
           name: built
@@ -30,6 +31,7 @@ jobs:
           path: |
             tools
             install.exe
+            dist/old
   windows:
     needs: linux
     runs-on: windows-latest
@@ -51,7 +53,7 @@ jobs:
           test -s "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing.lnk"
           reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing'
           rm "$APPDATA/Microsoft/Windows/Start Menu/Programs/Swing"*.lnk # the next step starts without it
-      - run: node test/window.mjs dist/Swing-windows
+      - run: node test/window.mjs dist/Swing-windows dist/old/windows
   android:
     needs: linux
     runs-on: ubuntu-latest
@@ -62,3 +64,9 @@ jobs:
         with:
           name: built
       - run: bash test/android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-pictures
+          retention-days: 3
+          path: '*.png'

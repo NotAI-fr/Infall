@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.57.0 - 2026-12-28
+
+- Updates inside the game: when a newer version is out, an Update button is on the start screen. It downloads without a browser. On Android the system's install prompt follows, and the first time Android also asks to allow Swing to install apps. On Windows and Linux the game replaces itself and starts again. The best score stays.
+- The game asks GitHub for the newest version when it opens, and needs the internet for nothing else. Offline it plays as before.
+- 0.56.1 and older cannot do this yet, so this version has to be installed by hand once more.
+- The movement is the same as in 0.56.1.
+
 ## 0.56.1 - 2026-12-27
 
 - New app icon on Android, Windows and Linux: the ball from the start screen in black and white, with glowing spikes.

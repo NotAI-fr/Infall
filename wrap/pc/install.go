@@ -111,9 +111,11 @@ func uninstall(all bool) error {
 	if windows {
 		return powershell(`$menu = [Environment]::GetFolderPath('Programs')
 Remove-Item (Join-Path $menu 'Swing.lnk'), (Join-Path $menu 'Swing settings.lnk'), 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing' -ErrorAction SilentlyContinue
-for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $env:SWING_GAME); $i++) {
-  Start-Sleep -Milliseconds 500 # Windows keeps a program until it has ended
-  Remove-Item -LiteralPath $env:SWING_GAME -ErrorAction SilentlyContinue
+foreach ($file in @($env:SWING_GAME, ($env:SWING_GAME + '.old'))) { # the second one after an update
+  for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $file); $i++) {
+    Start-Sleep -Milliseconds 500 # Windows keeps a program until it has ended
+    Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+  }
 }`, installed()).Start()
 	}
 	for _, path := range []string{entry(), picture(), drawn(), earlier()} {
