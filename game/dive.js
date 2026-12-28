@@ -1,7 +1,7 @@
 // The start. The ball hangs from its rope high above everything. Your hold lets
 // it fall, through thin air, clouds and a last thick bank, and from there on it is
 // the real game: a throw from far up, which a tap at the landing turns into a
-// huge first skip. All in black and white: only the ball has a colour.
+// huge first skip. In space (space.js) there are planets in place of the clouds. All in black and white: only the ball has a colour.
 import { write } from './type.js';
 import { fallBack, ENTRY, ready } from './space.js';
 import { fallInto, fallOutOf } from './core.js';
@@ -17,7 +17,7 @@ let x = 0, y = 0;
 export function hang(feel, stage) {
   if (feel.space) ready();
   Object.assign(ball, { feel, stage: Math.max(1, stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
-export function drop(again) { falling = true; quick = again; age = 0; power = 0; snapped = 0; if (again) { s = 0.42; far = 9000; pace = 0.6; } ball.stage = 0; ball.pace = 0; }
+export function drop(again) { falling = true; quick = again; age = 0; power = 0; snapped = 0; if (again) { s = 0.42; far = 9000; pace = 0.6; } ball.stage = ball.feel?.space ? 1 : 0; ball.pace = 0; }
 // Returns how hard it was driven, 0 to 1, once it is through; before that null.
 export function step(dt, held) {
   age += dt;
@@ -26,7 +26,7 @@ export function step(dt, held) {
   if (held) power = Math.min(1, power + dt / (quick ? 0.7 : 1.9));
   far += dt * (500 + 3600 * smooth(pace) * (0.75 + 0.5 * power));
   ball.pace = 0.3 + 0.6 * smooth(pace) * (0.4 + 0.6 * power);
-  ball.stage = power > 0.55 ? 1 : 0; // the glow it takes along into the run
+  ball.stage = ball.feel?.space || power > 0.55 ? 1 : 0; // the glow it takes along into the run
   return s >= 1 ? power : null;
 }
 export function through() { falling = false; out = 0; }
