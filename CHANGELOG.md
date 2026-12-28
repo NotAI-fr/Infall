@@ -4,6 +4,15 @@
 
 - `Close`, a version on its own page: the ball no longer hovers over the tops of hills and climbs at high speed, and a quick tap a little too early still skips instead of becoming an accidental swing. The main game is unchanged.
 
+## 0.57.1 - 2026-12-28
+
+- Far less work for the phone at the start, its landing, the focus moments and breaking through. The greying and blurring there came with 0.56.0 and made every picture up to three times as heavy. They look the same as before.
+- Everything else is lighter to draw too, most of all the background.
+- When a picture comes late, the ball flies on from where you saw it instead of skipping ahead.
+- Taps and holds count from the moment your thumb moved. After a hitch they used to count too early, so a well-timed landing skip could miss.
+- If a phone still needs fewer pixels, the game changes to them in the air and never at a landing, and remembers it for the next time.
+- The movement is the same as in 0.57.0.
+
 ## 0.57.0 - 2026-12-28
 
 - Updates inside the game: when a newer version is out, an Update button is on the start screen. It downloads without a browser. On Android the system's install prompt follows, and the first time Android also asks to allow Swing to install apps. On Windows and Linux the game replaces itself and starts again. The best score stays.
