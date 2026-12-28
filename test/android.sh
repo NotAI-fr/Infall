@@ -72,7 +72,7 @@ if [ -f dist/old/old.apk ]; then
   touch_text() {
     for i in $(seq 25); do
       adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
-      at=$(grep -oE "(text|content-desc)=\"($1)\"[^>]*bounds=\"[^\"]*\"" seen.xml | head -1 | grep -oE '[0-9]+' | tail -4 | xargs || true)
+      at=$(grep -oiE "(text|content-desc)=\"($1)\"[^>]*bounds=\"[^\"]*\"" seen.xml | head -1 | grep -oE '[0-9]+' | tail -4 | xargs || true)
       if [ -n "$at" ]; then
         set -- $at; adb exec-out screencap -p > "update-$((++shot)).png"
         adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return
@@ -97,7 +97,7 @@ if [ -f dist/old/old.apk ]; then
     adb shell am start -W -n $app/.Game >/dev/null; touch_text Update
     sleep 3
   fi
-  touch_text 'Update|Install|UPDATE|INSTALL'
+  touch_text 'Update|Install'
   for i in $(seq 20); do [ "$(version)" = 0.0.1 ] || break; sleep 1; done
   sleep 2; adb exec-out screencap -p > update-done.png
   [ "$(version)" != 0.0.1 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
