@@ -85,9 +85,11 @@ function fit(canvas) {
 function smear() {
   pen2.drawImage(small, 0, 0, tiny.width, tiny.height);
   pen.drawImage(tiny, 0, 0, small.width, small.height);
+  small.fresh = true;
 }
 function shrink(canvas) {
   fit(canvas);
+  canvas.flush?.();
   pen.drawImage(canvas, 0, 0, small.width, small.height);
   smear();
 }
@@ -247,7 +249,7 @@ export function drawEnd(g, ink, canvas, w, h, dt) { // ink: the sharp layer, for
   if (!over) return;
   const o = over;
   o.t += dt;
-  if (!frozen && o.t > 0.3) { shrink(canvas); pen.globalCompositeOperation = 'saturation'; pen.fillStyle = '#808080'; pen.fillRect(0, 0, small.width, small.height); pen.globalCompositeOperation = 'source-over'; frozen = true; }
+  if (!frozen && o.t > 0.3) { shrink(canvas); pen.globalCompositeOperation = 'saturation'; pen.fillStyle = '#808080'; pen.fillRect(0, 0, small.width, small.height); pen.globalCompositeOperation = 'source-over'; small.fresh = frozen = true; }
   if (!frozen) return;
   const come = smooth((o.t - 0.3) / 0.2);
   g.globalAlpha = come; g.drawImage(small, 0, 0, w, h);

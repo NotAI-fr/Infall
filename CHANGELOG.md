@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.58.0 - 2026-12-28
+
+- The game is drawn by the graphics chip now, with WebGL. It looks the same and plays the same. Measured on a Redmi A5 over 5.5 seconds of fast play each: 6 and 9 late pictures instead of 51 and 53. After breaking through a land, 4 and 5 instead of 88 and 89. In the opening, none.
+- The earned looks are still drawn the old way, and so is everything on a device without a graphics chip the game can use.
+
 ## 0.57.3 - 2026-12-28
 
 - A phone that shows 1 picture in 10 too late now gets fewer pixels. Before, it took 1 in 5, and a Redmi A5 stuttered just below that. Measured on that phone: at half the detail, 8 late pictures in 5.5 seconds instead of 43. The game goes down in steps, and not as far as half.

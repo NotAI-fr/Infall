@@ -1,5 +1,6 @@
 // Plays the real page at the size of a Redmi A5 with the processor slowed down.
 // Run: node test/browser.mjs [folder for screenshots]   (needs Playwright)
+// GLASS=1 draws with WebGL, as phones do. Without it, this browser has no chip to use.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -41,6 +42,7 @@ try {
     window.work = [];
     window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.work.push(performance.now() - a); });
   }, [look, version]);
+  if (process.env.GLASS) await page.addInitScript(() => { window.anyGlass = true; }); // the way a graphics chip draws it, though here the processor plays the chip
   const outside = [];
   page.on('request', (q) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(q.url())) outside.push(q.url()); });
   await page.goto(`http://localhost:${server.address().port}/`);
@@ -92,6 +94,7 @@ try {
     window.stages = new Set();
     window.bot = setInterval(() => {
       const r = window.swing.run;
+      window.mostSkips = Math.max(window.mostSkips ?? 0, r.mostSkips); // of all runs: the last one may only just have begun
       if (window.swing.state === 'dead') { send('pointerup'); send('pointerdown'); return; }
       if (window.swing.state !== 'play') return;
       const now = r.landing(0.12)?.time < 0.05;
@@ -137,7 +140,7 @@ try {
     const middle = (list, i) => Number(list.map((v) => v[i]).sort((a, b) => a - b)[list.length >> 1].toFixed(2));
     const view = (list) => ({ unitsAcross: middle(list, 0), secondsAhead: middle(list, 1), screensPerSecond: middle(list, 2) });
     const w = window.work.slice().sort((a, b) => a - b);
-    const { score, good, pace, mostSkips, stage } = window.swing.run;
+    const { score, good, pace, stage } = window.swing.run, { mostSkips } = window;
     return { score, good, pace, mostSkips, stage, stages: [...window.stages].join(), bottom: view(window.bottoms), dive: middle(window.bottoms, 3), flight: view(window.flights), frames: w.length, middle: w[w.length >> 1], worst1: w[Math.floor(w.length * 0.99)], buzzes: window.buzzes.length };
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
