@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="docs/images/banner.webp" width="100%" alt="Swing: a glowing ball hangs from a rope in space, above the curve of a planet">
+<img src="docs/images/banner.webp" width="100%" alt="Swing: a glowing ball hangs from a rope under a black hole, high above the edge of a planet">
 
 ### A one-thumb game about speed, and wanting more of it.
 
 Hook the sky. Swing low. Let go late.
 
-**[Download](https://github.com/NotAI-fr/Swing/releases/latest)** &nbsp;·&nbsp; [How to play](#one-thumb-three-moves) &nbsp;·&nbsp; [Run it in a browser](#run-it-in-a-browser) &nbsp;·&nbsp; [Build your own](docs/install.md#build-your-own) &nbsp;·&nbsp; [Changelog](CHANGELOG.md)
+**[Download](https://github.com/NotAI-fr/Swing/releases/latest)** &nbsp;·&nbsp; [How to play](#one-thumb-three-moves) &nbsp;·&nbsp; [The worlds](#five-worlds) &nbsp;·&nbsp; [Run it in a browser](#run-it-in-a-browser) &nbsp;·&nbsp; [Build your own](docs/install.md#build-your-own)
+
+</div>
 
 <br>
 
-<img src="docs/images/play.webp" width="100%" alt="The ball races over dark hills, dives, smashes through the ground and lands in the next land, still at full speed">
-
-</div>
+<img src="docs/images/run.avif" width="100%" alt="The ball falls out of space onto a red world, races past an eclipse, breaks through the ground and reaches top speed beside a black hole">
 
 <br>
 
@@ -20,87 +20,105 @@ Hook the sky. Swing low. Let go late.
 
 Your rope hooks onto the sky from wherever you are. What a touch does depends on when you make it.
 
-<table>
-<tr>
-<td width="33%"><img src="docs/images/swing.webp" width="100%" alt="The ball drops, a rope catches it and it sweeps along just above the ground"></td>
-<td width="33%"><img src="docs/images/skip.webp" width="100%" alt="The ball touches a hill and bounces off it with a flash"></td>
-<td width="33%"><img src="docs/images/throw.webp" width="100%" alt="From high up, a rope hauls the ball down into the ground and it shoots off"></td>
-</tr>
-<tr>
-<td valign="top"><b>Swing</b><br>Hold when you are low, let go just past the bottom. The later you dare to hold, the more speed.</td>
-<td valign="top"><b>Skip</b><br>Tap as you touch the ground. An instant kick, and it pops you back up.</td>
-<td valign="top"><b>Throw</b><br>Hold when you are high to haul yourself down, let go, tap as you land. Height becomes speed.</td>
-</tr>
-</table>
+The next three clips run at half speed. The dot in the corner is your thumb.
 
 <br>
 
-<div align="center"><i>Shown at half speed.</i></div>
+### Swing
+
+**Hold when you are low. Let go just past the bottom.** The later you dare to hold, the more speed you leave with.
+
+<img src="docs/images/swing.avif" width="100%" alt="Two low swings in a row: the rope catches the ball just above the ground, and its colour jumps from red to violet to blue">
 
 <br>
 
-Each move leaves you where another one works best. **Mix them** and a combo builds, and every link kicks harder. There is no timer on it. Only a miss breaks it.
+### Skip
+
+**Tap as you touch the ground.** An instant kick, and it pops you back up.
+
+<img src="docs/images/skip.avif" width="100%" alt="The ball touches the ground, kicks off it with a flash and flies on, twice in a row">
+
+<br>
+
+### Throw
+
+**Hold when you are high to haul yourself down, let go, then tap as you land.** All that height becomes speed.
+
+<img src="docs/images/throw.avif" width="100%" alt="From high above a drop the rope hauls the ball down the slope, and it shoots off along the ground">
+
+<br>
+
+## Mix them
+
+Each move leaves you where another one works best. Link different ones and a combo builds: every hit kicks harder, and the planets answer.
+
+There is no timer on it. Only a miss breaks it.
+
+<img src="docs/images/combo.avif" width="100%" alt="Skips, a throw and low swings follow each other at full speed while the rings of a huge planet light up">
 
 A miss costs half your pace. Miss again with little left, and the run is over. One tap starts the next.
 
 <br>
 
-## Speed has a colour
+## Until the colour is gone
 
-<img src="docs/images/speed.webp" width="100%" alt="The ball at its four stages: ember, gold, blue and violet, each with a longer and brighter trail">
+Blood red, violet, blue. The whole world takes on the colour of your speed, so there is no meter to look at.
 
-Ember, gold, blue, violet. The whole world follows the ball, so you never have to look at a meter. Violet only opens with a long combo.
+Beyond blue, all colour drains away. Only a long combo gets you there.
 
-<br>
-
-## Then go through the floor
-
-Clean links also charge the ball, and light gathers in the ground beneath you. Once it is full, hold from high up and **don't let go**. The rope tears, the ground breaks, and you fall into the next land without losing your speed.
-
-| Land | Made of | Good for |
-| :-- | :-- | :-- |
-| **Hills** | Rolling ground, a bit of everything | Finding your rhythm |
-| **Shelves** | Gentle climbs | Quick skips |
-| **Steps** | Big drops | Hard throws |
-| **Basins** | Deep bowls | Low swings |
-| **Deeper** | Two kinds of land mixed, closer and larger | Whatever you can keep up with |
-
-The lands are generated as you go, and they never run out.
+<img src="docs/images/top.avif" width="100%" alt="At a hit the blue world turns black and white, and the stars become long white streaks">
 
 <br>
 
-<img src="docs/images/end.webp" width="100%" alt="The end screen: the score, and the whole run drawn as one line, with its fastest part in violet">
+## Break through the ground
 
-<div align="center"><i>Every run ends as one line. The bright part is where you were fastest.</i></div>
+Clean links also charge the ball, and light rises in the ground beneath you. Once it is full, hold from high up and **don't let go**. The world bends, tears, and drops you into the next one with your speed intact.
+
+<img src="docs/images/break.avif" width="100%" alt="The rope pulls the ball into the ground, which stretches and lets go, and a new world with a ringed planet opens below">
 
 <br>
 
-## Six looks
+## Five worlds
 
-You start with Dusk and earn the rest by playing. A look changes the picture, never the game.
+Each one is built for a different way of moving. The lands are generated as you go, and they never run out.
 
-<table>
-<tr>
-<td width="33%"><img src="docs/images/look-dusk.webp" width="100%" alt="Dusk: layered hills and a large sun"></td>
-<td width="33%"><img src="docs/images/look-echo.webp" width="100%" alt="Echo: glowing bands that repeat the shape of the ground"></td>
-<td width="33%"><img src="docs/images/look-storm.webp" width="100%" alt="Storm"></td>
-</tr>
-<tr>
-<td valign="top"><b>Dusk</b><br>Yours from the start</td>
-<td valign="top"><b>Echo</b><br>Skip 3 times in a row</td>
-<td valign="top"><b>Storm</b><br>Reach a new place</td>
-</tr>
-<tr>
-<td width="33%"><img src="docs/images/look-exposure.webp" width="100%" alt="Exposure"></td>
-<td width="33%"><img src="docs/images/look-grid.webp" width="100%" alt="Grid"></td>
-<td width="33%"><img src="docs/images/look-invert.webp" width="100%" alt="Invert"></td>
-</tr>
-<tr>
-<td valign="top"><b>Exposure</b><br>Reach blue</td>
-<td valign="top"><b>Grid</b><br>Score 5000 in one run</td>
-<td valign="top"><b>Invert</b><br>Skip 6 times in a row</td>
-</tr>
-</table>
+<br>
+
+<img src="docs/images/world-moon.webp" width="100%" alt="Moon: a ringed black planet with a violet edge">
+
+**1. Moon.** Rolling hills and a bit of everything. Find your rhythm.
+
+<br>
+
+<img src="docs/images/world-skim.webp" width="100%" alt="Skim: a planet inside wide blue rings">
+
+**2. Skim.** Gentle climbs. Stay low and chain quick skips.
+
+<br>
+
+<img src="docs/images/world-meteor.webp" width="100%" alt="Meteor: a cracked planet over a red land">
+
+**3. Meteor.** Big drops. Throw yourself down them.
+
+<br>
+
+<img src="docs/images/world-orbit.webp" width="100%" alt="Orbit: an eclipse with arcs of light around it">
+
+**4. Orbit.** Deep bowls under an eclipse. Swing low.
+
+<br>
+
+<img src="docs/images/world-singularity.webp" width="100%" alt="Singularity: a black hole with light bent around it, all in black and white">
+
+**5. Singularity.** Everything at once, closer and larger the deeper you go.
+
+<br>
+
+## See how far you got
+
+<img src="docs/images/end.webp" width="100%" alt="The end screen: the score, the run as one line in the colours of its speed, and the world, top speed, moves in a row and time">
+
+Every run ends as one line in the colours of your speed. Each step down is a world you broke into.
 
 <br>
 
@@ -114,11 +132,11 @@ No ads, no accounts, no internet needed to play. New versions install from insid
 | **Windows** 64-bit | `windows.zip` | Unpack it and open **Play Swing**, or **Install Swing** to add it to the Start menu |
 | **Linux** 64-bit | `linux.tar.gz` | Unpack it and open **Play Swing**, or **Install Swing** to add it to the app menu |
 
-On a computer, play with the mouse or the space bar. The game window uses a Chromium-type browser you already have, such as Chrome, Edge, Brave or Helium. [More on installing, settings and updates](docs/install.md)
+On a computer, play with the mouse or the space bar. Two fingers pause the game on a touch screen, Esc on a keyboard. The game window uses a Chromium-type browser you already have, such as Chrome, Edge, Brave or Helium. [More on installing, settings and updates](docs/install.md)
 
 ### Run it in a browser
 
-The whole game is `index.html` and the `game` folder, 1.7 MB with nothing to build. Download the code, open a terminal in its folder and start a web server:
+The whole game is `index.html` and the `game` folder, 1.8 MB with nothing to build. Download the code, open a terminal in its folder and start a web server:
 
 ```sh
 python3 -m http.server 8000
@@ -134,7 +152,7 @@ On Windows, use `py` instead of `python3`. Then open `http://localhost:8000`. [P
 
 To go further, every number behind the feel is in [`game/feel.js`](game/feel.js). `./install.sh`, or `install.exe` on Windows, then turns your version into an app for your phone or computer. Both are in the `folder.zip` of each release.
 
-The game uses no libraries. Canvas draws it, Web Audio plays it, and the Vibration API is what you feel.
+The game uses no libraries. WebGL draws it, Web Audio plays it, and the Vibration API is what you feel.
 
 - [How Swing works](docs/development.md): the rules in full, every file, the sounds, and where the feel comes from
 - [Install, build and share](docs/install.md): every way to run it, and to build your own app
