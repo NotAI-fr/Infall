@@ -1,4 +1,4 @@
-package fr.notai.swing;
+package fr.notai.infall;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -12,7 +12,7 @@ import java.io.FileNotFoundException;
 
 /** Lets Android's installer read the downloaded update: that one file, and nobody else. */
 public class Handout extends ContentProvider {
-  static final String AT = "fr.notai.swing.update";
+  static final String AT = "fr.notai.infall.update";
   static final String TYPE = "application/vnd.android.package-archive";
 
   private File file() { return new File(getContext().getCacheDir(), "update.apk"); }

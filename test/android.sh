@@ -17,7 +17,7 @@ sleep 15
 for i in 1 2 3 4 5; do adb root >/dev/null && break; sleep 3; done # a new emulator sometimes drops the line once
 sleep 3; adb wait-for-device; [ "$(adb shell id -u | tr -d '\r')" = 0 ]
 adb shell settings put secure immersive_mode_confirmations confirmed # or Android's hint about full screen covers the game
-app=fr.notai.swing
+app=fr.notai.infall
 
 # With READY set to an app, that one is played instead of one made here.
 make() { if [ -n "${READY:-}" ]; then mkdir -p dist; cp "$READY" dist/infall.apk; else printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh; fi; }
@@ -81,11 +81,11 @@ if [ -f dist/old/first.apk ]; then
     done
     adb exec-out screencap -p > update-stuck.png; grep -oE 'text="[^"]+"' seen.xml; cat feed.log; echo "not on the screen: $1"; exit 1
   }
-  version() { adb shell dumpsys package $app | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
-  shot=0
+  version() { adb shell dumpsys package "$1" | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
+  shot=0 old=fr.notai.swing # the id of the app up to 0.62.0
   adb install dist/old/first.apk
-  [ "$(version)" = 0.0.1 ]
-  adb shell am start -W -n $app/.Game | grep 'Status: ok'
+  [ "$(version $old)" = 0.0.1 ]
+  adb shell am start -W -n $old/.Game | grep 'Status: ok'
   touch_text Update
   touch_text Settings
   touch_text 'Allow from this source'
@@ -94,20 +94,29 @@ if [ -f dist/old/first.apk ]; then
   # Some Androids close the game with that switch: then it takes the button once more.
   if ! grep -qiE 'text="(Update|Install)"' seen.xml || grep -q 'class="android.webkit.WebView"' seen.xml; then
     echo 'the button once more'
-    adb shell am start -W -n $app/.Game >/dev/null; touch_text Update
+    adb shell am start -W -n $old/.Game >/dev/null; touch_text Update
     sleep 3
   fi
   touch_text 'Update|Install'
-  for i in $(seq 20); do [ "$(version)" = 0.0.1 ] || break; sleep 1; done
+  for i in $(seq 20); do [ -z "$(version $app)" ] || break; sleep 1; done
   sleep 2; adb exec-out screencap -p > update-done.png
-  [ "$(version)" != 0.0.1 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
-  # Now it is the code of today, under the new name, and there is one more update.
-  [ "$(version)" = 0.0.2 ]
+  [ "$(version $app)" = 0.0.2 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
+  # Now the app with the new id is next to the old one, which it offers to remove.
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
-  touch_text Update; sleep 3; touch_text 'Update|Install'
-  for i in $(seq 20); do [ "$(version)" = 0.0.2 ] || break; sleep 1; done
-  [ "$(version)" != 0.0.2 ] || { echo 'the second update did not work'; exit 1; }
-  echo "updated itself to $(version)"
+  touch_text 'Remove the old version'; sleep 2; touch_text OK
+  for i in $(seq 20); do [ -n "$(version $old)" ] || break; sleep 1; done
+  [ -z "$(version $old)" ] || { echo 'the old app is still there'; exit 1; }
+  # Then there is one more update, by the new name.
+  touch_text Update; touch_text Settings; touch_text 'Allow from this source'
+  sleep 2; adb shell input keyevent BACK; sleep 3
+  adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
+  if ! grep -qiE 'text="(Update|Install)"' seen.xml || grep -q 'class="android.webkit.WebView"' seen.xml; then
+    adb shell am start -W -n $app/.Game >/dev/null; touch_text Update; sleep 3
+  fi
+  touch_text 'Update|Install'
+  for i in $(seq 20); do [ "$(version $app)" = 0.0.2 ] || break; sleep 1; done
+  [ "$(version $app)" != 0.0.2 ] || { echo 'the second update did not work'; exit 1; }
+  echo "updated itself to $(version $app)"
   kill $server
 fi
 echo 'Android check passed'

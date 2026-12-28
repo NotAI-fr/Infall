@@ -58,7 +58,7 @@ func usb(adb, app string) error {
 		if !yes("Remove the old one now?") {
 			return nil
 		}
-		if err := exec.Command(adb, "uninstall", "fr.notai.swing").Run(); err != nil {
+		if err := exec.Command(adb, "uninstall", "fr.notai.infall").Run(); err != nil {
 			return errors.New("the old Infall could not be removed. Remove it on the phone, then start again")
 		}
 		said, err = exec.Command(adb, "install", app).CombinedOutput()

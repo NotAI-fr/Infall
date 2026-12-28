@@ -7,13 +7,15 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export function setupUpdate(idle, waiting) {
   const button = document.getElementById('update');
   if (!APPS.includes(location.host)) return { show() {} };
-  let shown = false, busy = false, wanted = false;
+  let shown = false, busy = false, wanted = false, clean = false; // clean: there is an app with the old id to remove first
   const place = () => { button.hidden = !(shown && wanted); };
   const say = (text) => { button.textContent = text; wanted = Boolean(text); place(); };
   const ask = () => fetch('update').then((r) => r.json());
   const tell = (key, what) => fetch(`${key}/${what}`, { method: 'POST' }).then((r) => { if (!r.ok) throw new Error(what); });
 
   async function follow(facts) { // until there is nothing left to wait for
+    clean = Boolean(facts.old);
+    if (clean) return say('Remove the old version');
     let mine = false; // whether this page put the new one in place. The program goes on saying "done" to the new page too
     for (;; facts = await ask()) {
       const { key, state, part } = facts;
@@ -37,8 +39,9 @@ export function setupUpdate(idle, waiting) {
     }
     busy = false;
   }
-  button.addEventListener('click', () => run('update'));
+  button.addEventListener('click', () => run(clean ? 'clean' : 'update'));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  window.addEventListener('focus', () => run()); // back from a question that Android asked
   run();
   return { show(yes) { shown = yes; place(); } };
 }

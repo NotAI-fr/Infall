@@ -1,4 +1,4 @@
-package fr.notai.swing;
+package fr.notai.infall;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -39,6 +39,7 @@ public class Game extends Activity {
         if (request.getMethod().equals("POST")) {
           if (name.equals("app/update")) updates.download();
           if (name.equals("app/apply")) updates.install(Game.this);
+          if (name.equals("app/clean")) updates.removeOld(Game.this);
           return said("");
         }
         try {
@@ -65,7 +66,7 @@ public class Game extends Activity {
 
   @Override public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
-    if (!focused) web.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null); // the notification shade, say: the game pauses
+    web.evaluateJavascript("window.dispatchEvent(new Event('" + (focused ? "focus" : "blur") + "'))", null); // the notification shade, say: the game pauses
     if (focused) web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
