@@ -328,6 +328,7 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
   settings.use(name);
+  pausing.end(false);
   state = 'ready';
   fresh();
   show.wait();

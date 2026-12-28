@@ -8,6 +8,9 @@
 - A settings cog in place of Tune. The volume comes first, the feel sliders are under Advanced.
 - The name and description of the next world only show when you break through. They also showed when a world ended by itself.
 - The movement is the same as in 0.58.0.
+## 0.58.1 - 2026-12-28
+
+- On lands with steps, a ball falling just past an edge no longer snaps down after the ground. It still comes down without hanging.
 
 ## 0.58.0 - 2026-12-28
 
