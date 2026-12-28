@@ -30,7 +30,7 @@ const HOT = HEAT.map((c, i) => [c, half(c, CORE[i]), CORE[i]]); // three shades 
 const COLD = [PALE, PALE, '#ffffff'], GOOD = [CORE[1], CORE[1], '#ffffff'];
 
 const LAST = HEAT.length;
-const DIM = ['#2b0a18', '#200b26', '#0a1148', '#12042a'], DIMMED = [0.34, 0.54, 0.76, 0.9]; // the dark of each stage, and how much of it
+const DIM = ['#2b0a18', '#200b26', '#0a1148', '#060608'], DIMMED = [0.34, 0.54, 0.76, 0.9]; // the dark of each stage, and how much of it
 
 let time = 0;
 let power = 0; // the stage and the way to the next one, eased: 0 to 4.6

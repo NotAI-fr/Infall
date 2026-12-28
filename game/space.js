@@ -62,7 +62,7 @@ function noise(x, y, cells) {
 }
 const many = (x, y) => { let sum = 0; for (let o = 0, a = 0.5, c = 3; o < 5; o++, a /= 2, c *= 2) sum += a * noise((x / NW) * c, (y / NW) * c, c); return sum; };
 let shape = null;
-const DEEP = { [COLD]: '#3c3c42', [GREY]: '#5c5c70', [HEAT[0]]: '#a3123f', [HEAT[1]]: '#c23a0a', [HEAT[2]]: '#2b2bd6', [HEAT[3]]: '#3f17c4' }; // the thin outer gas
+const DEEP = { [COLD]: '#3c3c42', [GREY]: '#5c5c70', [HEAT[0]]: '#7a0a4c', [HEAT[1]]: '#3f17c4', [HEAT[2]]: '#2b2bd6', [HEAT[3]]: '#4a4a52' }; // the thin outer gas
 function gas(color, core) {
   return once(`gas ${color}`, NW, NH, (g) => {
     if (!shape) {
@@ -160,62 +160,25 @@ export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) 
 // From the combo: links (0 to 6), spin (how far the rings have turned) and flash (1 at a hit).
 // They are made like the ball: a dark body with a sharp edge, lit from one side, and
 // a tight glow that begins at the edge and never lies over the body.
-const light = (shade, bright, thin = false) => once(`light ${shade} ${bright} ${thin}`, 640, 640, (g) => { // from the right, round the ball and out of sight
+const light = (shade, bright) => once(`light ${shade} ${bright}`, 640, 640, (g) => { // from the right, round the ball and out of sight
   const f = g.createRadialGradient(320 * 0.45, 320, 0, 320 * 0.45, 320, 320 * 1.55), part = (c, a) => { const n = c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3); return `rgba(${n},${a})`; };
-  for (const [t, c, a] of thin ? [[0, shade, 0], [0.72, shade, 0], [0.84, shade, 0.35], [0.93, shade, 1], [0.985, bright, 0.95], [1, bright, 1]] : [[0, shade, 0], [0.56, shade, 0], [0.7, shade, 0.4], [0.8, shade, 0.95], [0.86, shade, 1], [0.93, bright, 1], [1, bright, 1]]) f.addColorStop(t, part(c, a));
+  for (const [t, c, a] of [[0, shade, 0], [0.78, shade, 0], [0.88, shade, 0.4], [0.945, shade, 1], [0.985, bright, 1], [1, bright, 1]]) f.addColorStop(t, part(c, a));
   g.fillStyle = f; g.beginPath(); g.arc(320, 320, 319, 0, TAU); g.fill();
 });
-const night = () => once('night', 400, 400, (g) => {
-  const f = g.createLinearGradient(130, 0, 400, 0); f.addColorStop(0, '#04030800'); f.addColorStop(0.6, '#040308d0'); f.addColorStop(1, '#040308');
-  g.fillStyle = f; g.beginPath(); g.arc(200, 200, 200, 0, TAU); g.fill();
-});
-const face = (g, { x, y, r, to, lit, shade, bright, flash = 0, thin }) => { // the side in the light, with a sharp line where it ends
+const face = (g, { x, y, r, to, lit, shade, bright, flash = 0 }) => { // the side in the light, with a sharp line where it ends
   const m = g.getTransform(), c = Math.cos(to), s = Math.sin(to);
   g.globalAlpha = clamp(0.7 + 0.3 * lit + 0.3 * flash);
   g.setTransform(m.a * c, m.a * s, -m.a * s, m.a * c, m.a * x, m.a * y);
-  g.drawImage(light(shade, bright, thin), -r, -r, r * 2, r * 2);
+  g.drawImage(light(shade, bright), -r, -r, r * 2, r * 2);
   g.setTransform(m);
   g.strokeStyle = bright; g.lineWidth = Math.min(2.4, Math.max(1, r * 0.016));
   for (const half of [1.5, 1.25, 1, 0.75, 0.5]) { g.globalAlpha = 0.3; // fades out towards its ends
     g.beginPath(); g.arc(x, y, r - g.lineWidth / 2, to - half, to + half); g.stroke(); }
   g.globalAlpha = 1;
 };
-// Two things to choose between: planets filled with colour, and all that turns turning by itself.
-export const taste = { filled: false, turning: false };
+export const taste = { turning: false }; // whether all that turns also turns by itself
 const mixes = new Map();
-const deep = (color, part) => { const key = color + part; if (!mixes.has(key)) mixes.set(key, `rgb(${[1, 3, 5].map((i, n) => Math.round(parseInt(color.slice(i, i + 2), 16) * (n === 1 && color.startsWith('#ff') ? part ** 1.45 : part) + [6, 5, 14][n] * (1 - part)))})`); return mixes.get(key); };
-// The body: nearly black, with bands and storms that go round with it. A few of the storms glow.
-// much: how strong its colours are.
-function sphere(g, { x, y, r, to, body, glow, spin = 0, seed = 0, flash = 0 }, much = 0.3) {
-  if (taste.filled) much = 1;
-  disc(g, x, y, r, body);
-  if (r < 34) return; // too small to see any of it
-  const color = lamp(glow), lean = -0.35 + 0.5 * hash(seed + 6), cl = Math.cos(lean), sl = Math.sin(lean), T = 0.3, cT = Math.cos(T), sT = Math.sin(T);
-  const at = (up, round) => { const u = Math.cos(up) * Math.sin(round), v = Math.sin(up) * cT - Math.cos(up) * Math.cos(round) * sT; return [x + r * (u * cl - v * sl), y + r * (u * sl + v * cl)]; };
-  const end = (up) => Math.acos(clamp(-Math.tan(up) * Math.tan(-T), -1, 1)); // where a line round it goes out of sight
-  if (much > 0.4) disc(g, x, y, r, deep(color, 0.4 * much));
-  const BANDS = [[-1.05, -0.75, 0.3], [-0.5, -0.12, 0.54], [0.12, 0.3, 0.3], [0.45, 0.85, 0.5]];
-  for (const [from, till, part] of BANDS) {
-    g.fillStyle = deep(color, part * much); g.beginPath();
-    for (let i = 0; i <= 16; i++) g.lineTo(...at(from, end(from) * (i / 8 - 1)));
-    for (let i = 1; i < 6; i++) { const up = from + ((till - from) * i) / 6; g.lineTo(...at(up, end(up))); }
-    for (let i = 16; i >= 0; i--) g.lineTo(...at(till, end(till) * (i / 8 - 1)));
-    for (let i = 5; i > 0; i--) { const up = from + ((till - from) * i) / 6; g.lineTo(...at(up, -end(up))); }
-    g.closePath(); g.fill();
-  }
-  for (let i = 0; i < 7; i++) { // storms, which show how it turns
-    const up = [-0.3, 0.2, 0.62, -0.88, -0.28, 0.02, 0.66][i], round = wrap(spin * 0.55 + (i / 7) * TAU + hash(seed + i), TAU) - Math.PI, big = (0.09 + 0.09 * hash(seed + i + 20)) * (i % 3 || taste.filled ? 1 : 0.45);
-    if (Math.abs(round) > end(up) - big * 2.2) continue;
-    const ember = i % 3 === 0 && !taste.filled, [ex, ey] = at(up, round);
-    if (ember) halo(g, ex, ey, r * big * 3.2, glow, (0.4 + 0.4 * flash) * Math.cos(round) ** 0.5);
-    g.fillStyle = deep(color, ember ? 0.95 : (i % 2 ? 0.22 : 0.68) * much); g.beginPath();
-    for (let n = 0; n < 14; n++) g.lineTo(...at(up + big * 0.5 * Math.sin((n / 14) * TAU), round + big * 2 * Math.cos((n / 14) * TAU)));
-    g.closePath(); g.fill();
-  }
-  const m = g.getTransform(), c = -Math.cos(to), n = -Math.sin(to); // the side away from the light sinks into the dark
-  g.globalAlpha = 0.9; g.setTransform(m.a * c, m.a * n, -m.a * n, m.a * c, m.a * x, m.a * y); g.drawImage(night(), -r, -r, r * 2, r * 2); g.setTransform(m);
-  g.globalAlpha = 1;
-}
+const deep = (color, part) => { const key = color + part; if (!mixes.has(key)) mixes.set(key, `rgb(${[1, 3, 5].map((i, n) => Math.round(parseInt(color.slice(i, i + 2), 16) * (n === 1 && color.startsWith('#ff') && color !== '#ffffff' ? part ** 1.45 : part) + [6, 5, 14][n] * (1 - part)))})`); return mixes.get(key); };
 const LIMB = 1.4; // how far the glow reaches, against the edge
 const limb = (color) => once(`limb ${color}`, 384, 384, (g) => {
   const f = g.createRadialGradient(192, 192, 0, 192, 192, 192), at = 1 / LIMB;
@@ -253,16 +216,38 @@ const whirlpool = (color, core) => once(`whirlpool ${color}`, 960, 960, (g) => {
     for (let q = 0; q < 6; q++) { g.globalAlpha = (0.35 + 0.65 * hash(i + 0.45)) * (1 - u) ** 0.5 * (q + 1) / 6; g.beginPath(); g.arc(R, R, at, a + (long * q) / 6, a + (long * (q + 1)) / 6); g.stroke(); }
   }
 });
-const bent = (color, core) => once(`bent ${color}`, 800, 800, (g) => { // and the part of it you see over the top
-  for (let i = 0; i < 26; i++) {
-    const u = i / 26, at = 400 * (0.585 + 0.36 * u ** 1.2);
-    g.strokeStyle = u < 0.3 ? core : color; g.lineWidth = 400 * 0.02;
-    for (let q = 0; q < 48; q++) { const a = (q / 48) * TAU, up = 0.5 - 0.5 * Math.sin(a); g.globalAlpha = (1 - u) ** 0.9 * (0.12 + 0.88 * up ** 1.3) * (0.4 + 0.45 * hash(i + 7)) * (u > 0.12 + 0.88 * up ? 0 : 1); g.beginPath(); g.arc(400, 400, at, a, a + TAU / 48 + 0.004); g.stroke(); }
+// The inside of a sun: threads of fire that wind out of a white core and go dark before they reach the edge.
+const fire = (color, core) => once(`fire ${color}`, 960, 960, (g) => {
+  const R = 480, f = g.createRadialGradient(R, R, 0, R, R, R * 0.5);
+  f.addColorStop(0, core); f.addColorStop(0.16, core); f.addColorStop(0.3, `${color}c0`); f.addColorStop(0.6, `${color}38`); f.addColorStop(1, `${color}00`);
+  g.fillStyle = f; g.fillRect(0, 0, R * 2, R * 2); g.lineCap = 'round';
+  for (let i = 0; i < 260; i++) {
+    const from = 0.06 + 0.5 * hash(i + 0.2) ** 1.3, long = 0.25 + 0.45 * hash(i + 0.5), a = TAU * hash(i + 0.8), wind = 0.7 + 1.5 * hash(i + 0.35), wide = 2 + 7 * hash(i + 0.65), N = 26;
+    let ox = 0, oy = 0;
+    for (let q = 0; q <= N; q++) {
+      const far = Math.min(0.96, from + (long * q) / N), b = a + wind * 1.5 * Math.log(1 + 3 * far) + 0.07 * Math.sin(q * 0.32 + i), px = R + Math.cos(b) * far * R, py = R + Math.sin(b) * far * R;
+      if (q) { g.strokeStyle = far < 0.3 ? core : color; g.globalAlpha = Math.sin((Math.PI * q) / (N + 1)) * clamp((0.95 - far) * 1.5) * (0.35 + 0.65 * hash(i + 0.95)); g.lineWidth = wide * (1 - (0.7 * q) / N); g.beginPath(); g.moveTo(ox, oy); g.lineTo(px, py); g.stroke(); }
+      ox = px; oy = py;
+    }
+  }
+});
+// Its far side, bent up over the hole and, thinner, round below it: the same threads, which leave the disc at its sides.
+const BENT = 2.15; // how far they reach, against the hole
+const bent = (color, core) => once(`bent ${color}`, 960, 960, (g) => {
+  const R = 480 / BENT; // the hole
+  for (let i = 0; i < 90; i++) {
+    const over = i % 4 > 0, u = hash(i + 0.25) ** 1.3, wide = R * (1.04 + 1.02 * u), high = R * (1.04 + (over ? 0.4 : 0.13) * u), from = over ? Math.PI : 0, start = Math.PI * 0.45 * hash(i + 0.55) * u, end = Math.PI * (1 - 0.45 * hash(i + 0.75) * u);
+    g.strokeStyle = u < 0.3 ? core : color; g.lineWidth = (1.4 + 3.4 * hash(i + 0.15)) * (1 - 0.5 * u);
+    for (let q = 0; q < 12; q++) { // fades at its ends
+      const a = start + ((end - start) * q) / 12, b = start + ((end - start) * (q + 1)) / 12;
+      g.globalAlpha = (over ? 0.95 : 0.6) * (1 - u) ** 0.6 * (0.45 + 0.55 * hash(i + 0.45)) * Math.min(1, 0.35 + Math.sin((Math.PI * (q + 0.5)) / 12));
+      g.beginPath(); g.ellipse(480, 480, wide, high, 0, from + a, from + b + 0.004); g.stroke();
+    }
   }
 });
 const BODIES = {
   small(g, o) {
-        sphere(g, o);
+    disc(g, o.x, o.y, o.r, o.body);
     face(g, o);
   },
   moon(g, o) { // a planet with rings, which a hit drives outwards
@@ -283,7 +268,7 @@ const BODIES = {
       g.globalAlpha = 1;
     };
     rings(false);
-    sphere(g, o);
+    disc(g, x, y, r, o.body);
     face(g, o);
     rings(true);
   },
@@ -301,7 +286,7 @@ const BODIES = {
       g.globalAlpha = 1;
     };
     bands(false);
-    sphere(g, o);
+    disc(g, x, y, r, o.body);
     face(g, o);
     bands(true);
     g.globalAlpha = 1;
@@ -309,7 +294,7 @@ const BODIES = {
   meteor(g, o) { // struck on its dark side: thin cracks run round it from there, and a combo drives them open
     const { x, y, r, lit, body, bright, glow, push = 0, seed = 0, links = 0, spin = 0, flash = 0 } = o, heat = clamp(links / 6);
     edge(g, x, y, r, glow, 0.45 + 0.3 * lit + 0.2 * heat + 0.4 * flash);
-    sphere(g, o);
+    disc(g, x, y, r, o.body);
     face(g, o);
     // Drawn as they lie on a ball: far from the hit they crowd towards the edge.
     const hit = -1.1 + 1.1 * hash(seed + 2) + (taste.turning ? 0.12 * spin : 0), tip = 0.8, ch = Math.cos(hit), sh = Math.sin(hit), ct = Math.cos(tip), st = Math.sin(tip);
@@ -342,7 +327,7 @@ const BODIES = {
     }
     g.globalAlpha = 1;
   },
-  orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // a giant so near that it does not fit, with fire at its edge
+  orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // a sun so near that it does not fit
     const heat = clamp(links / 6), m = g.getTransform(), ray = beam(glow);
     edge(g, x, y, r, glow, 0.7 + 0.3 * lit + 0.3 * flash);
     // Its flares stand in groups. They are short until a combo feeds them, and every hit throws them out.
@@ -354,10 +339,13 @@ const BODIES = {
       lance(g, ray, 0, long, size);
     }
     g.setTransform(m); g.globalAlpha = 1;
-    // Round, with a surface that turns, and light that wraps far round it.
-    const o = { x, y, r, to, body, shade, bright, glow, lit, thin: true, shade: deep(lamp(glow), 0.7), spin: spin * 0.35, seed: 4, flash };
-    sphere(g, o, 0.5);
-    face(g, o);
+    // Black at its edge, like the ball, with a burning core that turns.
+    disc(g, x, y, r, body);
+    const a = time * 0.12 + spin * 0.3, c = Math.cos(a), n = Math.sin(a), i = HEAT.indexOf(lamp(glow));
+    halo(g, x, y, r * 0.8, glow, 0.35 + 0.2 * heat + 0.3 * flash);
+    g.globalAlpha = 0.75 + 0.25 * Math.max(heat, flash); g.setTransform(m.a * c, m.a * n, -m.a * n, m.a * c, m.a * x, m.a * y);
+    g.drawImage(fire(lamp(glow), i < 0 ? '#ffffff' : CORE[i]), -r, -r, r * 2, r * 2); g.setTransform(m);
+    g.globalAlpha = 1; g.strokeStyle = i < 0 ? '#ffffff' : CORE[i]; g.lineWidth = 1.8 + 2.5 * flash; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
     // Round and round it go the paths of two others, each with its own small world.
     g.lineWidth = 1.2;
     for (let i = 0; i < 2; i++) {
@@ -374,10 +362,9 @@ const BODIES = {
       const p = Math.cos(a), q = Math.sin(a), A = c * p - n * flat * q, B = n * p + c * flat * q, C = -c * q - n * flat * p, D = -n * q + c * flat * p;
       g.setTransform(m.a * A, m.a * B, m.a * C, m.a * D, m.a * x, m.a * y); g.drawImage(picture, -far, -far, far * 2, far * 2); g.setTransform(m);
     };
-    const turned = time * 0.35 + spin * 0.8, bow = r * 1.75 * (1 + push * 0.3);
+    const turned = time * 0.35 + spin * 0.8, bow = r * BENT * (1 + push * 0.3);
     halo(g, x, y, r * 3, glow, 0.3 + 0.2 * heat + 0.3 * flash);
     g.globalAlpha = 0.8 + 0.2 * heat; pool(turned);
-    // Its far side, bent up and over the hole by its weight, and thinner below.
     g.globalAlpha = 0.85 + 0.15 * flash; g.setTransform(m.a * c, m.a * n, -m.a * n, m.a * c, m.a * x, m.a * y); g.drawImage(bent(lamp(glow), hot < 0 ? '#ffffff' : CORE[hot]), -bow, -bow, bow * 2, bow * 2); g.setTransform(m);
     g.globalAlpha = 1; disc(g, x, y, r, '#000');
     g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, r * (0.014 + 0.008 * links + 0.03 * flash * clamp(links))); g.globalAlpha = 0.9; g.beginPath(); g.arc(x, y, r * 1.015, 0, TAU); g.stroke();
@@ -410,7 +397,7 @@ function paintFar(star, full, color) {
   g.globalAlpha = 1; g.fillStyle = color[0]; g.fillRect(0, 0, NW, NH);
   for (const [n, much] of [[low, 1 - part], [low + 1, part]]) { // in the colours of the two stages the ball is between
     if (much < 0.03 || n > 4) continue;
-    g.globalAlpha = clamp(much * (0.34 + 0.03 * full + 0.03 * star));
+    g.globalAlpha = clamp(much * (0.34 + 0.03 * full + 0.03 * star) * (n === 4 ? 0.55 : 1));
     g.drawImage(grey > 0.5 ? gas(GREY, '#ffffff') : gas(n ? HEAT[n - 1] : COLD, n ? CORE[n - 1] : '#ffffff'), 0, -NH * 0.1, NW, NH * 0.86);
   }
   g.globalAlpha = 1;
@@ -424,7 +411,7 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   grey = gone;
   const kind = worldOf(land), side = Math.min(w, h);
   if (kind !== world) { swapped = world ? 0 : 9; world = kind; }
-  if (kind === 'orbit') for (const [i, c] of [COLD, ...HEAT].entries()) if (swapped < 3 + i && swapped + dt >= 3 + i) { const core = i ? CORE[i - 1] : '#ffffff'; whirlpool(c, core); bent(c, core); } // the next world's light, one colour at a time, well before it is needed
+  if (kind === 'orbit' || kind === 'meteor') for (const [i, c] of [COLD, ...HEAT].entries()) if (swapped < 3 + i && swapped + dt >= 3 + i) { const core = i ? CORE[i - 1] : '#ffffff'; if (kind === 'meteor') fire(c, core); else { whirlpool(c, core); bent(c, core); } } // the next world's light, one colour at a time, well before it is needed
   swapped += dt;
   turn(dt, combo, flat);
   // What hardly moves is painted small, only when its colours change, and copied once.
@@ -574,7 +561,7 @@ export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint }) {
     // x: from the middle of the screen, in parts of its short side, so a wide screen shows as much of it
     const r = side * p.r, y = h * p.y - (s - p.at) * h * p.near * (p.at ? 1.9 : 1), x = w / 2 + side * p.x + Math.sign(p.x) * (w - side) * 0.24 - (s - p.at) * side * 0.3 * p.near * (p.at ? 1 : 0.4);
     if (y > h + r * 2.4 || y < -r * 2.4) continue;
-    const to = Math.atan2(by - y, bx - x), o = { x, y, r, tilt: p.tilt, seed: p.seed, time, to, lit: 0.35 + 0.5 * warm, ...SKY, thin: true, shade: tint ? deep(tint, 0.6) : SKY.shade, glow: COLD }; // the edge is white, and next to it lies the ball's own light
+    const to = Math.atan2(by - y, bx - x), o = { x, y, r, tilt: p.tilt, seed: p.seed, time, to, lit: 0.35 + 0.5 * warm, ...SKY, shade: tint ? deep(tint, 0.6) : SKY.shade, glow: COLD }; // the edge is white, and next to it lies the ball's own light
     drawBody(g, p.kind, o);
   }
   // The first world: a dark planet with thin air, far bigger than the screen.

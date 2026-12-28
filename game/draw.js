@@ -595,7 +595,7 @@ function drawShadow(run, x, y, dt, sx, sy) {
   ready = now ? Math.min(1, ready + dt / 0.05) : 0;
   warmth += ((falls ? Math.max(0, 1 - up / WARMS) : 0) - warmth) * (1 - Math.exp(-dt * 12));
   if (!now && warmth < 0.02) return;
-  const hot = run.stage ? HEAT[run.stage - 1] : '#ffb066', top = sy(run.land.ground(x)), pop = 1 - (1 - ready) ** 2;
+  const hot = run.stage ? HEAT[run.stage - 1] : '#ff8a9a', top = sy(run.land.ground(x)), pop = 1 - (1 - ready) ** 2;
   const deep = now ? 26 : 15 + 11 * warmth, soak = g.createLinearGradient(0, top - 4, 0, top + deep);
   soak.addColorStop(0, hot);
   soak.addColorStop(1, `${hot}00`);

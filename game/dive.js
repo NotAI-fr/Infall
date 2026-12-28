@@ -17,7 +17,7 @@ export const ball = { feel: null, stage: 1, pace: 0.6, dash: 0, vx: 0, vy: 0, sp
 let x = 0, y = 0;
 export function hang(feel, stage) {
   if (feel.space) ready();
-  Object.assign(ball, { feel, stage: Math.max(1, stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
+  Object.assign(ball, { feel, stage: Math.max(1, feel.space ? Math.min(3, stage) : stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
 export function drop(again) { falling = true; quick = again; age = 0; power = 0; snapped = 0; if (again) { s = 0.42; far = 9000; pace = 0.6; } ball.stage = ball.feel?.space ? 1 : 0; ball.pace = 0; }
 // Returns how hard it was driven, 0 to 1, once it is through; before that null.
 export function step(dt, held) {
