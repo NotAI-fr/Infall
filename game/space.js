@@ -176,7 +176,7 @@ const face = (g, { x, y, r, to, lit, shade, bright, flash = 0 }) => { // the sid
     g.beginPath(); g.arc(x, y, r - g.lineWidth / 2, to - half, to + half); g.stroke(); }
   g.globalAlpha = 1;
 };
-export const taste = { turning: false, eclipse: false }; // whether all that turns also turns by itself, and which of two suns Orbit has
+export const taste = { turning: false }; // whether all that turns also turns by itself
 const mixes = new Map();
 const deep = (color, part) => { const key = color + part; if (!mixes.has(key)) mixes.set(key, `rgb(${[1, 3, 5].map((i, n) => Math.round(parseInt(color.slice(i, i + 2), 16) * (n === 1 && color.startsWith('#ff') && color !== '#ffffff' ? part ** 1.45 : part) + [6, 5, 14][n] * (1 - part)))})`); return mixes.get(key); };
 const LIMB = 1.4; // how far the glow reaches, against the edge
@@ -216,22 +216,7 @@ const whirlpool = (color, core) => once(`whirlpool ${color}`, 960, 960, (g) => {
     for (let q = 0; q < 6; q++) { g.globalAlpha = (0.35 + 0.65 * hash(i + 0.45)) * (1 - u) ** 0.5 * (q + 1) / 6; g.beginPath(); g.arc(R, R, at, a + (long * q) / 6, a + (long * (q + 1)) / 6); g.stroke(); }
   }
 });
-// The inside of a sun: threads of fire that wind out of a white core and go dark before they reach the edge.
-const fire = (color, core) => once(`fire ${color}`, 960, 960, (g) => {
-  const R = 480, f = g.createRadialGradient(R, R, 0, R, R, R * 0.5);
-  f.addColorStop(0, core); f.addColorStop(0.16, core); f.addColorStop(0.3, `${color}c0`); f.addColorStop(0.6, `${color}38`); f.addColorStop(1, `${color}00`);
-  g.fillStyle = f; g.fillRect(0, 0, R * 2, R * 2); g.lineCap = 'round';
-  for (let i = 0; i < 260; i++) {
-    const from = 0.06 + 0.5 * hash(i + 0.2) ** 1.3, long = 0.25 + 0.45 * hash(i + 0.5), a = TAU * hash(i + 0.8), wind = 0.7 + 1.5 * hash(i + 0.35), wide = 2 + 7 * hash(i + 0.65), N = 26;
-    let ox = 0, oy = 0;
-    for (let q = 0; q <= N; q++) {
-      const far = Math.min(0.96, from + (long * q) / N), b = a + wind * 1.5 * Math.log(1 + 3 * far) + 0.07 * Math.sin(q * 0.32 + i), px = R + Math.cos(b) * far * R, py = R + Math.sin(b) * far * R;
-      if (q) { g.strokeStyle = far < 0.3 ? core : color; g.globalAlpha = Math.sin((Math.PI * q) / (N + 1)) * clamp((0.95 - far) * 1.5) * (0.35 + 0.65 * hash(i + 0.95)); g.lineWidth = wide * (1 - (0.7 * q) / N); g.beginPath(); g.moveTo(ox, oy); g.lineTo(px, py); g.stroke(); }
-      ox = px; oy = py;
-    }
-  }
-});
-// The other sun, with a dark world in front of it: only the fire that reaches out past the edge is left.
+// A sun with a dark world in front of it: only the fire that reaches out past the edge is left.
 const REACH = 1.8; // how far, against the edge
 const corona = (color, core) => once(`corona ${color}`, 960, 960, (g) => {
   const R = 480 / REACH; g.lineCap = 'round';
@@ -341,7 +326,7 @@ const BODIES = {
     }
     g.globalAlpha = 1;
   },
-  orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // a sun so near that it does not fit
+  orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // an eclipse, so near that it does not fit
     const heat = clamp(links / 6), m = g.getTransform(), ray = beam(glow);
     edge(g, x, y, r, glow, 0.7 + 0.3 * lit + 0.3 * flash);
     // Its flares stand in groups. They are short until a combo feeds them, and every hit throws them out.
@@ -353,12 +338,11 @@ const BODIES = {
       lance(g, ray, 0, long, size);
     }
     g.setTransform(m); g.globalAlpha = 1;
-    // Black at its edge, like the ball, with a burning core that turns.
-    const a = time * (taste.eclipse ? 0.03 : 0.12) + spin * (taste.eclipse ? 0.08 : 0.3), c = Math.cos(a), n = Math.sin(a), i = HEAT.indexOf(lamp(glow)), out = taste.eclipse ? r * REACH * (1 + 0.06 * heat + 0.05 * flash + 0.3 * push) : r;
-    if (!taste.eclipse) { disc(g, x, y, r, body); halo(g, x, y, r * 0.8, glow, 0.35 + 0.2 * heat + 0.3 * flash); }
+    // Its fire sweeps round behind the dark world, further out with every hit.
+    const a = time * 0.03 + spin * 0.08, c = Math.cos(a), n = Math.sin(a), i = HEAT.indexOf(lamp(glow)), out = r * REACH * (1 + 0.06 * heat + 0.05 * flash + 0.3 * push);
     g.globalAlpha = 0.75 + 0.25 * Math.max(heat, flash); g.setTransform(m.a * c, m.a * n, -m.a * n, m.a * c, m.a * x, m.a * y);
-    g.drawImage((taste.eclipse ? corona : fire)(lamp(glow), i < 0 ? '#ffffff' : CORE[i]), -out, -out, out * 2, out * 2); g.setTransform(m);
-    if (taste.eclipse) disc(g, x, y, r, '#000');
+    g.drawImage(corona(lamp(glow), i < 0 ? '#ffffff' : CORE[i]), -out, -out, out * 2, out * 2); g.setTransform(m);
+    disc(g, x, y, r, '#000');
     g.globalAlpha = 1; g.strokeStyle = i < 0 ? '#ffffff' : CORE[i]; g.lineWidth = 1.8 + 2.5 * flash; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
     // Round and round it go the paths of two others, each with its own small world.
     g.lineWidth = 1.2;
@@ -425,7 +409,7 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   grey = gone;
   const kind = worldOf(land), side = Math.min(w, h);
   if (kind !== world) { swapped = world ? 0 : 9; world = kind; }
-  if (kind === 'orbit' || kind === 'meteor') for (const [i, c] of [COLD, ...HEAT].entries()) if (swapped < 3 + i && swapped + dt >= 3 + i) { const core = i ? CORE[i - 1] : '#ffffff'; if (kind === 'meteor') { fire(c, core); corona(c, core); } else { whirlpool(c, core); bent(c, core); } } // the next world's light, one colour at a time, well before it is needed
+  if (kind === 'orbit' || kind === 'meteor') for (const [i, c] of [COLD, ...HEAT].entries()) if (swapped < 3 + i && swapped + dt >= 3 + i) { const core = i ? CORE[i - 1] : '#ffffff'; if (kind === 'meteor') corona(c, core); else { whirlpool(c, core); bent(c, core); } } // the next world's light, one colour at a time, well before it is needed
   swapped += dt;
   turn(dt, combo, flat);
   // What hardly moves is painted small, only when its colours change, and copied once.
