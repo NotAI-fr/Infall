@@ -7,6 +7,8 @@ import { ZONES, GRID, BLEND } from './land.js';
 import { mood, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
+import * as show from './show.js';
+import * as dive from './dive.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -28,7 +30,19 @@ const WHITE = '#fff';
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d', { alpha: false });
 let w = 0, h = 0; // size in CSS pixels
-let detail = Math.min(2, window.devicePixelRatio || 1);
+const FULL = Math.min(2, window.devicePixelRatio || 1);
+let detail = FULL, kept = FULL; // kept: what this phone can play in
+// Words and signs have a layer of their own, always as sharp as the screen.
+const paper = document.getElementById('ink'), ink = paper.getContext('2d');
+let sharp = 1, inked = true;
+function clean(uses) { // before each picture. uses: whether something will be written
+  if (inked) { ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, paper.width, paper.height); }
+  if (inked !== uses) paper.style.display = uses ? '' : 'none'; // even empty it would cost time in every picture
+  inked = uses;
+  if (uses) { ink.setTransform(sharp, 0, 0, sharp, 0, 0); ink.globalAlpha = 1; }
+}
+// The start has little to draw, so it is always in full detail.
+export function still(yes) { const want = yes ? FULL : kept; if (want !== detail) { detail = want; resize(); } }
 
 // An earned look replaces the background, the land and the trail, and gives the
 // colours of all the rest. null is the plain look, drawn here.
@@ -99,13 +113,16 @@ export function resize() {
   h = canvas.clientHeight;
   canvas.width = Math.round(w * detail);
   canvas.height = Math.round(h * detail);
+  sharp = Math.min(3, window.devicePixelRatio || 1);
+  if (paper.width !== Math.round(w * sharp) || paper.height !== Math.round(h * sharp)) { paper.width = Math.round(w * sharp); paper.height = Math.round(h * sharp); }
   lookKey = '';
 }
 
 // Fewer pixels when the phone cannot keep up. Returns false at the minimum.
 export function lowerDetail() {
-  if (detail <= 1) return false;
-  detail = Math.max(1, detail * 0.75);
+  const least = Math.min(FULL, Math.max(1, FULL * 0.6));
+  if (detail <= least) return false;
+  detail = kept = Math.max(least, detail * 0.8);
   resize();
   return true;
 }
@@ -218,7 +235,7 @@ export function snap(run) { // the rope tears, no way back
 // Through the ground, called while the old land is still on the canvas. The
 // pieces fly up, because the ball falls away from them.
 export function smash(run, strength) {
-  shatter(canvas, w, h, ballX, ballY, scene ? scene.light : CHARGE, true);
+  show.dig(run, strength, color, scene ? scene.light : CHARGE, scene ? scene.core : WHITE);
   breakOpen(run, strength);
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
@@ -268,7 +285,25 @@ const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Mat
 const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
 const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
+// The start, before there is a run to draw.
+export function drawDive(dt, best) {
+  g.setTransform(detail, 0, 0, detail, 0, 0);
+  clean(true);
+  const at = dive.paintBack(g, w, h, dt), [x, y] = dive.carry(dt), k = 0.2, r = Math.min(24, w * 0.05);
+  wake(dive.ball, x, y, dt, true);
+  drawBall(g, { run: dive.ball, x, y, bx: at.x, by: at.y, r, dt, playing: true, sx: (wx) => (wx - x) * k + at.x, sy: (wy) => at.y - (wy - y) * k, flash: 0 });
+  dive.paintFront(g, ink, w, h, best);
+  show.drawEnd(g, ink, canvas, w, h, dt);
+}
+export function resetDive() { resetBall(); }
+
 export function draw(run, x, y, dt, state, best) {
+  clean(show.speaks());
+  if (show.ended()) { // the picture stands still behind the end
+    g.setTransform(detail, 0, 0, detail, 0, 0);
+    show.drawEnd(g, ink, canvas, w, h, dt);
+    return;
+  }
   const f = run.feel;
   const course = run.land;
   clock += dt;
@@ -308,7 +343,8 @@ export function draw(run, x, y, dt, state, best) {
 
   beyond = Math.max(0, Math.min(1, beyond + (run.stage > 3 ? dt : -dt) / 0.6));
   const open = beyond * beyond * (3 - 2 * beyond); // exactly 0 in every other stage
-  const k = Math.min(w / zoom, h / 2500) / (1 + 0.07 * open) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
+  const seat = show.intro(), settle = seat * seat * (3 - 2 * seat);
+  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500) / (1 + 0.07 * open) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
   fear += (run.danger - fear) * ease(4);
   if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
   // The ball moves over a little to show what is behind it.
@@ -317,12 +353,13 @@ export function draw(run, x, y, dt, state, best) {
   const lunge = f.ballAt - 0.07 * open + 0.07 * fear + ahead * (1 - 0.5 * near);
   const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
   catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) - catchUp) * ease(10);
-  const left = x - (w / k) * (lunge - catchUp);
+  const left = x - (w / k) * ((lunge - catchUp) * (1 - settle) + 0.5 * settle);
   const right = left + w / k;
   seen.wide = w / k;
   seen.ahead = (right - x) / Math.max(300, run.dash);
   seen.right = right;
-  const base = h * (0.74 - Math.max(0.14 * brink, 0.3 * slant)) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0);
+  const calm = h * 0.47 + (y) * k; // while it waits, the ball hangs in the middle
+  const base = calm * settle + (1 - settle) * (h * (0.74 - Math.max(0.14 * brink, 0.3 * slant)) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0));
   seen.low = (base - h) / k;
   const sx = (wx) => (wx - left) * k;
   const sy = (wy) => base - wy * k;
@@ -344,11 +381,13 @@ export function draw(run, x, y, dt, state, best) {
       stars = scene.night;
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
-    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined });
+    drawBackdrop(g, { w, h, bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined });
   }
 
+  if (state === 'play') show.pace(dt);
+  show.soften(g, canvas, w, h);
   // High line, following the land.
-  if (!course.ceiling) {
+  if (!course.ceiling && seat < 1) {
     g.strokeStyle = WHITE;
     g.globalAlpha = 0.55;
     g.lineWidth = 1.5;
@@ -377,6 +416,9 @@ export function draw(run, x, y, dt, state, best) {
 
   const bx = sx(x);
   const by = sy(y);
+  show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy });
+  show.drain(g, w, h);
+  show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
   if (look) paintTrail(g, look);
   drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
@@ -390,9 +432,11 @@ export function draw(run, x, y, dt, state, best) {
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
 
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
-  if (f.spot && state !== 'dead') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
+  if (f.spot && state !== 'dead' && state !== 'ready') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
 
   drawText(run, state, best);
+  dive.paintOut(g, w, h, dt);
+  show.drawEnd(g, ink, canvas, w, h, dt);
 }
 
 // The next floor, seen from below: a crust of land. Its edge lights up with
@@ -752,22 +796,8 @@ function drawBits(run, dt, state, k, sx, sy) {
 function drawText(run, state, best) {
   g.textAlign = 'center';
   if (state === 'play') return; // nothing written over the game: it shows in the ball, land, light and sound
+  if (state !== 'paused') return; // show.js draws the start and the end
   g.fillStyle = WHITE;
-  g.font = '700 40px system-ui, sans-serif';
-  g.fillText(run.score, w / 2, 118); // below the choices at the top
-  g.font = '500 17px system-ui, sans-serif';
-  const row = h * 0.88;
-  if (state === 'ready') {
-    const tip = run.feel.spot ? 'Tap as you land to skip. From high up: hold, let go, tap' : run.feel.steep ? 'Lit grass: tap as you touch it. Bare rock: hold and swing' : run.feel.skip ? 'Hold as you touch the lit grass to skip off it' : 'The later you hold, the faster you get';
-    g.fillText('Hold to swing', w / 2, row - 12);
-    g.font = '500 15px system-ui, sans-serif';
-    g.fillText(tip, w / 2, row + 12, w - 24);
-    if (run.feel.lands) g.fillText('When the cracks burn bright: hold from high up, don’t let go', w / 2, row + 36, w - 24);
-  }
-  if (state === 'paused') g.fillText('Hold to continue', w / 2, row);
-  if (state === 'dead') {
-    g.fillText('Tap to go again', w / 2, row);
-    if (run.mostSkips > 1) g.fillText(`${run.mostSkips} skips in a row`, w / 2, row - 28);
-  }
-  if (best && state !== 'paused') g.fillText(`Best ${best}`, w / 2, 144);
+  g.font = '600 18px system-ui, sans-serif';
+  g.fillText('Hold to continue', w / 2, h * 0.88);
 }

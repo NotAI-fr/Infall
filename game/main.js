@@ -5,8 +5,11 @@ import { setupPanel } from './panel.js';
 import { setupChoice } from './choice.js';
 import { Wardrobe } from './looks/index.js';
 import { setupPicker } from './looks/picker.js';
+import { setupUpdate } from './update.js';
 import * as scene from './draw.js';
 import * as plain from './plain.js';
+import * as show from './show.js';
+import * as dive from './dive.js';
 import * as sound from './sound.js';
 
 let view = scene; // or the bare one
@@ -33,10 +36,19 @@ let slow = 0; // seconds of slow motion left, after breaking through
 let beat = 0; // seconds to the next beat of the chaser
 let slowFrames = 0;
 let frames = 0;
+let down = false; // a thumb or the space bar
+let kept = null; // a touch from while time was slow, until the ball can use it
+let letGo = 0; // when a kept tap ends, in the time of the run
+let power = 0; // how hard the start was driven
+let top = Number(load('swing.top')) || 1; // the hottest stage so far: the ball waits in its colour
+show.remember(JSON.parse(load('swing.known.1') || '[]'), (list) => store('swing.known.1', JSON.stringify(list)));
 
+const LANDS = { shelves: 'Gentle climbs. Good for quick skips.', steps: 'Big drops. Good for throws.', basins: 'Deep bowls. Good for low swings.' };
 const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;
+  power = 0; kept = null; letGo = 0;
+  show.fresh(); show.clearNotes();
   view.resetView(run);
   spare = slow = beat = 0;
   oldX = run.x;
@@ -57,7 +69,7 @@ function tick(now) {
 
   if (state === 'play') {
     slow = Math.max(0, slow - dt);
-    spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1);
+    spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1) * show.pass(dt, run, down);
     beat -= dt;
     if (run.danger > 0.1 && beat <= 0) {
       sound.near(run.danger);
@@ -66,25 +78,38 @@ function tick(now) {
     while (spare >= STEP && !run.dead) {
       oldX = run.x;
       oldY = run.y;
+      hand();
       run.step();
       spare -= STEP;
     }
     if (!feel.plain) wardrobe.check(run);
+    if (run.stage > top) { top = run.stage; store('swing.top', top); }
+    if (show.diving() && run.hooked && run.vy > 0) show.touched(); // held on: the swing carries it in
+    show.note(run);
     if (run.dead) crashed();
     else sound.live(run);
 
-    frames++;
-    if (gap > 22) slowFrames++;
+    if (!show.speaks()) frames++;
+    if (gap > 22 && !show.speaks()) slowFrames++;
     if (frames === 120) {
       if (slowFrames > 30) view.lowerDetail();
       frames = slowFrames = 0;
     }
   } else settle -= dt;
+  if (!feel.plain && (state === 'ready' || state === 'dive')) { // above the clouds
+    const through = state === 'dive' ? dive.step(dt, down) : null;
+    if (through === null) {
+      view.drawDive(dt, best);
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    begin(through);
+  }
 
   // Draw between the last two physics steps, so motion is even at any frame rate.
   const part = run.dead ? 1 : spare / STEP;
   view.draw(run, oldX + (run.x - oldX) * part, oldY + (run.y - oldY) * part, dt, state, best);
-  if (state === 'play' || settle > 0) frame = requestAnimationFrame(tick);
+  if (state === 'play' || settle > 0 || (state === 'dead' && !feel.plain && !show.settled())) frame = requestAnimationFrame(tick);
 }
 
 // What the run reports, turned into sound, vibration and pictures.
@@ -93,6 +118,8 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   if (event === 'snap') slow = 0.22; // time hangs between the tear and the smash
   if (event === 'smash') slow = 0.12;
   const { combo } = run;
+  if (event === 'charged') show.say({ id: 'charged', once: true, title: 'Break through', line: 'Hold from high up. Don’t let go.', icon: 'through' });
+  if (event === 'ignite' && run.stage === 4) show.say({ id: 'awake', once: true, title: 'Awake', line: 'The fastest you can be. A miss ends it.', icon: 'awake' });
   if (event === 'good') {
     view.glint(run, strength);
     sound.good(strength);
@@ -102,6 +129,11 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   } else if (event !== 'crash') {
     view[event]?.(run, strength);
     sound[event](strength);
+  }
+  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land; show.say({ id: `land ${name}`, title: name[0].toUpperCase() + name.slice(1), over: `Land ${run.depth}`, line: LANDS[name], icon: 'land', now: event === 'smash' }); });
+  if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing
+    if (event === 'skip' && run.combo) { run.combo.sum += 1 + 2 * power; }
+    if (event === 'tumble' || event === 'scrape') queueMicrotask(() => dive.mend(run));
   }
   if (heardOf?.hit) {
     scene.link?.(run, heardOf.hit);
@@ -118,27 +150,78 @@ function crashed() {
   settle = 0.5;
   view.jolt(12);
   sound.crash();
+  if (!feel.plain) show.finish(run, Math.max(best, run.score), run.score > best && best > 0);
   if (run.score > best) {
     best = run.score;
     store(`swing.best.13.${version}`, best);
   }
 }
 
+function begin(much) { // out of the clouds, into the game
+  power = much;
+  dive.through();
+  view.still?.(false);
+  view.resetView(run);
+  dive.enter(run, much, down);
+  oldX = run.x; oldY = run.y;
+  show.land();
+  state = 'play';
+}
+function leap(again) { // from a touch to the clouds
+  view.still?.(true);
+  view.resetDive();
+  dive.drop(again);
+  state = 'dive';
+  between(false);
+  sound.hurl(0.6);
+  wakeLoop();
+}
+
+// Touches made while time is slow cannot be timed, so they wait here. A tap skips at
+// the next landing, a hold that lasts begins once time runs again.
+function hand() {
+  if (letGo && run.time >= letGo) { letGo = 0; if (!down) run.release(); }
+  if (!kept || run.held) return;
+  const use = () => { run.press(); if (kept.up) letGo = run.time + 0.05; kept = null; };
+  if (!kept.closing && (run.skid > 0 || (run.vy < 0 && run.height < 900 && run.landing(0.03)?.time < 0.014))) return use();
+  if (!kept.up && performance.now() - kept.at > 110 && show.speed() > 0.6) return use();
+  if (kept.up && show.since() > 1.5) kept = null;
+}
+
 function pause() {
+  if (state === 'dive') { thumb = null; down = false; }
   if (state !== 'play') return;
   state = 'paused';
   between(true);
-  thumb = null;
+  thumb = kept = null;
+  down = false;
   run.release();
   sound.quiet();
   wakeLoop();
 }
 
+function lift() {
+  if (kept) { if (kept.closing) kept = null; else kept.up = true; } else if (!letGo && (run.held || state === 'play')) run.release();
+}
+
 function press() {
+  const said = state === 'play' ? show.touch() : '';
+  if (said === 'early') return;
+  if (said) { // the tap that closes it does nothing else, unless you keep holding
+    if (said === 'close') run.bare = false; // coming back cannot be what ends the run
+    kept = { at: performance.now(), closing: said === 'close', up: false };
+    return;
+  }
+  kept = null; letGo = 0;
   if (state === 'dead') {
     if (settle > 0.25) return; // a press meant for the lost run
     fresh();
+    show.again();
+    if (!feel.plain) return leap(true);
+    state = 'play';
   }
+  if (state === 'ready' && !feel.plain) return leap(false);
+  if (state === 'dive') return;
   state = 'play';
   between(false);
   run.press();
@@ -147,6 +230,7 @@ function press() {
 
 const useTuning = setupPanel(feel, () => redraw(), () => adapt());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
+const update = setupUpdate(() => state === 'ready' || state === 'dead', () => state === 'ready');
 // A switch may have changed the view, or the land that is still to come.
 function adapt() {
   if (!run) return;
@@ -168,17 +252,21 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   useTuning(name);
   state = 'ready';
   fresh();
+  show.wait();
+  dive.hang(feel, top); view.still?.(true);
+  view.resetDive?.();
   adapt();
   redraw();
   between(true);
 });
-function between(yes) { choice.show(yes); picker.show(yes && !feel.plain); } // the bare view has no looks
+function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain); update.show(yes && state === 'ready'); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.wake();
   if (thumb !== null) return;
   thumb = e.pointerId;
+  down = true;
   press();
 });
 for (const type of ['pointerup', 'pointercancel']) {
@@ -186,7 +274,8 @@ for (const type of ['pointerup', 'pointercancel']) {
     sound.wake();
     if (e.pointerId !== thumb) return;
     thumb = null;
-    run.release();
+    down = false;
+    lift();
   });
 }
 window.addEventListener('keydown', (e) => {
@@ -194,9 +283,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || e.repeat || e.target.tagName === 'BUTTON') return;
   e.preventDefault();
   sound.wake();
+  down = true;
   press();
 });
-window.addEventListener('keyup', (e) => { if (e.code === 'Space') run.release(); });
+window.addEventListener('keyup', (e) => { if (e.code === 'Space') { down = false; lift(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
