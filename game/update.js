@@ -14,11 +14,12 @@ export function setupUpdate(idle, waiting) {
   const tell = (key, what) => fetch(`${key}/${what}`, { method: 'POST' }).then((r) => { if (!r.ok) throw new Error(what); });
 
   async function follow(facts) { // until there is nothing left to wait for
+    let mine = false; // whether this page put the new one in place. The program goes on saying "done" to the new page too
     for (;; facts = await ask()) {
       const { key, state, part } = facts;
       if (state === 'loading' || state === 'loaded') say(`Updating ${Math.floor(part * 100)}%`);
-      if (state === 'loaded' && idle()) await tell(key, 'apply'); // never into a run
-      else if (state === 'done') { say(''); if (waiting()) location.reload(); return; } // else the next start is the new one
+      if (state === 'loaded' && idle()) { await tell(key, 'apply'); mine = true; } // never into a run
+      else if (state === 'done') { say(''); if (mine && waiting()) location.reload(); return; } // else the next start is the new one
       else if (state === 'ready' || state === 'failed') return say(state === 'ready' ? 'Update' : 'Update failed, try again');
       else if (state === 'none') return say('');
       await wait(250);

@@ -35,7 +35,7 @@ async function open(program, ...words) {
   line.addEventListener('message', ({ data }) => { const m = JSON.parse(data); answers.get(m.id)?.(m.result); });
   let id = 0;
   const send = (method, params = {}) => new Promise((ok) => { answers.set(++id, ok); line.send(JSON.stringify({ id, method, params })); });
-  const ask = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  const ask = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }))?.result?.value;
   const until = async (expression, what) => {
     for (let i = 0; i < 80; i++) { if (await ask(expression)) return; await wait(250); }
     assert.fail(what);
@@ -142,7 +142,9 @@ await w.ask(tap);
 await w.until("!window.old && window.swing?.state === 'ready'", 'the new one starts');
 assert.ok(same(installed, join(resolve(folder), 'Play Infall' + (windows ? '.exe' : ''))), 'the program is the new one');
 assert.equal(await w.ask(best), '777', 'with the score');
+await w.ask('window.fresh = true');
 await wait(1500);
+assert.ok(await w.ask('window.fresh'), 'and it loads only once');
 assert.equal(await w.ask(label), '', 'and nothing more to update');
 await w.close();
 w = await open(installed);
@@ -161,6 +163,9 @@ await w.until(`${label} === 'Update'`, 'the first one with a button finds the up
 await w.ask('window.old = true');
 await w.ask(tap);
 await w.until("!window.old && window.swing?.state === 'ready'", 'and starts the new one');
+await w.ask('window.fresh = true');
+await wait(1500);
+assert.ok(await w.ask('window.fresh'), 'once');
 await w.close();
 assert.ok(same(is, resolve(folder, 'Play Infall' + (windows ? '.exe' : ''))), 'which is installed under the new name');
 w = await open(is);

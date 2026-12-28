@@ -4,6 +4,7 @@
 
 - Everything carries the name Infall now: the downloads, Play Infall and Install Infall, the folders on your computer and the command, `infall`.
 - The Update button of older versions still works. On a computer it moves your best score and settings along and clears away what the old version put there. A shortcut you pinned yourself has to be pinned again.
+- On a computer, the start screen no longer flickers after an update until you start a run or close the game.
 - The game itself is the same as in 0.62.0.
 
 ## 0.62.0 - 2026-12-28
