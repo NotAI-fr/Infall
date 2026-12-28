@@ -161,10 +161,11 @@ export function carry(dt) {
 export function enter(run, power, held) {
   const at = 2400, f = run.feel;
   run.x = 0; run.opening = false;
-  run.y = Math.max(run.land.ground(0), run.land.ground(at)) + 3300;
+  run.y = Math.max(run.land.ground(0), run.land.ground(at)) + (f.near?.open?.from ?? 3300);
   run.pace = 0.5 + 0.35 * power; run.stage = 1; run.bare = false;
   run.vx = 2800; run.vy = -(2300 + 700 * power);
   run.first = run.threw = run.slung = true; run.peak = run.y;
+  run.coming = Boolean(f.near?.open); // so there is time to see the land and time the first skip
   run.held = run.hooked = false;
   if (held) run.press(); // still holding: the throw goes on
   return f;

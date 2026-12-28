@@ -1835,6 +1835,51 @@ test('close: it plays like Endless: mixing moves wins, and drumming on the scree
   assert.ok(Math.abs(mixed / pace('Endless', MOVES.mixed) - 1) < 0.1);
 });
 
+// Loose: Close, where a landing that looks right never costs speed
+
+// One press this long before the touch, held this long, from falls in simulated play: share that ends as `good`.
+const landings = (name, lead, held, good) => {
+  const f = numbers(name), copy = (r) => Object.assign(Object.create(Run.prototype), r, { swing: { ...r.swing }, apart: [...r.apart], combo: null, tell: null });
+  let n = 0, fine = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    let ready = true;
+    play(f, seed, MOVES.mixed(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+      if (r.opening || r.hooked || r.held || r.skid > 0 || r.armed || r.bending) { ready = true; return; }
+      const time = ready && !r.first && r.landing(1.4)?.time;
+      ready = false;
+      if (!time || time < lead) return;
+      const run = copy(r), at = r.time + time - lead, events = [];
+      run.tell = (event) => events.push(event);
+      while (run.time < at) run.step();
+      run.press();
+      while (run.time < at + held) run.step();
+      run.release();
+      while (run.time < at + lead + 0.15) run.step();
+      n++;
+      fine += good(events);
+    } });
+  }
+  assert.ok(n > 60, String(n));
+  return fine / n;
+};
+
+test('loose: a skip stays a skip when the thumb is slow to let go', () => {
+  const kept = (events) => events.includes('skip') && !events.includes('slip');
+  assert.ok(landings('Close', 0.05, 0.4, kept) < 0.4);
+  assert.ok(landings('Loose', 0.05, 0.4, kept) > 0.95);
+});
+
+test('loose: an early tap also skips right after a throw or another skip', () => {
+  const skips = (events) => events.includes('skip');
+  assert.ok(landings('Close', 0.26, 0.08, skips) < 0.85);
+  assert.ok(landings('Loose', 0.26, 0.08, skips) > 0.95);
+});
+
+test('loose: never letting go still costs, and drumming on the screen does not pay', () => {
+  const pace = (name, thumb) => { let x = 0, time = 0; for (let seed = 1; seed <= 6; seed++) { const r = play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 40 }); x += r.x; time += r.time; } return x / time; };
+  for (const name of ['mashing', 'quick taps', 'never lets go', 'holds right through']) assert.ok(pace('Loose', SLOPPY[name]) < 1.05 * pace('Close', SLOPPY[name]), name);
+});
+
 test('mirrors: every low swing in a row pays more, and the lower it is, the more', () => {
   let last = 0;
   for (let n = 1; n <= 7; n++) {

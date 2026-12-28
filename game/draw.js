@@ -73,6 +73,7 @@ let picked = null; // it waits while the version has a look of its own
 export const setLook = (l) => { picked = l; wear(l); };
 const wear = (l) => { look = l; lookKey = ''; choose(); };
 
+let falls = 0; // 1 in the first fall of a run, when the view opens to show the land in time
 let zoom = 2000; // world units across the screen
 let beyond = 0; // 0 to 1: the stage beyond blue, where the land comes so fast that the view opens up
 let slant = 0; // 0 to 1: how steeply the land falls away ahead
@@ -95,7 +96,7 @@ let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
-export const seen = { wide: 0, ahead: 0, right: 0, low: 0 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
+export const seen = { wide: 0, ahead: 0, right: 0, low: 0, tall: 2500 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
 let clock = 0;
 let leaning = 0; // the slope of the land here, eased: the hills lean with it
 let scene = null; // the colours that follow the ball, where they do
@@ -165,6 +166,7 @@ export function resetView(run, stage = 0) {
   shake = lift = dip = brink = fear = 0;
   clear();
   zoom = 2400;
+  falls = 1;
   beyond = 0;
   resetCharge();
   resetMood(stage);
@@ -366,6 +368,7 @@ function paint(run, x, y, dt, state, best) {
   const down = f.looksDown ? (course.levelAt(x) - course.levelAt(x + 0.6 * run.dash)) / (0.6 * run.dash) : 0;
   slant += (Math.min(1, Math.max(0, (down - 0.25) / 0.65)) - slant) * ease(4);
   zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 9 : 2.5);
+  falls += ((run.coming ? 1 : 0) - falls) * ease(run.coming ? 20 : 3);
   const angle = run.hooked ? run.angle : 0.5;
   const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
   near += (goal - near) * ease(goal > near ? 11 : 7);
@@ -377,7 +380,9 @@ function paint(run, x, y, dt, state, best) {
   punch *= Math.exp(-dt * 3.5);
   if (f.space && run.breaking && run.aim) punch += (-1.3 - punch) * ease(5); // drawn in with it
   const level = course.levelAt(x);
-  lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5 - lift) * ease(5);
+  const up = (y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5;
+  const least = Math.max(0, y - level - 0.6 * seen.tall); // only as high as it takes to keep the ball in the picture, so the land shows early
+  lift += (up + (Math.min(up, least) - up) * falls - lift) * ease(5 + 15 * falls);
   const pull = run.hooked && !run.diving ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
   dip += (pull * 45 + hit * 60 - dip) * ease(10);
   shake *= Math.exp(-dt * 12);
@@ -390,7 +395,7 @@ function paint(run, x, y, dt, state, best) {
   beyond = Math.max(0, Math.min(1, beyond + (run.stage > 3 ? dt : -dt) / 0.6));
   const open = beyond * beyond * (3 - 2 * beyond); // exactly 0 in every other stage
   const seat = show.intro(), settle = seat * seat * (3 - 2 * seat);
-  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500) / (1 + 0.07 * open) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
+  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500 / (1 + (f.near?.open?.view ?? 0) * falls)) / (1 + 0.07 * open) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
   fear += (run.danger - fear) * ease(4);
   if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
   // The ball moves over a little to show what is behind it.
@@ -402,6 +407,7 @@ function paint(run, x, y, dt, state, best) {
   const left = x - (w / k) * ((lunge - catchUp) * (1 - settle) + 0.5 * settle);
   const right = left + w / k;
   seen.wide = w / k;
+  seen.tall = h / k;
   seen.ahead = (right - x) / Math.max(300, run.dash);
   seen.right = right;
   const calm = h * 0.47 + (y) * k; // while it waits, the ball hangs in the middle

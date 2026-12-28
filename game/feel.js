@@ -205,7 +205,7 @@ export const FEEL = {
   // save: the share of the full rope that must still fit when it lets go of the land and swings you instead
   followMost: 1.5, // the most `near` turns a falling ball in one step, in degrees; the rope turns it up to about 3
   near: null, // close above the land. from, full: heights at which the fall starts to follow land that falls away, and fully does, so the ball never hovers over a crest
-  // tap: how early a quick tap still skips, in seconds, first: the same out of the clouds or through the ground, where you see the land late, slow: and how long a touch there may last and still be a tap, quick: how short it must be, let go before the bottom of its swing and past it, turn: how fast the path goes back down after one, in radians per second
+  // tap: how early a quick tap still skips, in seconds, first: the same out of the clouds or through the ground, where you see the land late, slow: and how long a touch there may last and still be a tap, quick: how short it must be, let go before the bottom of its swing and past it, open: the start of a run, from: how high above the land it begins, most: the fastest it falls, view: how much more the picture shows, loose: see Loose, and the pause between two taps in a row of skips, turn: how fast the path goes back down after one, in radians per second
   slingEarly: 0, // how early a tap counts after letting go on the way down
   charged: null, // charged.js: every: one climb in so many has it. kick, pace: speed and pace for the first skip, twice that for the second and so on up to most. miss: what a miss leaves of the pace on top of the usual
   looksDown: false, // draw.js: the view follows long steep slopes down, and keeps every drop in mind, not only the last one built
@@ -361,6 +361,7 @@ export function numbers(name, on = {}) {
 VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endless: true, lift: { per: 130, upTo: 1000 }, more: [1.5, 12] } };
 // Endless without the hover: the ball always comes down on land close below it, and a tap a little early skips instead of swinging.
 VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 }, space: true }; // drawn in the space look
+VERSIONS.Loose = { ...VERSIONS.Close, near: { ...VERSIONS.Close.near, loose: 0.12, open: { from: 5600, most: 5200, view: 0.7 } } }; // Close, where a skip stays one however slow the thumb, and an early tap counts right after a throw or another skip too
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
 VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };

@@ -104,6 +104,7 @@ export class Run {
     this.pressed = [-9, -18]; // when the last two holds began
     this.quiet = 9; // the longer pause between the last three
     this.dead = false;
+    this.coming = false; // the first fall of a run, which does not get ever faster
     this.armed = false; // held just before touching the land: a skip is coming
     this.skid = 0; // seconds left to hold after touching the land
     this.stage = 0; // of the fire, 0 to 3, or 4 with a long combo
@@ -369,7 +370,7 @@ export class Run {
     if (this.tapping && !this.falling) return; // on the way up the rope waits, so a tap too early does nothing
     if (this.hooked) return; // the opening swing
     // Only drumming on the screen is refused, never a tap soon after a swing.
-    const rested = this.slung || (this.feel.clean ? Math.max(...this.apart) > this.feel.tapRest : this.time - this.freeAt >= this.feel.skipRest);
+    const rested = this.slung || (this.feel.clean ? Math.max(...this.apart) > this.feel.tapRest : this.time - this.freeAt >= this.feel.skipRest || (this.feel.near?.loose && this.skips > 0 && this.time - this.freeAt >= this.feel.near.loose));
     if (this.skid > 0) {
       if (rested) this.skip();
     } else {
@@ -377,7 +378,7 @@ export class Run {
       // On steep land a rope that can still save you comes first.
       if (spot && !(spot.steep && this.late <= 1)) this.arm();
       else {
-        const tap = this.feel.near && rested && !this.slung && this.landing(this.feel.near.tap);
+        const tap = this.feel.near && rested && (!this.slung || this.feel.near.loose) && this.landing(this.feel.near.tap);
         if (this.feel.near) this.armed = false;
         this.hook();
         if (tap) { // let go at once and it was a tap
@@ -639,6 +640,7 @@ export class Run {
     if (f.heavy) return weight.touch(this);
     this.into = this.incidence;
     this.leap = this.first && Boolean(f.near);
+    this.coming = false;
     this.first = false;
     this.y = this.land.ground(this.x) + BALL;
     if (this.opening || !(f.skip || this.lifting || (f.graze && this.hooked))) return this.end();
@@ -899,7 +901,7 @@ export class Run {
       this.taps = 0;
       const land = Math.atan(this.slope(this.x + this.dash * 0.15));
       const past = (this.angle - land) * DEG;
-      if (past < f.cutWindow) {
+      if (past < f.cutWindow || (f.near?.loose && this.skipped)) {
         // A swing leaves low and flat, a skip pops up, and a throw spends its height.
         const thrown = this.skipped && this.kick > 1 && !this.leap;
         const pops = this.skipped && f.skipAngle && !(f.holds && this.time - this.heldAt > f.holds[1]); // held on, it leaves like the swing it is
@@ -1121,7 +1123,11 @@ export class Run {
         if (this.inBowl) this.throwUp();
         else if (f.ceiling) this.launch();
         else if (f.clean) this.judge(null);
-        else {
+        else if (f.near?.loose && this.skipped) { // it was a skip, and a slow thumb does not undo that: it leaves as if let go
+          this.hooked = true;
+          this.release();
+          this.held = true;
+        } else {
           this.rise(false);
           this.say('slip', 0.5);
         }
@@ -1144,6 +1150,7 @@ export class Run {
         const down = this.held ? 1 : Math.min(1, Math.max(0, -this.vy / (0.1 * this.pull)));
         this.vy -= this.pull * (1 + (f.fallWeight - 1) * down) * Math.min(1, (this.time - this.freeSince) / 0.08) * dt;
       } else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      if (this.coming) this.vy = Math.max(this.vy, -f.near.open.most);
       if (f.near) this.follow(dt);
       this.x += this.dash * dt;
       this.y += this.vy * dt;
