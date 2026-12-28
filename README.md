@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.webp" width="100%" alt="Swing: a glowing ball hangs from a rope under a black hole, high above the edge of a planet">
+<img src="docs/images/banner.webp" width="100%" alt="Infall: a glowing ball hangs from a rope under a black hole, high above the edge of a planet">
 
 ### A one-thumb game about speed, and wanting more of it.
 
@@ -72,7 +72,7 @@ Beyond blue, all colour drains away. Only a long combo gets you there.
 
 ## Break through the ground
 
-Clean links also charge the ball, and light rises in the ground beneath you. Once it is full, hold from high up and **don't let go**. The world bends, tears, and drops you into the next one with your speed intact.
+Clean links also charge the ball, and light rises in the ground beneath you. Once it is full, hold from high up and **don't let go**. The world bends, tears, and drops you into the next one with your speed intact. Keep holding, and the rope swings you clear of the new ground.
 
 <img src="docs/images/break.avif" width="100%" alt="The rope pulls the ball into the ground, which stretches and lets go, and a new world with a ringed planet opens below">
 
@@ -126,6 +126,8 @@ Every run ends as one line in the colours of your speed. Each step down is a wor
 
 No ads, no accounts, no internet needed to play. New versions install from inside the game. Everything is on the [latest release](https://github.com/NotAI-fr/Swing/releases/latest).
 
+Infall used to be called Swing. The downloads and the programs in them keep that name, so older versions can still update.
+
 | | Download | Then |
 | :-- | :-- | :-- |
 | **Android** 8 or newer | `.apk` | Open it on your phone or tablet |
@@ -154,7 +156,7 @@ To go further, every number behind the feel is in [`game/feel.js`](game/feel.js)
 
 The game uses no libraries. WebGL draws it, Web Audio plays it, and the Vibration API is what you feel.
 
-- [How Swing works](docs/development.md): the rules in full, every file, the sounds, and where the feel comes from
+- [How Infall works](docs/development.md): the rules in full, every file, the sounds, and where the feel comes from
 - [Install, build and share](docs/install.md): every way to run it, and to build your own app
 - [Changelog](CHANGELOG.md): what changed in each version
 

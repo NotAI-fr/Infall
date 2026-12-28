@@ -6,18 +6,18 @@
 
 Every [release](https://github.com/NotAI-fr/Swing/releases) has the ready game for Android (`.apk`), Windows (`.zip`) and Linux (`.tar.gz`), and the whole folder for changing things and building your own.
 
-On a PC, unpack the download. It has two programs:
+On a PC, unpack the download. It has two programs. They keep the name Swing, which Infall had before; in your menu it is called Infall.
 
 - Play Swing: just plays. It adds nothing to the computer but a small folder with the best score and settings.
 - Install Swing: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. The best score stays with every update.
 
-The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Swing settings and in the list of installed apps. In a terminal: `swing`, `swing settings`, `swing uninstall`, and `swing --fullscreen` or `--window`. The program is `~/.local/bin/swing`, or `%LOCALAPPDATA%\swing-game\Swing.exe`.
+The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Infall settings and in the list of installed apps. In a terminal: `swing`, `swing settings`, `swing uninstall`, and `swing --fullscreen` or `--window`. The program is `~/.local/bin/swing`, or `%LOCALAPPDATA%\swing-game\Swing.exe`.
 
 ## Updates
 
 When there is a newer release, an Update button is on the start screen, never during a run. It downloads inside the game.
 
-- Android then shows its install prompt. The first time it also asks to allow Swing to install apps.
+- Android then shows its install prompt. The first time it also asks to allow Infall to install apps.
 - On Windows and Linux the game replaces itself and starts again as the new one, wherever the program is.
 
 When it opens, the game asks GitHub for the newest release. It sends nothing about you or the device, and it does without when there is no internet. Versions before 0.57.0 have no button: install the new download over them, by hand.
@@ -28,7 +28,7 @@ The button only comes for the official game. An Android app signed with another 
 
 To change things, in the whole folder run `./install.sh`, or double-click `install.exe` on Windows. It asks where you want to play and does the rest. Nothing else has to be installed.
 
-- On this computer: installs Swing as above.
+- On this computer: installs Infall as above.
 - On an Android phone or tablet: makes the app, signs it, and gets it there by USB or over Wi-Fi.
 - On another computer: makes the two programs for Windows or Linux.
 - In a browser: serves the game to every device on the same Wi-Fi.
