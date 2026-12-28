@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- `Close`, a version on its own page: the ball no longer hovers over the tops of hills and climbs at high speed, and a quick tap a little too early still skips instead of becoming an accidental swing. The main game is unchanged.
+- `Close`, a version on its own page: the ball no longer hangs over land that falls away under it, so it touches when it looks like it will. A quick tap up to 0.32 seconds early skips instead of becoming an accidental swing, and at the first landing of a run or after breaking through up to half a second. A skip can no longer graze the ground as it leaves and count as a miss. The main game moves as before.
+- A focus message after breaking through never starts close to the landing any more, and a slightly slow tap while time is slow still counts as a tap. This is also in the main game.
 
 ## 0.57.1 - 2026-12-28
 

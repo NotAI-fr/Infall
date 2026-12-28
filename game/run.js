@@ -61,6 +61,8 @@ export class Run {
     this.opening = true; // the first rope holds itself to the bottom
     this.held = false;
     this.hooked = false;
+    this.first = false; // falling out of the clouds or through the ground: land you have not seen yet
+    this.leap = false; // the skip off that land pops up, however hard the fall, so the next landing leaves you time
     this.early = -9; // when a hold began that is a tap if it is let go at once,
     this.cameIn = 0; // and how steeply the ball came down on the land then
     this.cx = this.cy = this.rope = 0;
@@ -371,7 +373,7 @@ export class Run {
     if (this.skid > 0) {
       if (rested) this.skip();
     } else {
-      const spot = (rested || (promised && this.feel.near)) && this.landing(promised && this.feel.near ? this.feel.near.tap + 0.1 : this.slung ? this.feel.slingEarly : this.window.early);
+      const spot = (rested || (promised && this.feel.near)) && this.landing(this.soonest + (promised && this.feel.near ? 0.1 : 0));
       // On steep land a rope that can still save you comes first.
       if (spot && !(spot.steep && this.late <= 1)) this.arm();
       else {
@@ -384,6 +386,13 @@ export class Run {
         }
       }
     }
+  }
+
+  // How many seconds before the touch a press waits for it.
+  get soonest() {
+    const { near, slingEarly } = this.feel;
+    if (near && this.first) return near.first;
+    return near && this.armed ? near.tap : this.slung ? slingEarly : this.window.early;
   }
 
   get maybeTap() { return this.tapping && this.time - this.heldAt < this.feel.tapTime && !(this.deep && this.lowest >= 0); } // while held
@@ -629,10 +638,18 @@ export class Run {
     if (this.breaking) return deeper.smash(this);
     if (f.heavy) return weight.touch(this);
     this.into = this.incidence;
+    this.leap = this.first && Boolean(f.near);
+    this.first = false;
     this.y = this.land.ground(this.x) + BALL;
     if (this.opening || !(f.skip || this.lifting || (f.graze && this.hooked))) return this.end();
     if (this.armed) return this.skip();
     const land = Math.atan(this.slope(this.x)), s = this.speed;
+    if (f.near && !this.hooked && this.time < this.sure) { // still leaving after a skip: this is no second touch
+      const up = Math.max(Math.atan2(this.vy, this.vx), land);
+      this.vx = Math.cos(up) * s;
+      this.vy = Math.sin(up) * s;
+      return;
+    }
     if (this.lifting) { // a tap in time never touches down
       this.vx = Math.cos(land) * s;
       this.vy = Math.sin(land) * s;
@@ -884,10 +901,11 @@ export class Run {
       const past = (this.angle - land) * DEG;
       if (past < f.cutWindow) {
         // A swing leaves low and flat, a skip pops up, and a throw spends its height.
-        const thrown = this.skipped && this.kick > 1;
+        const thrown = this.skipped && this.kick > 1 && !this.leap;
         const pops = this.skipped && f.skipAngle && !(f.holds && this.time - this.heldAt > f.holds[1]); // held on, it leaves like the swing it is
         let up = land + (pops || (this.skipped && thrown) ? (thrown ? f.throwAngle : f.skipAngle) : f.cutAngle) / DEG;
         if (f.rises) up = Math.min(up, (f.climbs ? this.uphill * (pops ? f.climbs.skip : 1) : 0) + Math.asin(Math.min(1, Math.sqrt(2 * this.pull * f.rises[pops && !thrown ? 1 : 0]) / this.speed)));
+        if (f.near && this.skipped) up = Math.max(up, Math.atan(this.slope(this.x)) + f.throwAngle * (this.leap ? 2.5 : 1) / DEG); // never back into the land it just left
         this.bend(up);
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null, f.skipAngle && this.skipped && !thrown ? Math.max(this.pace, f.skipFull) : Infinity);
@@ -1070,7 +1088,7 @@ export class Run {
       return;
     }
     // Pressed for a skip but held on, with room left to swing: then it is a swing.
-    if (f.holds && this.armed && this.held && this.time - this.heldAt > f.holds[0] && this.height > BALL + 60 && this.late < 1) {
+    if (f.holds && this.armed && this.held && this.time - this.heldAt > (f.near && this.first ? f.near.slow : f.holds[0]) && this.height > BALL + 60 && this.late < 1) {
       this.armed = false;
       this.hook();
     }
@@ -1134,15 +1152,18 @@ export class Run {
   }
 
   // Over a crest the land falls away under a fast ball as quickly as the ball
-  // falls, so it hovers. Close above it, coming down, the path bends along with
-  // the land, and the touch comes when it would over even ground. It only turns,
-  // so it gives no speed, and it never acts on the way up or from high above.
+  // falls, or quicker, so it hangs. Close above it, once the ball falls, the path
+  // bends along with the land: coming down all the way, so the touch comes when it
+  // would over even ground, and otherwise just enough that it never hangs.
+  // It only turns, so it gives no speed, and it never acts while the ball rises.
   follow(dt) {
-    const { from, full } = this.feel.near, share = Math.min(1, (from - (this.height - BALL)) / (from - full));
-    if (share <= 0 || this.climb >= 0) return;
-    const away = Math.atan(this.slope(this.x)) - Math.atan(this.slope(this.x + this.dash * dt));
+    const { from, full, hang } = this.feel.near, share = Math.min(1, (from - (this.height - BALL)) / (from - full));
+    if (share <= 0 || this.vy >= 0) return;
+    const { speed, climb } = this;
+    let away = Math.atan(this.slope(this.x)) - Math.atan(this.slope(this.x + this.dash * dt));
+    if (climb >= 0) away -= (1 - hang) * this.pull * this.feel.fallWeight * dt / speed;
     if (away <= 0) return;
-    const { speed } = this, to = Math.atan2(this.vy, this.vx) - away * share;
+    const to = Math.atan2(this.vy, this.vx) - away * share;
     this.vx = Math.cos(to) * speed;
     this.vy = Math.sin(to) * speed;
   }
@@ -1156,6 +1177,7 @@ export class Run {
   bottom(speed) {
     const f = this.feel;
     this.lowest = Math.max(0, this.height);
+    this.first = false;
     if (f.throwFall) this.peak = 0;
     const low = Math.max(0, 1 - Math.max(0, this.lowest - BALL - 50) / (f.close - BALL - 50));
     this.edge = this.tight > 0 ? 0.4 + 0.6 * this.tight : 0.4 * low;
