@@ -93,8 +93,9 @@ function heave(px, layer) {
   let sum = 0;
   for (const v of waves) {
     if (v.age > LAST + 1) continue;
+    if (v.known !== v.age) { v.known = v.age; v.jump = 0.4 * blow(v.age, v.heavy, 0.016); } // the same all over the screen
     const far = Math.abs(px - v.from) / (TRAVEL * wide) + DEEPER * layer;
-    sum += v.high * (1.25 - 0.25 * v.heavy) * (0.4 * blow(v.age, v.heavy, 0.016) + 0.85 * blow(v.age - far, v.heavy, 0.03 + 0.03 * v.heavy));
+    sum += v.high * (1.25 - 0.25 * v.heavy) * (v.jump + 0.85 * blow(v.age - far, v.heavy, 0.03 + 0.03 * v.heavy));
   }
   return sum;
 }
@@ -103,24 +104,34 @@ export const sag = (px, h) => clamp(-heave(px, 0) * h * 0.5, -3, 60);
 
 const LAYERS = 5; // near hills, far hills, three edges in the sky
 const crest = Array.from({ length: LAYERS }, () => new Float32Array(260)), lit = new Float32Array(260);
+const low = new Float32Array(LAYERS + 1), counts = new Uint16Array(LAYERS + 1), starts = new Float32Array(LAYERS + 1); // of each layer: its lowest point, how many it has, and where the first lies. low[0]: the land's
 // One layer: at(px) is its resting edge, much: how strongly it takes a shock,
 // from: where its first point lies. Hills keep their points as they pass, so steep edges hold still.
-function layer(g, w, h, n, much, at, from = 0) {
+function shape(w, h, n, much, at, from = 0) {
   const y = crest[n - 1], roll = 0.0012 * h * combo * (1 - flat);
   let i = 0;
-  g.beginPath();
-  g.moveTo(from, h);
+  low[n] = 0;
   for (let px = from; ; px += STEP) {
     y[i] = at(px) - much * h * heave(px, n) - roll * Math.sin(px / 60 - time * 3 + n * 0.9);
-    g.lineTo(px, y[i++]);
+    low[n] = Math.max(low[n], y[i++]);
     if (px > w || i === y.length) break;
   }
-  g.lineTo(w + STEP, h);
+  counts[n] = i;
+  starts[n] = from;
+}
+// Paints it, down to where the one in front covers it everywhere: what nobody sees still costs a phone its time.
+function layer(g, h, n) {
+  const y = crest[n - 1], from = starts[n], many = counts[n], foot = Math.min(h, low[n - 1] + 2);
+  if (Math.min(...y.subarray(0, many)) > foot) return;
+  g.beginPath();
+  g.moveTo(from, foot);
+  for (let i = 0; i < many; i++) g.lineTo(from + i * STEP, Math.min(y[i], foot));
+  g.lineTo(from + (many - 1) * STEP, foot);
   g.fill();
-  return i;
 }
 // The front of the shock is a fold of light along each edge, thick where it is strongest.
-function fold(g, h, n, many, from = 0) {
+function fold(g, h, n) {
+  const many = counts[n], from = starts[n];
   const y = crest[n - 1];
   let most = 0;
   for (let i = 0; i < many; i++) {
@@ -151,7 +162,8 @@ function mix(a, b, t) { // two colours as rgb(), t rounded and remembered
 // mood: the colours follow the ball already, so there is no dark to add. tilt: the slope
 // of the land, which the hills lean with. swell: how much the sun has grown.
 // land: the name of the land, 'steps' or 'steps and shelves', or nothing for plain hills.
-export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills' }) {
+// foot: everything below this is behind the land.
+export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills' }) {
   wide = w; ballX = bx;
   time += dt;
   for (const v of waves) v.age += dt;
@@ -171,13 +183,18 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
 
   // The sky: broad layers with soft edges like far land.
   const tone = (t) => mix(color[0], color[1], t);
-  g.fillStyle = tone(0);
-  g.fillRect(0, 0, w, h);
-  let many = 0;
+  low[0] = foot;
   for (let i = 0; i < 3; i++) {
     const base = h * (0.17 + 0.145 * i) + lift * (0.05 + 0.03 * i), swing = h * 0.022 * (1 - flat), go = left * (0.004 + 0.004 * i);
+    shape(w, h, 5 - i, 0.42 + 0.12 * i, (px) => base + swing * (Math.sin((px + go) / 95 + i * 2) + 0.5 * Math.sin((px + go) / 41 + i)));
+  }
+  hill(2, 0.85, left * 0.02, 170, h * 0.66 + lift * 0.2, h * 0.17);
+  hill(1, 1, left * 0.075, 260, h * 0.77 + lift * 0.45, h * 0.16);
+  g.fillStyle = tone(0);
+  g.fillRect(0, 0, w, Math.min(h, low[5] + 2));
+  for (let i = 0; i < 3; i++) {
     g.fillStyle = tone(0.3 + 0.35 * i);
-    many = layer(g, w, h, 5 - i, 0.42 + 0.12 * i, (px) => base + swing * (Math.sin((px + go) / 95 + i * 2) + 0.5 * Math.sin((px + go) / 41 + i)));
+    layer(g, h, 5 - i);
   }
   if (stars > 0) {
     g.fillStyle = WHITE;
@@ -191,17 +208,17 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
   const x = w * sun[0];
   g.fillStyle = color[2];
   dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2] * (1 + swell));
-  if (!mood) dim();
+  if (!mood) dim(g);
 
   // From here on in front of the dark, with as much of it mixed in.
   const dark = dimming(), shade = (c) => (mood ? c : mix(c, dark.color, dark.much));
   g.fillStyle = color[2];
   g.globalAlpha = 0.4;
-  for (let n = 5; n > 2; n--) fold(g, h, n, many);
+  for (let n = 5; n > 2; n--) fold(g, h, n);
   g.globalAlpha = 1;
-  const hill = (n, much, shift, wave, base, size) => {
+  function hill(n, much, shift, wave, base, size) {
     const form = forms[n - 1], from = -(((shift % STEP) + STEP) % STEP), lean = tilt * much * (0.2 + 0.3 * ramp(form.hills));
-    many = layer(g, w, h, n, much, (px) => {
+    shape(w, h, n, much, (px) => {
       const p = (px + shift) / wave + 50;
       let v = 0;
       if (form.hills > 0) {
@@ -211,13 +228,13 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
       for (const name in FORMS) if (FORMS[name] && form[name] > 0) v += ramp(form[name]) * FORMS[name](p);
       return base - (px - bx) * lean - size * tall * v;
     }, from);
+  }
+  for (const n of [2, 1]) {
+    g.fillStyle = shade(color[5 - n]);
+    layer(g, h, n);
     g.fillStyle = color[2];
     g.globalAlpha = 0.75;
-    fold(g, h, n, many, from);
+    fold(g, h, n);
     g.globalAlpha = 1;
-  };
-  g.fillStyle = shade(color[3]);
-  hill(2, 0.85, left * 0.02, 170, h * 0.66 + lift * 0.2, h * 0.17);
-  g.fillStyle = shade(color[4]);
-  hill(1, 1, left * 0.075, 260, h * 0.77 + lift * 0.45, h * 0.16);
+  }
 }

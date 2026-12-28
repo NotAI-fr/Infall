@@ -18,9 +18,10 @@ export function land() { seat = 1; grey = 1; first = true; focus = null; queue.l
 export function touched() { const was = first; first = false; return was; } // whether this was the first landing: the colour comes with it
 export const diving = () => first;
 export function pace(dt) { if (seat) seat = Math.max(0, seat - dt / 0.6); if (!first && grey) grey = Math.max(0, grey - dt / 0.3); }
-// Takes the colour out of all that is drawn so far.
+export const greyness = () => Math.max(grey, strength() * (focus?.slow ? 0.95 : 0)); // how much colour is gone, 0 to 1
+// Takes the colour out of all that is drawn so far. Heavy: only for the looks, whose colours are not known here.
 export function drain(g, w, h) {
-  const much = Math.max(grey, strength() * (focus?.slow ? 0.95 : 0));
+  const much = greyness();
   if (much < 0.02) return;
   g.globalCompositeOperation = 'saturation'; g.globalAlpha = much; g.fillStyle = '#808080';
   g.fillRect(0, 0, w, h);
@@ -76,20 +77,34 @@ export function pass(real, run, down) {
 // What is behind the land goes out of focus: shrunk, and drawn back large.
 const small = document.createElement('canvas'), tiny = document.createElement('canvas');
 const pen = small.getContext('2d', { alpha: false }), pen2 = tiny.getContext('2d', { alpha: false });
-function shrink(canvas) {
+function fit(canvas) {
   const W = Math.ceil(canvas.width / 6), H = Math.ceil(canvas.height / 6);
   if (small.width !== W || small.height !== H) { small.width = W; small.height = H; tiny.width = Math.ceil(W / 1.8); tiny.height = Math.ceil(H / 1.8); }
   pen.imageSmoothingQuality = pen2.imageSmoothingQuality = 'medium';
-  pen.drawImage(canvas, 0, 0, W, H);
-  pen2.drawImage(small, 0, 0, tiny.width, tiny.height);
-  pen.drawImage(tiny, 0, 0, W, H);
 }
-export function soften(g, canvas, w, h) {
-  const much = strength() * (focus?.slow ? 1 : 0);
-  if (much < 0.02) return;
-  shrink(canvas);
+function smear() {
+  pen2.drawImage(small, 0, 0, tiny.width, tiny.height);
+  pen.drawImage(tiny, 0, 0, small.width, small.height);
+}
+function shrink(canvas) {
+  fit(canvas);
+  pen.drawImage(canvas, 0, 0, small.width, small.height);
+  smear();
+}
+export const blurred = () => { const much = strength() * (focus?.slow ? 1 : 0); return much < 0.02 ? 0 : much; };
+// What is behind the land goes soft. paint draws it, straight at the small size: to
+// copy the big picture in the middle of drawing it costs more than all of the rest.
+export function soften(g, w, h, much, canvas, paint) {
+  if (!much) return;
+  if (paint) {
+    fit(g.canvas);
+    pen.setTransform(small.width / w, 0, 0, small.height / h, 0, 0);
+    paint(pen);
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    smear();
+  } else shrink(canvas);
   g.globalAlpha = much;
-  g.imageSmoothingQuality = 'medium';
+  g.imageSmoothingQuality = 'low'; // enlarging looks the same in every quality
   g.drawImage(small, 0, 0, w, h);
   g.globalAlpha = 0.5 * much;
   g.fillStyle = DARK;
@@ -150,7 +165,7 @@ export function dig(run, hard, color, light, core) { // while the old land is st
   crust = { land: run.land, x: run.x, y: run.y, under: run.y - THICK, color: color[5], line: color[6], light, core, hard, hold: 0.09, path: [[run.x - run.dash * 0.05, run.y + 160]], out: 0, age: 0 };
 }
 const jag = (n) => 260 * (hash(n) - 0.5) + 190 * (hash(n * 0.37 + 5) - 0.5);
-export function drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
+export function drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone }) {
   if (!crust) return;
   const c = crust, step = 230;
   c.age += dt;
@@ -158,13 +173,14 @@ export function drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
   const n0 = Math.floor(left / step), n1 = Math.ceil(right / step), fromTop = sy(c.y - 100) > -400;
   c.land.build(right + 600);
   const under = () => { for (let n = n1; n >= n0; n--) g.lineTo(sx(n * step), sy(c.under + jag(n))); };
-  g.fillStyle = c.color;
+  const light = tone(c.light);
+  g.fillStyle = tone(c.color);
   g.beginPath();
   if (fromTop) for (let n = n0 * 3; n <= n1 * 3; n++) g.lineTo(sx((n * step) / 3), sy(c.land.ground((n * step) / 3)));
   else { g.moveTo(sx(n0 * step), -5); g.lineTo(sx(n1 * step), -5); }
   under();
   g.fill();
-  g.strokeStyle = c.line; // its layers, as you knew them from above
+  g.strokeStyle = tone(c.line); // its layers, as you knew them from above
   for (const [d, wide] of [[0.2, 26], [0.45, 20], [0.72, 14]]) {
     g.lineWidth = wide * k;
     g.beginPath();
@@ -187,15 +203,15 @@ export function drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy }) {
     g.fill();
   };
   const cool = clamp(1 - c.out / 1.1);
-  g.fillStyle = c.light; g.globalAlpha = 0.35 + 0.65 * cool; edge(1);
-  g.fillStyle = c.core; g.globalAlpha = 0.9 * cool; edge(0.5);
+  g.fillStyle = light; g.globalAlpha = 0.35 + 0.65 * cool; edge(1);
+  g.fillStyle = tone(c.core); g.globalAlpha = 0.9 * cool; edge(0.5);
   if (c.out) { // light falls out of it, after you
     const [mx, my] = p.at(-1), far = 2600 * outward(c.out * 2), beam = g.createLinearGradient(0, sy(my), 0, sy(my - far));
-    beam.addColorStop(0, c.light); beam.addColorStop(1, `${c.light}00`);
+    beam.addColorStop(0, light); beam.addColorStop(1, `${light}00`);
     g.fillStyle = beam; g.globalAlpha = 0.4 * cool;
     g.beginPath(); g.moveTo(sx(mx - 260), sy(my)); g.lineTo(sx(mx + 260), sy(my)); g.lineTo(sx(mx + 260 + far * 1.3), sy(my - far)); g.lineTo(sx(mx - 500 + far * 0.8), sy(my - far)); g.fill();
     // Its lower side breaks: a rim of light and cracks around the hole.
-    g.strokeStyle = c.light; g.lineWidth = 3; g.globalAlpha = cool;
+    g.strokeStyle = light; g.lineWidth = 3; g.globalAlpha = cool;
     g.beginPath();
     for (let i = 0; i < 7; i++) { const s = i % 2 ? 1 : -1, a = 300 + 900 * hash(i) * outward(c.out * 4); g.moveTo(sx(mx + s * 230), sy(my + 120 * hash(i))); g.lineTo(sx(mx + s * a), sy(my + 380 * hash(i + 4) + 60)); g.lineTo(sx(mx + s * a * 1.5), sy(my + 700 * hash(i + 8) + 90)); }
     g.stroke();

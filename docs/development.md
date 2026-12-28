@@ -87,6 +87,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/charge.js`: the light in the ground that shows the charge, the land splitting open and the fall into the next one
 - `game/ball.js`: the ball, its trail and the land it chars, in every view and look
 - `game/heat.js`: the colours of its light, stage by stage
+- `game/clock.js`: how much time each picture and each touch counts for. A single late picture counts for about two ordinary ones, so the ball never jumps ahead. A touch counts from the moment it was made
 - `game/main.js`, `game/panel.js`, `game/choice.js`: input and timing, sliders, choice between runs
 - `install.sh`, `wrap/`: the setup, and the shells it puts the game into
 - `sim/`: simulated thumbs, from exact to sloppy
@@ -100,6 +101,17 @@ Everything is in D major and on one pulse. Speed is a pulse of bowed strings and
 The sounds load in the background while the page opens. The game never waits for them. In the sliders, Wind is the sound of speed and Effects is everything you do.
 
 The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`), and cello, piano and bass drum from VSCO 2 Community Edition by Versilian Studios (npm `@minicut/music-samples-1` and `-2`). To change a sound, unpack those packages into the folders named at the top of `sound/dsp.py` and run `SOUNDS=<that folder> python3 sound/build.py` (needs numpy and ffmpeg).
+
+## Drawing on a weak phone
+
+Things that looked harmless and made the game stutter, so keep them out of a run:
+
+- a blend mode over the whole screen (`saturation` cost as much as ten full-screen fills). `pale()` in `game/mood.js` takes the colour out of the colours before they are used
+- copying the game's canvas while it is being drawn. What has to be blurred is painted small in the first place, `soften()` in `game/show.js`
+- changing the size of a canvas near a landing. It happens at the first touch, and in a run only on the way up
+- painting what is covered anyway. Each layer in `game/backdrop.js` ends where the one in front hides it
+
+The earned looks still use the first two in a focus, because their colours are not known to it.
 
 ## Commands (Node 22)
 
