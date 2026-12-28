@@ -337,6 +337,7 @@ function paintFar(star, full, color) {
   const key = `${color[0]}${color[1]}${Math.round(star * 24)} ${Math.round(full * 2)} ${grey > 0.5}`;
   if (key === farKey) return;
   farKey = key;
+  farSky.fresh = true; // painted again: a copy kept by the graphics chip is out of date
   if (farSky.width !== NW) { farSky.width = NW; farSky.height = NH; }
   const g = farSky.getContext('2d', { alpha: false }), low = clamp(Math.floor(star), 0, 4), part = star - low;
   g.globalAlpha = 1; g.fillStyle = color[0]; g.fillRect(0, 0, NW, NH);
