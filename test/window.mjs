@@ -167,7 +167,10 @@ await w.ask('window.fresh = true');
 await wait(1500);
 assert.ok(await w.ask('window.fresh'), 'once');
 await w.close();
-assert.ok(same(is, resolve(folder, 'Play Infall' + (windows ? '.exe' : ''))), 'which is installed under the new name');
+const sent = join(home, 'sent'); // the file that was offered. The one in folder may be packed again on this computer
+mkdirSync(sent);
+execFileSync(windows ? 'C:/Windows/System32/tar.exe' : 'tar', ['-xf', resolve(older, `bridge/Swing-9.9.9-${end}`), '-C', sent]);
+assert.ok(same(is, join(sent, 'Play Swing' + (windows ? '.exe' : ''))), 'which is installed under the new name');
 if (!windows) mkdirSync(under('.cache', 'swing-game', 'chromium'), { recursive: true }); // what most browsers leave
 w = await open(is);
 await w.playing();

@@ -103,10 +103,20 @@ if [ -f dist/old/first.apk ]; then
   [ "$(version $app)" = 0.0.2 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
   # Now the app with the new id is next to the old one, which it offers to remove.
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
-  sleep 5 # until the first picture is drawn, a touch can be lost
-  adb logcat -c
-  touch_text 'Remove the old version'; sleep 3
-  adb logcat -d | grep -iE 'uninstall|DELETE|ActivityTaskManager|AndroidRuntime|chromium' | tail -30 | cut -c1-300 # what Android made of it
+  asked=
+  for try in 1 2 3 4; do # a slow machine loses touches while it is still loading the page
+    sleep 8; adb logcat -c
+    touch_text 'Remove the old version'; echo "touched at $at"; sleep 5
+    adb logcat -d | grep -E 'ActivityTaskManager: START|FATAL|CONSOLE' | cut -c1-300 || true
+    adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
+    if grep -q 'text="OK"' seen.xml; then asked=yes; echo "Android asks after touch $try"; break; fi
+  done
+  if [ -z "$asked" ]; then # is it the game or Android?
+    grep -oE '(text|content-desc)="[^"]+"[^>]*bounds="[^"]*"' seen.xml | cut -c1-400
+    adb shell dumpsys package $app | grep -A12 'requested permissions'
+    adb shell am start -W -a android.intent.action.DELETE -d package:$old; sleep 3
+    adb exec-out uiautomator dump /dev/tty | grep -oE 'text="[^"]+"'; echo 'Android did not ask'; exit 1
+  fi
   touch_text OK
   for i in $(seq 20); do [ -n "$(version $old)" ] || break; sleep 1; done
   [ -z "$(version $old)" ] || { echo 'the old app is still there'; exit 1; }
