@@ -6,12 +6,14 @@ import { write } from './type.js';
 import { HEAT } from './heat.js';
 import { fallBack, ENTRY, ready } from './space.js';
 import { fallInto, fallOutOf } from './core.js';
+import { wear } from './ball.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const hash = (n) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v); };
 const mix = (a, b, t) => a + (b - a) * t;
 
+export const title = { view: 'rings', light: null }; // which sky it hangs in (TITLES in space.js), and the ball's light there: flame and core, or null for that of its stage
 let s = 0, age = 0, clock = 0, pace = 0, power = 0, far = 0, snapped = 9, falling = false, quick = false, out = 9;
 export const ball = { feel: null, stage: 1, pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0, height: 1e5, bare: false, land: { ground: () => -1e6 } };
 let x = 0, y = 0;
@@ -30,7 +32,7 @@ export function step(dt, held) {
   ball.stage = ball.feel?.space || power > 0.55 ? 1 : 0; // the glow it takes along into the run
   return s >= 1 ? power : null;
 }
-export function through() { falling = false; out = 0; }
+export function through() { wear(); falling = false; out = 0; }
 
 // Clouds: flat shapes with a lit upper edge, painted once.
 const sprites = [];
@@ -92,7 +94,9 @@ export function paintBack(g, w, h, dt) {
   const v = falling ? smooth(pace) : 0;
   const hx = w / 2, hy = h * 0.4, still = falling ? Math.max(0, 1 - snapped * 3) : 1;
   const at = { x: hx + Math.sin(clock * 0.9) * 9 * still, y: hy + Math.sin(clock * 1.3) * 5 * still + (falling ? h * 0.07 * Math.sin(Math.min(1, age / 0.9) * Math.PI) : 0) };
-  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, tint: HEAT[Math.max(0, ball.stage - 1)] });
+  const own = falling || !ball.feel?.space ? null : title.light;
+  wear(...(own ?? []));
+  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, view: title.view, tint: own?.[0] ?? HEAT[Math.max(0, ball.stage - 1)] });
   else airBack(g, w, h, v);
   // Its rope, out of the dark above.
   const gone = falling ? snapped / 0.22 : 0;

@@ -326,11 +326,11 @@ const BODIES = {
     }
     g.globalAlpha = 1;
   },
-  orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // an eclipse, so near that it does not fit
+  orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0, alone = false }) { // an eclipse, so near that it does not fit
     const heat = clamp(links / 6), m = g.getTransform(), ray = beam(glow);
     edge(g, x, y, r, glow, 0.7 + 0.3 * lit + 0.3 * flash);
     // Its flares stand in groups. They are short until a combo feeds them, and every hit throws them out.
-    for (let i = 0; i < 18; i++) {
+    if (!alone) for (let i = 0; i < 18; i++) {
       const a = (Math.floor(i / 3) / 6) * TAU + 0.13 * (i % 3) + 0.4 * hash(Math.floor(i / 3)) + (taste.turning ? 0.16 : 0.04) * spin, tall = i % 3 === 1 ? 1 : 0.55, long = r * tall * (0.12 + 0.03 * Math.sin(time * 1.3 + i) + 0.34 * heat + 0.22 * flash + push), size = r * 0.03 * (0.6 + 0.4 * tall), c = Math.cos(a), s = Math.sin(a);
       if (y + s * r < -r * 0.3) continue;
       g.globalAlpha = 0.95;
@@ -344,6 +344,7 @@ const BODIES = {
     g.drawImage(corona(lamp(glow), i < 0 ? '#ffffff' : CORE[i]), -out, -out, out * 2, out * 2); g.setTransform(m);
     disc(g, x, y, r, '#000');
     g.globalAlpha = 1; g.strokeStyle = i < 0 ? '#ffffff' : CORE[i]; g.lineWidth = 1.8 + 2.5 * flash; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+    if (alone) return;
     // Round and round it go the paths of two others, each with its own small world.
     g.lineWidth = 1.2;
     for (let i = 0; i < 2; i++) {
@@ -354,7 +355,7 @@ const BODIES = {
     }
     g.globalAlpha = 1;
   },
-  hole(g, { x, y, r, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // light that falls in, bent up and over by it
+  hole(g, { x, y, r, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0, alone = false }) { // light that falls in, bent up and over by it
     const tilt = -0.22, far = r * 3.1 * (1 + push * 0.5), heat = clamp(links / 6), hot = HEAT.indexOf(lamp(glow)), picture = whirlpool(lamp(glow), hot < 0 ? '#ffffff' : CORE[hot]), m = g.getTransform(), c = Math.cos(tilt), n = Math.sin(tilt), flat = 0.2;
     const pool = (a) => { // the disc of light, lying down and turning
       const p = Math.cos(a), q = Math.sin(a), A = c * p - n * flat * q, B = n * p + c * flat * q, C = -c * q - n * flat * p, D = -n * q + c * flat * p;
@@ -372,6 +373,7 @@ const BODIES = {
     g.closePath(); g.clip(); g.globalAlpha = 0.9 + 0.1 * heat; pool(turned); g.restore();
     halo(g, x - c * r * 1.5, y - n * r * 1.5, r * 1.1, '#ffffff', 0.16 + 0.14 * heat + 0.2 * flash); // brighter where it comes towards you
     g.globalAlpha = 1;
+    if (alone) return;
     // Stars pulled out into arcs around it.
     g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 1.2;
     for (let i = 0; i < 9; i++) { const far = r * (2 + 2.6 * hash(i + 60)), a = hash(i) * TAU + (time * 0.5) / (far / r), l = 0.5 / (far / r); g.globalAlpha = 0.75 * (1 - far / (r * 5)); g.beginPath(); g.arc(x, y, far, a, a + l + 0.35 * push); g.stroke(); }
@@ -530,8 +532,14 @@ function drops(g, picture, w, h, far, layers, v, down, seed, much) {
   g.setTransform(m, 0, 0, m, 0, 0); g.globalAlpha = 1;
 }
 const LEAN = 0.42; // the way of the fall
+// The title: what the ball hangs under, before you fall. foot: where its lower edge is, down the screen.
+export const TITLES = {
+  rings: { kind: 'moon', at: 0, x: -0.62, y: 0.1, r: 0.6, near: 0.55, tilt: -0.3 },
+  eclipse: { kind: 'orbit', at: 0, x: 0, foot: 0.31, r: 0.62, near: 0.55 },
+  hole: { kind: 'hole', at: 0, x: 0, foot: 0.3, r: 0.4, near: 0.55 },
+  dawn: null, // nothing but a light that rises behind the world below
+};
 const PASSED = [ // the worlds you fall past: when, where, how big, how near. All too big for the screen, so you only see a part.
-  { kind: 'moon', at: 0, x: -0.62, y: 0.1, r: 0.6, near: 0.55, tilt: -0.3 },
   { kind: 'meteor', at: 0.36, x: 0.72, y: 0.55, r: 0.5, near: 2.6, seed: 2 },
   { kind: 'moon', at: 0.62, x: -0.6, y: 0.55, r: 0.55, near: 3.2, tilt: 0.3 },
 ];
@@ -549,22 +557,27 @@ const within = (color) => once(`within ${color}`, 1024, 1024, (g) => { // light 
 // What the start leads into: the light of the first stage, the one you land with.
 export const ENTRY = { light: HEAT[0], core: CORE[0], deep: '#3d0d0c' };
 // s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels. warm: the fire of the ball.
-export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint }) {
+export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 'rings' }) {
   grey = 0;
   const side = Math.min(w, h), heat = smooth((s - 0.45) / 0.35);
   g.fillStyle = '#020203'; g.fillRect(0, 0, w, h);
   const white = beam('#ffffff'), down = Math.atan2(1, LEAN);
   drops(g, white, w, h, far, [[44, 0.02, 1.4, 0.8, 40], [30, 0.06, 1.8, 0.95, 120], [16, 0.14, 2.3, 1, 260]], v, down, 0, 1);
-  for (const p of PASSED) {
+  for (const p of [TITLES[view], ...PASSED]) {
+    if (!p) continue;
     // x: from the middle of the screen, in parts of its short side, so a wide screen shows as much of it
-    const r = side * p.r, y = h * p.y - (s - p.at) * h * p.near * (p.at ? 1.9 : 1), x = w / 2 + side * p.x + Math.sign(p.x) * (w - side) * 0.24 - (s - p.at) * side * 0.3 * p.near * (p.at ? 1 : 0.4);
+    const r = side * p.r, y = (p.foot ? h * p.foot - r : h * p.y) - (s - p.at) * h * p.near * (p.at ? 1.9 : 1), x = w / 2 + side * p.x + Math.sign(p.x) * (w - side) * 0.24 - (s - p.at) * side * 0.3 * p.near * (p.at ? 1 : 0.4);
     if (y > h + r * 2.4 || y < -r * 2.4) continue;
-    const to = Math.atan2(by - y, bx - x), o = { x, y, r, tilt: p.tilt, seed: p.seed, time, to, lit: 0.35 + 0.5 * warm, ...SKY, shade: tint ? deep(tint, 0.6) : SKY.shade, glow: COLD }; // the edge is white, and next to it lies the ball's own light
+    const to = Math.atan2(by - y, bx - x), o = { x, y, r, tilt: p.tilt, seed: p.seed, time, to, lit: 0.35 + 0.5 * warm, ...SKY, shade: tint ? deep(tint, 0.6) : SKY.shade, glow: COLD, alone: true }; // the edge is white, and next to it lies the ball's own light
+    if (p.foot && tint) { const wide = r * 0.8; g.globalAlpha = 0.6 * (1 - heat); g.drawImage(soft(tint), x - wide, y + r - wide * 0.7, wide * 2, wide * 1.4); g.globalAlpha = 1; } // the ball's light on its edge
     drawBody(g, p.kind, o);
   }
   // The first world: a dark planet with thin air, far bigger than the screen.
   const near = 1 + 1.6 * smooth(s / 0.85), R = Math.max(w, h) * 1.7 * near, top = Math.min(h * 0.85, h - 112) - h * 0.63 * smooth((s - 0.08) / 0.8), cx = w * 0.36, cy = top + R, air = HEAT[0];
   for (const [c, much] of [[COLD, 1 - heat], [air, heat]]) if (much > 0.01) { g.globalAlpha = 0.6 * much; g.drawImage(above(c), cx - R * 1.1, cy - R * 1.1, R * 2.2, R * 2.2); }
+  if (view === 'dawn' && s < 0.4) for (const [wide, tall, much] of [[0.62, 0.62, 0.5], [0.3, 0.3, 0.7], [1.1, 0.05, 0.9]]) { // a light about to rise
+    g.globalAlpha = much * (1 - s / 0.4); g.drawImage(soft('#ffffff'), w / 2 - side * wide, top - side * tall, side * wide * 2, side * tall * 2);
+  }
   g.globalAlpha = 1; g.fillStyle = '#040405'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
   for (const [c, much] of [['#ffffff', 1 - heat], [air, heat]]) if (much > 0.01) { g.globalAlpha = (0.42 + 0.3 * heat) * much; g.drawImage(within(c), cx - R, cy - R, R * 2, R * 2); }
   if (tint && heat < 1) { // lit from above by the ball
