@@ -68,13 +68,14 @@ func install() error {
 		// The place goes in through the environment, so that no character in it can break the command.
 		err = powershell(`$shell = New-Object -ComObject WScript.Shell
 $menu = [Environment]::GetFolderPath('Programs')
-foreach ($one in @(@('Swing', ''), @('Swing settings', 'settings'))) {
+foreach ($one in @(@('Infall', ''), @('Infall settings', 'settings'))) {
   $link = $shell.CreateShortcut((Join-Path $menu ($one[0] + '.lnk')))
   $link.TargetPath = $env:SWING_GAME; $link.Arguments = $one[1]; $link.Save()
 }
+Remove-Item (Join-Path $menu 'Swing.lnk'), (Join-Path $menu 'Swing settings.lnk') -ErrorAction SilentlyContinue # its name up to 0.61.1
 $list = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing'
 New-Item $list -Force | Out-Null
-Set-ItemProperty $list DisplayName 'Swing'
+Set-ItemProperty $list DisplayName 'Infall'
 Set-ItemProperty $list DisplayIcon $env:SWING_GAME
 Set-ItemProperty $list UninstallString ('"' + $env:SWING_GAME + '" uninstall')
 Set-ItemProperty $list NoModify 1 -Type DWord
@@ -82,7 +83,7 @@ Set-ItemProperty $list NoRepair 1 -Type DWord`, to).Run()
 	} else {
 		os.Remove(earlier())
 		os.Remove(drawn())
-		text := "[Desktop Entry]\nType=Application\nName=Swing\nExec=\"" + to + "\"\nIcon=" + picture() + "\nCategories=Game;\nStartupWMClass=Swing\nActions=settings;uninstall;\n\n" +
+		text := "[Desktop Entry]\nType=Application\nName=Infall\nExec=\"" + to + "\"\nIcon=" + picture() + "\nCategories=Game;\nStartupWMClass=Swing\nActions=settings;uninstall;\n\n" +
 			"[Desktop Action settings]\nName=Settings\nExec=\"" + to + "\" settings\n\n[Desktop Action uninstall]\nName=Uninstall\nExec=\"" + to + "\" uninstall\n"
 		err = firstError(os.MkdirAll(filepath.Dir(entry()), 0o755), os.MkdirAll(filepath.Dir(picture()), 0o755),
 			os.WriteFile(picture(), drawing, 0o644), os.WriteFile(entry(), []byte(text), 0o644))
@@ -110,7 +111,7 @@ func uninstall(all bool) error {
 	}
 	if windows {
 		return powershell(`$menu = [Environment]::GetFolderPath('Programs')
-Remove-Item (Join-Path $menu 'Swing.lnk'), (Join-Path $menu 'Swing settings.lnk'), 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing' -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $menu 'Infall.lnk'), (Join-Path $menu 'Infall settings.lnk'), (Join-Path $menu 'Swing.lnk'), (Join-Path $menu 'Swing settings.lnk'), 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Swing' -ErrorAction SilentlyContinue
 foreach ($file in @($env:SWING_GAME, ($env:SWING_GAME + '.old'))) { # the second one after an update
   for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $file); $i++) {
     Start-Sleep -Milliseconds 500 # Windows keeps a program until it has ended

@@ -19,7 +19,7 @@ cpSync(resolve(folder), home, { recursive: true });
 const env = windows ? { ...process.env, APPDATA: join(home, 'config'), LOCALAPPDATA: join(home, 'data') }
   : { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_DATA_HOME: join(home, 'data') };
 const installed = windows ? join(home, 'data', 'swing-game', 'Swing.exe') : join(home, '.local', 'bin', 'swing');
-const entry = windows ? join(homedir(), 'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Swing.lnk') : join(home, 'data', 'applications', 'swing-game.desktop');
+const entry = windows ? join(homedir(), 'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Infall.lnk') : join(home, 'data', 'applications', 'swing-game.desktop');
 const saves = join(home, 'config', 'swing-game');
 
 async function open(program, ...words) {
@@ -71,7 +71,7 @@ const old = readFileSync(installed);
 old[old.length >> 1] ^= 1; // far from the list of files at its end, by which the installer knows the game
 writeFileSync(installed, old);
 w = await open(installer);
-await w.until("document.querySelector('h1')?.textContent === 'Swing is installed'", 'it says so');
+await w.until("document.querySelector('h1')?.textContent === 'Infall is installed'", 'it says so');
 await w.press('play');
 await w.playing();
 assert.equal(await w.ask(best), score, 'the update keeps the score');

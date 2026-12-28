@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Swing</title>
+<title>Infall</title>
 <style>
 :root{color-scheme:dark}
 body{margin:0;min-height:100vh;display:grid;place-content:center;background:#101010;color:#f2f2f2;font:18px/1.5 system-ui,sans-serif}
@@ -30,7 +30,7 @@ const play = () => location.assign('/');
 let note;
 
 function installed() {
-  show(facts.failed ? 'Swing could not be installed' : 'Swing is installed');
+  show(facts.failed ? 'Infall could not be installed' : 'Infall is installed');
   add('p', facts.failed || 'You find it in your menu, and Settings and Uninstall there too. The files you downloaded are no longer needed.');
   add('button', 'Play', { id: 'play', className: 'main', onclick: play });
 }
@@ -58,8 +58,8 @@ function settings() {
 }
 
 function uninstall() {
-  const done = (what) => press('uninstall', what).then(() => { show('Swing is removed'); add('p', 'It is gone once you close this window.'); });
-  show('Uninstall Swing?');
+  const done = (what) => press('uninstall', what).then(() => { show('Infall is removed'); add('p', 'It is gone once you close this window.'); });
+  show('Uninstall Infall?');
   add('button', 'Uninstall, keep my best score', { id: 'keep', className: 'main', onclick: () => done('keep') });
   add('button', 'Uninstall and delete my best score', { id: 'all', onclick: () => done('all') });
   add('button', 'Cancel', { id: 'cancel', onclick: play });

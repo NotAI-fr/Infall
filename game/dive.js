@@ -126,7 +126,7 @@ export function paintFront(g, ink, w, h, best) {
     g = ink;
     const up = falling ? -far * 0.16 : 0, size = Math.min(w * 0.135, 74);
     g.globalAlpha = left;
-    write(g, 'SWING', w / 2, h * 0.63 + up, size, { weight: 300, space: 0.34 });
+    write(g, 'INFALL', w / 2, h * 0.63 + up, size, { weight: 300, space: 0.34 });
     write(g, 'Hold to fall', w / 2, h - 66, 19, { weight: 500 });
     g.globalAlpha = 0.65 * left;
     write(g, 'Let go, then tap as you land', w / 2, h - 40, 16);

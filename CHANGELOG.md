@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.62.0 - 2026-12-28
+
+- The game is called Infall now. The downloads and the program in them still say Swing, because the Update button of older versions looks for those names.
+- Holding on through a break works: the rope catches you and swings you clear of the next world. Before, the game forgot that your thumb was down, and you always hit the ground.
+- A skip that counted no longer costs speed when your thumb is a little slow to let go.
+- A quick tap that comes too early does nothing, where it used to become a small swing or an odd jump. The next one skips.
+- An early tap also counts right after a throw or another skip.
+- You see the ground sooner before the first skip of a run.
+- The ball drops faster when the ground rises towards it, so it floats less.
+- Your best score stays.
+
+Also new since 0.60.1:
+
+- The first minutes of play no longer stutter from the lit planets.
+- A new end screen: the world you reached, your top speed, the most moves in a row, your time, and a line of your whole run in the colours of your speed.
+
 ## 0.61.1 - 2026-12-28
 
 - On the end screen a long name such as Singularity no longer runs into the number next to it.

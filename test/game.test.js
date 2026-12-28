@@ -11,6 +11,7 @@ import { MAIN as SAVED_MAIN } from '../versions/0.46.0-main.js';
 import { LANDS as SAVED_LANDS } from '../versions/0.46.0-lands.js';
 import { CHARGED as SAVED_CHARGED } from '../versions/0.49.2-charged.js';
 import { CLOSE as SAVED_CLOSE } from '../versions/0.58.0-close.js';
+import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
@@ -1138,7 +1139,7 @@ test('Swing: odd thumbs never stall the ball, and drumming on the screen does no
 // David likes this version. If one of these fails, the change belongs in a new
 // version next to it, not in Swing, and never in the numbers below.
 test('Swing: the versions David likes keep their numbers', () => {
-  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL], ['Main', SAVED_MAIN], ['Lands', SAVED_LANDS], ['Charged', SAVED_CHARGED], ['Endless', SAVED_ENDLESS], ['Close', SAVED_CLOSE]]) {
+  for (const [name, saved] of [['Swing', SAVED], ['Swing', SAVED_TOO], ['Swing', SAVED_LAND], ['Reel', SAVED_REEL], ['Main', SAVED_MAIN], ['Lands', SAVED_LANDS], ['Charged', SAVED_CHARGED], ['Endless', SAVED_ENDLESS], ['Close', SAVED_CLOSE], ['Loose', SAVED_LOOSE]]) {
     const now = numbers(name);
     for (const key in saved) assert.deepEqual(now[key], saved[key], `${name}: ${key}`);
   }
@@ -1155,6 +1156,7 @@ for (const [name, over, seconds, print, version = 'Swing'] of [
   ['0.49.2, Charged', {}, 415, 'cb41bc8017d2aa28', 'Charged'],
   ['0.52.0, Endless', {}, 415, '1f619a84f42ab9c5', 'Endless'],
   ['0.58.0, Close', {}, 442, 'dd4ec4a80600cc9d', 'Close'],
+  ['0.62.0, Loose', {}, 413, 'c81e06df153659c8', 'Loose'],
   ['0.52.0, Steps', {}, 442, 'fb39bb0bf0ca15a0', 'Steps'],
   ['0.52.0, Basins', {}, 442, '252141510bd13fa7', 'Basins'],
   ['0.52.0, Deep', {}, 410, '29307a5020f3e996', 'Deep'],

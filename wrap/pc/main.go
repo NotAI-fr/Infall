@@ -1,4 +1,4 @@
-// Swing on Windows and Linux. The setup puts the game files at the end of this
+// Infall on Windows and Linux. The setup puts the game files at the end of this
 // program. It serves them to this computer only, and opens them in a window of
 // a browser that is already here. It can also install and update itself, for
 // this user only. Build: wrap/build.sh
@@ -90,7 +90,7 @@ func main() {
 		failed = install()
 		if !show {
 			check(failed)
-			fmt.Println("Swing is in your menu now. The program is", installed())
+			fmt.Println("Infall is in your menu now. The program is", installed())
 			return
 		}
 		place = "installed"
@@ -116,7 +116,7 @@ func main() {
 	started := time.Now()
 	shown := window("http://"+address+"/"+place, full && place == "", extra)
 	if shown == nil {
-		fmt.Println("Swing is at http://" + address + "/ for as long as this runs. Ctrl+C stops it.")
+		fmt.Println("Infall is at http://" + address + "/ for as long as this runs. Ctrl+C stops it.")
 		select {}
 	}
 	shown.Run()
@@ -129,7 +129,7 @@ func main() {
 
 func check(err error) {
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Swing:", err)
+		fmt.Fprintln(os.Stderr, "Infall:", err)
 		os.Exit(1)
 	}
 }
