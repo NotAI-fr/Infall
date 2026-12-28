@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.61.1 - 2026-12-28
+
+- On the end screen a long name such as Singularity no longer runs into the number next to it.
+- The movement is the same as in 0.61.0.
+
 ## 0.61.0 - 2026-12-28
 
 - A new end screen. The world you got to hangs over it, lit in the colour of your top speed, and the line of your run has the colour of your speed at every point.

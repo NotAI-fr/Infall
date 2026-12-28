@@ -280,7 +280,7 @@ export function drawEnd(g, ink, canvas, w, h, dt) { // ink: the sharp layer, for
   g.globalAlpha = come; g.drawImage(small, 0, 0, w, h);
   g.globalAlpha = (o.space ? 0.9 : 0.68) * come; g.fillStyle = DARK; g.fillRect(0, 0, w, h);
   g.globalAlpha = 1;
-  const t = o.t - 0.32, short = h < 520, side = Math.max(26, (w - (short ? 620 : 460)) / 2), wide = w - 2 * side;
+  const t = o.t - 0.32, short = h < 520, side = Math.max(26, (w - (short ? 620 : 540)) / 2), wide = w - 2 * side;
   const hot = Math.max(0, ...o.trace.map((v) => v[2])), light = hot ? HEAT[hot - 1] : PAPER;
   if (o.space) overEnd(g, w, h, { land: o.land, depth: o.marks.depth, tint: light, core: hot ? CORE[hot - 1] : PAPER, foot: short ? 0.1 : 0.15, come: outward((t + 0.1) / 0.9), time: o.t });
   g = ink;
@@ -295,10 +295,12 @@ export function drawEnd(g, ink, canvas, w, h, dt) { // ink: the sharp layer, for
   g.globalAlpha = come;
   const y = top + (short ? 46 : 62), tall = h * (short ? 0.2 : 0.17), row = y + tall + (short ? 44 : 64);
   drawRun(g, o, side, y, wide, tall, outward(t / 1.1));
-  const { depth, fast, combo, time } = o.marks, line = wide > 440;
+  const { depth, fast, combo, time } = o.marks, line = wide > 480;
   const facts = [['depth', about(o.land).name, `World ${depth}`], ['fast', `${fast}`, 'km/h top speed'], ['combo', `${combo}`, 'moves in a row'], ['time', `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, 'time']];
+  const long = facts.map(([, value, label]) => Math.max(widthOf(value, 30, { weight: 500 }), widthOf(label, 15))), gap = (wide - long.reduce((a, b) => a + b)) / 3;
+  const second = Math.max(wide * 0.54, Math.max(long[0], long[2]) + 20); // where the right one of two begins
   facts.forEach(([key, value, label], i) => {
-    const x = side + wide * (line ? [0, 0.3, 0.6, 0.87][i] : (i % 2) * 0.54), down = row + (line ? 0 : (i >> 1) * 74), a = smooth((t - 0.35 - 0.1 * i) / 0.2), beaten = o.had && o.marks[key] > o.had[key];
+    const x = side + (line ? long.slice(0, i).reduce((a, b) => a + b + gap, 0) : (i % 2) * second), down = row + (line ? 0 : (i >> 1) * 74), a = smooth((t - 0.35 - 0.1 * i) / 0.2), beaten = o.had && o.marks[key] > o.had[key];
     g.globalAlpha = come * a; write(g, value, x, down, 30, { align: 'left', weight: beaten ? 500 : 300, color: beaten ? light : PAPER });
     g.globalAlpha = come * a * 0.65; write(g, label, x, down + 22, 15, { align: 'left' });
   });
