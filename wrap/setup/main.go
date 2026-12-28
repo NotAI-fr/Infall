@@ -163,15 +163,15 @@ func each(do func(string) error) error {
 // The game for a PC: a folder with one program to play and one to install.
 func pc(system string) (string, error) {
 	end := map[bool]string{true: ".exe"}[system == "windows"]
-	folder, _ := filepath.Abs(filepath.Join("dist", "Swing-"+system))
-	if err := fill("shell-"+system, "", filepath.Join(folder, "Play Swing"+end)); err != nil {
+	folder, _ := filepath.Abs(filepath.Join("dist", "Infall-"+system))
+	if err := fill("shell-"+system, "", filepath.Join(folder, "Play Infall"+end)); err != nil {
 		return "", err
 	}
 	data, err := os.ReadFile(filepath.Join("tools", "installer-"+system))
 	if err != nil {
 		return "", err
 	}
-	return folder, os.WriteFile(filepath.Join(folder, "Install Swing"+end), data, 0o755)
+	return folder, os.WriteFile(filepath.Join(folder, "Install Infall"+end), data, 0o755)
 }
 
 func here() error {
@@ -179,7 +179,7 @@ func here() error {
 	if err != nil {
 		return err
 	}
-	game := filepath.Join(folder, "Play Swing"+map[bool]string{true: ".exe"}[windows])
+	game := filepath.Join(folder, "Play Infall"+map[bool]string{true: ".exe"}[windows])
 	if said, err := exec.Command(game, "install").CombinedOutput(); err != nil { // the game does that itself
 		return fmt.Errorf("%s. If Infall is open, close it first", strings.TrimSpace(string(said)))
 	}

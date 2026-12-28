@@ -109,7 +109,7 @@ func window(url string, full bool, extra []string) *exec.Cmd {
 		return exec.Command(found[0], "--no-remote", "--profile", profile, "--kiosk", url)
 	}
 	withoutBlocker(filepath.Join(saves, "chromium", "Default"))
-	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(saves, "chromium"), "--class=Swing", "--window-size=1280,720",
+	args := []string{"--app=" + url, "--user-data-dir=" + filepath.Join(saves, "chromium"), "--class=Infall", "--window-size=1280,720",
 		"--no-first-run", "--no-default-browser-check", "--disable-background-mode",
 		"--disable-extensions", "--disable-sync", "--disable-component-update", "--disable-background-networking"}
 	if full {

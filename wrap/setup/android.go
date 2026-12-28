@@ -14,7 +14,7 @@ func android() error {
 	if err != nil {
 		return err
 	}
-	app, _ := filepath.Abs(filepath.Join("dist", "swing.apk"))
+	app, _ := filepath.Abs(filepath.Join("dist", "infall.apk"))
 	if err := fill("shell-android", "assets/", app); err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func usb(adb, app string) error {
 		if !yes("Remove the old one now?") {
 			return nil
 		}
-		if err := exec.Command(adb, "uninstall", "fr.notai.swing").Run(); err != nil {
+		if err := exec.Command(adb, "uninstall", "fr.notai.infall").Run(); err != nil {
 			return errors.New("the old Infall could not be removed. Remove it on the phone, then start again")
 		}
 		said, err = exec.Command(adb, "install", app).CombinedOutput()
@@ -86,6 +86,10 @@ func findKey() (*key, error) {
 		return nil, err
 	}
 	path := filepath.Join(base, "android-key.p12")
+	old := filepath.Join(filepath.Dir(base), "swing-game", "android-key.p12") // up to 0.62.0
+	if _, err := os.Stat(path); err != nil && os.MkdirAll(base, 0o700) == nil && os.Rename(old, path) == nil {
+		os.Remove(filepath.Dir(old)) // only if nothing else is in it
+	}
 	if _, err := os.Stat(path); err != nil {
 		data, err := newPKCS12()
 		if err != nil {
@@ -108,5 +112,5 @@ func dataFolder() (string, error) {
 	if base == "" {
 		base = filepath.Join(home, ".local", "share")
 	}
-	return filepath.Join(base, "swing-game"), err
+	return filepath.Join(base, "infall"), err
 }

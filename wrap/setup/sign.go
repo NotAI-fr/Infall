@@ -113,7 +113,7 @@ func newPKCS12() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	about := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Swing"},
+	about := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Infall"},
 		NotBefore: time.Now().Add(-24 * time.Hour), NotAfter: time.Now().AddDate(30, 0, 0)}
 	raw, err := x509.CreateCertificate(rand.Reader, about, about, private.Public(), private)
 	if err != nil {

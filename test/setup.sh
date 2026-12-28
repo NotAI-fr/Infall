@@ -16,7 +16,7 @@ make -keystore "$work/rsa.jks" -storetype JKS -keyalg RSA -keysize 2048
 make -keystore "$work/rsa.p12" -storetype PKCS12 -keyalg RSA -keysize 4096
 make -keystore "$work/ec.keystore" -storetype PKCS12 -keyalg EC -groupname secp256r1
 make -keystore "$work/legacy.pfx" -storetype PKCS12 -keyalg RSA -keysize 2048 -J-Dkeystore.pkcs12.legacy=true
-app=$work/swing/dist/swing.apk
+app=$work/swing/dist/infall.apk
 for key in rsa.jks rsa.p12 ec.keystore legacy.pfx; do
   rm -f "$app"
   # Android, a wrong password, the right one, Enter to stop
@@ -38,16 +38,16 @@ echo 'own key: ok'
 # Over Wi-Fi: the page, the app, the game, and nothing else
 (printf '2\n'; sleep 4; echo) | setup > "$work/said" & sleep 2
 at=$(grep -o 'http://[0-9.:]*' "$work/said" | head -1)
-curl -sf "$at/" | grep 'Download the app' >/dev/null; curl -sf "$at/swing.apk" | cmp - "$app"
+curl -sf "$at/" | grep 'Download the app' >/dev/null; curl -sf "$at/infall.apk" | cmp - "$app"
 curl -sf "$at/play/" | cmp - index.html; curl -sf "$at/play/game/sounds.json" | cmp - game/sounds.json
 for no in CHANGELOG.md play/CHANGELOG.md play/../install.sh play/game/ game/main.js; do [ "$(curl -s --path-as-is -o /dev/null -w '%{http_code}' "$at/$no")" != 200 ] || { echo "$no is given away"; exit 1; }; done
 wait; echo 'Wi-Fi: ok'
 
 # Other computers, and this one
-printf '3\n1\n' | setup > /dev/null; printf '3\n2\n' | setup > /dev/null; ls "$work/swing/dist/Swing-windows/Play Swing.exe" "$work/swing/dist/Swing-windows/Install Swing.exe" "$work/swing/dist/Swing-linux/Install Swing" > /dev/null
+printf '3\n1\n' | setup > /dev/null; printf '3\n2\n' | setup > /dev/null; ls "$work/swing/dist/Infall-windows/Play Infall.exe" "$work/swing/dist/Infall-windows/Install Infall.exe" "$work/swing/dist/Infall-linux/Install Infall" > /dev/null
 printf '1\nn\n' | setup > /dev/null
-game=$work/home/.local/bin/swing
-grep -q "Exec=\"$game\"" "$work/home/.local/share/applications/swing-game.desktop"
-mkdir -p "$root/dist"; cp -r "$work/swing/dist/Swing-linux" "$root/dist"; cp "$app" "$root/dist/swing.apk"
+game=$work/home/.local/bin/infall
+grep -q "Exec=\"$game\"" "$work/home/.local/share/applications/infall.desktop"
+mkdir -p "$root/dist"; cp -r "$work/swing/dist/Infall-linux" "$work/swing/dist/Infall-windows" "$root/dist"; cp "$app" "$root/dist/infall.apk"
 ! grep -aq "$work/home" "$game" "$app" || { echo 'a path from this computer is in the game'; exit 1; }
 echo 'Setup check passed'

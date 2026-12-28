@@ -4,14 +4,14 @@
 
 ## Download
 
-Every [release](https://github.com/NotAI-fr/Swing/releases) has the ready game for Android (`.apk`), Windows (`.zip`) and Linux (`.tar.gz`), and the whole folder for changing things and building your own.
+Every [release](../../../releases) has the ready game for Android (`.apk`), Windows (`.zip`) and Linux (`.tar.gz`), and the whole folder for changing things and building your own.
 
-On a PC, unpack the download. It has two programs. They keep the name Swing, which Infall had before; in your menu it is called Infall.
+On a PC, unpack the download. It has two programs.
 
-- Play Swing: just plays. It adds nothing to the computer but a small folder with the best score and settings.
-- Install Swing: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. The best score stays with every update.
+- Play Infall: just plays. It adds nothing to the computer but a small folder with the best score and settings.
+- Install Infall: puts it in the app menu or Start menu, for you only, without administrator rights. After that the download is no longer needed. The best score stays with every update.
 
-The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Infall settings and in the list of installed apps. In a terminal: `swing`, `swing settings`, `swing uninstall`, and `swing --fullscreen` or `--window`. The program is `~/.local/bin/swing`, or `%LOCALAPPDATA%\swing-game\Swing.exe`.
+The menu entry also has Settings (which browser draws the game, full screen, best score) and Uninstall, which asks whether to keep the best score. On Linux they are in its right-click menu, and on Windows under Infall settings and in the list of installed apps. In a terminal: `infall`, `infall settings`, `infall uninstall`, and `infall --fullscreen` or `--window`. The program is `~/.local/bin/infall`, or `%LOCALAPPDATA%\infall\Infall.exe`.
 
 ## Updates
 
@@ -36,12 +36,12 @@ To change things, in the whole folder run `./install.sh`, or double-click `insta
 Changes in the folder `game` are in whatever you make next. Things to know:
 
 - The game window needs a Chromium-type browser on the computer: Edge or Chrome on Windows, and on Linux your default browser if it is one, or Helium, Chromium, Chrome, Brave, Vivaldi or Edge. The window is separate from that browser's tabs, settings and extensions. With only Firefox the game opens full screen; with none of these, in a normal tab. 64-bit PCs only.
-- Android needs version 8 or newer. It takes an update only if it is signed with the same key as before. The setup makes a key for you the first time and keeps it in `~/.local/share/swing-game` (on Windows `%LOCALAPPDATA%\swing-game`), so an app you build can update your own earlier one, but not the official one: remove that from the phone first. To use a key you already have: `./install.sh --key FILE` (`.jks`, `.keystore`, `.p12` or `.pfx`). The password is never saved.
+- Android needs version 8 or newer. It takes an update only if it is signed with the same key as before. The setup makes a key for you the first time and keeps it in `~/.local/share/infall` (on Windows `%LOCALAPPDATA%\infall`), so an app you build can update your own earlier one, but not the official one: remove that from the phone first. To use a key you already have: `./install.sh --key FILE` (`.jks`, `.keystore`, `.p12` or `.pfx`). The password is never saved.
 - Windows may warn that it does not know the maker: choose More info, then Run anyway.
 
 To make a release: run the Release workflow on GitHub, which builds everything, signs the Android app with the official key and prepares a draft. Then run the Publish workflow, which checks the signature, plays the app in an emulator and publishes the release.
 
-How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one. The updates are in `wrap/pc/update.go` and `wrap/android/Updates.java`, and the button is in `game/update.js`. They take the files of the latest release by their names, `Swing-<version>.apk`, `-windows.zip` and `-linux.tar.gz`, and check them against the SHA-256 that GitHub lists. So keep those names, and keep the repository public.
+How it works: `wrap/build.sh` builds the setup and small shells without a game in them, from the code in `wrap`. The setup adds the game files to a shell, and signs the Android one. The updates are in `wrap/pc/update.go` and `wrap/android/Updates.java`, and the button is in `game/update.js`. They take the files of the latest release by their names, `Infall-<version>.apk`, `-windows.zip` and `-linux.tar.gz`, and check them against the SHA-256 that GitHub lists. So keep those names, and keep the repository public. Versions before 0.63.0 look for other names: `wrap/bridge.sh` makes those downloads, and each release has them for as long as somebody may still need them.
 
 ## Run it in a browser
 

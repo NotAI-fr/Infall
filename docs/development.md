@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-The game was called Swing up to 0.61.1. The repository, the downloads and `Swing` in the code keep that name.
+`Swing` in the code is the version the main game grew from.
 
 The rules in full, the versions behind them, and the tools to change them.
 
@@ -21,9 +21,9 @@ The rules in full, the versions behind them, and the tools to change them.
 - `Close` is `Endless` without the hover: once the ball falls, close above land that falls away, its path bends down along with it, so it never hangs and touches when it looks like it will. A skip that is just leaving the land is never a second touch. It only turns, and gives no speed. A quick tap up to 0.32 seconds early still skips instead of becoming a small swing, and up to 0.5 seconds early at the first landing of a run and after a break, where you see the land late, and more taps before the touch change nothing. Holding on swings as before. Numbers: `near`.
 - `Charged` is `Lands` with charged ground.
 - `Lands` is `Main` with charge, break and edge. The rules of those are in `game/depth.js`, their numbers in `lands`, and what each land is made of is in `LANDS` in `game/land.js`.
-- `Main` was the main game up to 0.47.0. It is `Reel`, Swing with a throw that hauls the ball down (`sling`). Holding on turns it into a low swing.
+- `Main` was the main game up to 0.47.0. It is `Reel`: `Swing` with a throw that hauls the ball down (`sling`). Holding on turns it into a low swing.
   On top of that, flights on a climb start steeper (`climbs`), a hold never ends as only a skip or a miss (`holds`), and the combo's levels take less (`comboSteps`).
-- Throw experiment, on its own page: `Fling`, `Reel` and `Slingshot` are Swing with a harder throw. That page is this code with `SHOWN = ['Swing', 'Fling', 'Reel', 'Slingshot']`.
+- Throw experiment, on its own page: `Fling`, `Reel` and `Slingshot` are `Swing` with a harder throw. That page is this code with `SHOWN = ['Swing', 'Fling', 'Reel', 'Slingshot']`.
 - Charged ground: stretches of land where every skip kicks harder than the last and a miss costs more. The rules are in `game/charged.js`, the numbers in `charged` in `game/feel.js`. It never changes the shape of the land. A run lists the stretches in `run.land.charged`.
 - Endless lands (`Steps`, `Basins` and `Deep` are the same game from land 3, 4 and 7): after Hills and Shelves come Steps, made for hard throws, and Basins, made for low swings, then mixes of two. Each deeper land needs more charge, builds its shapes closer and larger, and lifts the speed of a slow ball. Plans are in `game/land.js` (`planOf`), numbers in `Endless` in `game/feel.js`. A run names its land in `run.land.name`.
 - Space look (`space: true`), the look of the main game since 0.58.0. `Space`, `Skim`, `Meteor`, `Orbit` and `Singularity` are `Endless` in that look from land 1 to 5 on, for looking at each world. The earned looks wait while it is on. It is drawn by `game/space.js`. The ball is the only light, and stars turn into streaks with speed. Each land has its own thing in the sky (`WORLDS`, `BODIES`). Streaks are shapes (`lance`), so they are as sharp as the screen; only soft light is painted once in `ready()` and copied. What hangs in the sky is made like the ball: a dark body, a sharp edge lit from one side, a tight glow outside it. `game/core.js` draws the charge as light that rises in the ground, and the break as one curve of speed: the world itself is stretched back into one point (`pull` in `space.js`), then lets go (times, `drag()` and `letGo()` in `game/depth.js`; only the clock and the picture bend, not the movement). The combo shows in the sky: `turn()` spins the rings, and more of them light up with each link.
@@ -136,4 +136,4 @@ The earned looks still use the first two in a focus, because their colours are n
 - `npm run simulate`: 40 runs for each kind of thumb, for every version
 - `node test/browser.mjs`: plays the real page in a browser (needs Playwright). `LOOK=storm` in front plays it in that look, `VERSION=Floors` that version
 - `bash test/setup.sh`: goes through the setup with throwaway keys, after `sh wrap/build.sh` (needs Go, a JDK and the Android SDK)
-- `node test/window.mjs dist/Swing-linux`: plays the packed game in its window. GitHub does this on Windows and Linux, and `test/android.sh` in an Android emulator, when the setup changes
+- `node test/window.mjs dist/Infall-linux`: plays the packed game in its window. GitHub does this on Windows and Linux, and `test/android.sh` in an Android emulator, when the setup changes
