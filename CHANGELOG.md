@@ -5,6 +5,11 @@
 - `Close`, a version on its own page: the ball no longer hangs over land that falls away under it, so it touches when it looks like it will. A quick tap up to 0.32 seconds early skips instead of becoming an accidental swing, and at the first landing of a run or after breaking through up to half a second. A skip can no longer graze the ground as it leaves and count as a miss. The main game moves as before.
 - A focus message after breaking through never starts close to the landing any more, and a slightly slow tap while time is slow still counts as a tap. This is also in the main game.
 
+## 0.57.2 - 2026-12-28
+
+- After a late picture the game makes up the lost time smoothly, over the next few pictures. In 0.57.1 that time was dropped, so after a few hitches the ball landed later than your thumb expected.
+- The movement is the same as in 0.57.0.
+
 ## 0.57.1 - 2026-12-28
 
 - Far less work for the phone at the start, its landing, the focus moments and breaking through. The greying and blurring there came with 0.56.0 and made every picture up to three times as heavy. They look the same as before.
