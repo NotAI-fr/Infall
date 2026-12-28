@@ -91,7 +91,7 @@ const rim = (color, core) => once(`rim ${color}`, 4, RIMMED, (g) => {
 });
 export function ready() { // all of it before the run, so nothing is painted in play
   [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); limb(c); rim(c, i ? CORE[i - 1] : '#ffffff'); });
-  rim(GREY, '#ffffff'); 
+  rim(GREY, '#ffffff');
   gas(GREY, '#ffffff'); soft(GREY); limb(GREY); soft('#ffffff');
   paintFar(0, 0, ['rgb(4,5,10)', 'rgb(47,56,86)']);
 }
