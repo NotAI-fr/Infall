@@ -24,7 +24,9 @@ export function shatter(canvas, w, h, x, y, color, up = false) {
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   still.width = Math.round(w * SHARP);
   still.height = Math.round(h * SHARP);
+  canvas.flush?.();
   pen.drawImage(canvas, 0, 0, still.width, still.height);
+  still.fresh = true;
   if (up) { // light where the ball went in, over its own picture, which would stay behind
     const s = SHARP, r = 62 * s, light = pen.createRadialGradient(x * s, y * s, 0, x * s, y * s, r);
     light.addColorStop(0, '#fff');

@@ -73,6 +73,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `game/combo.js`: the combo, which counts what a run reports
 - `game/land.js`: generates the land
 - `game/draw.js`: screen and camera
+- `game/glass.js`: a pen for the graphics chip (WebGL). It takes the same calls as a canvas pen, collects the whole picture as triangles and sends it off in one go
 - `game/sound.js`, `game/sounds.json`: sound and vibration, and the recordings it plays
 - `sound/`: makes `game/sounds.json`
 - `game/dive.js`: the start, from space to the land
@@ -104,6 +105,14 @@ The sounds load in the background while the page opens. The game never waits for
 The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`), and cello, piano and bass drum from VSCO 2 Community Edition by Versilian Studios (npm `@minicut/music-samples-1` and `-2`). To change a sound, unpack those packages into the folders named at the top of `sound/dsp.py` and run `SOUNDS=<that folder> python3 sound/build.py` (needs numpy and ffmpeg).
 
 ## Drawing on a weak phone
+
+The game is drawn with WebGL, on a canvas over `#game`. The drawing code does not notice: `g` is a `Glass` with the calls of a canvas pen. The earned looks, and devices with no graphics chip to use, draw on `#game` itself as before.
+
+- `Glass` leaves out shadows, filters, radial fades and all ways of mixing but `source-over` and `lighter`. Paint such things once on a canvas of their own and copy it with `drawImage`
+- the chip keeps its own copy of every canvas it draws. After painting on one again, set `canvas.fresh = true`
+- pictures up to 440 pixels a side share one texture and cost the least
+- before the game's canvas is copied, call `canvas.flush?.()`
+- on a processor that only imitates a chip it is not used. `GLASS=1 node test/browser.mjs` uses it all the same
 
 Things that looked harmless and made the game stutter, so keep them out of a run:
 

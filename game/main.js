@@ -111,7 +111,7 @@ function tick(now) {
     if (!show.speaks()) frames++;
     if (clock.gap > 20 && !show.speaks()) slowFrames++;
     if (frames === 60) {
-      if (slowFrames > 12) heavy = true;
+      if (slowFrames > 5) heavy = true;
       frames = slowFrames = 0;
     }
     if (heavy && !run.held && run.vy > 0 && run.height > 500) { // it takes a moment, so never near a landing

@@ -13,12 +13,40 @@ test('even pictures count for all of their time, on a fast and on a slow phone',
   }
 });
 
-test('one late picture never makes the ball jump, and changes nothing after it', () => {
+test('one late picture never makes the ball jump', () => {
   for (const [gap, most] of [[1000 / 120, 25], [1000 / 90, 25], [1000 / 60, 37]]) {
     const [c, now] = running(gap);
     assert.ok(c.frame(now + 150) <= most / 1000, `${gap}`);
-    near(c.frame(now + 150 + gap), gap / 1000);
   }
+});
+
+test('the time a late picture lost comes back, a little with every picture', () => {
+  for (const gap of [1000 / 120, 1000 / 60, 1000 / 30]) {
+    const [c, start] = running(gap);
+    let now = start, played = 0;
+    for (let i = 0; i < 3; i++) { // hitches close together, as before a landing
+      played += c.frame(now += 60);
+      for (let k = 0; k < 40; k++) {
+        const dt = c.frame(now += gap);
+        assert.ok(dt <= (1.3 * gap) / 1000 + 1e-9, `${gap} ${dt}`);
+        played += dt;
+      }
+    }
+    near(played, (now - start) / 1000);
+    near(c.frame(now + gap), gap / 1000); // and then it runs as always
+  }
+});
+
+test('nothing is owed for the time the game was put away', () => {
+  const [c, now] = running(1000 / 60);
+  c.frame(now + 5000);
+  near(c.frame(now + 5000 + 1000 / 60), 1 / 60);
+});
+
+test('a touch pays nothing back', () => {
+  const [c, now] = running(1000 / 60);
+  c.frame(now + 100);
+  near(c.touch(now + 110, now + 112), 0.01);
 });
 
 test('a touch counts from the moment it was made, however late the game hears of it', () => {

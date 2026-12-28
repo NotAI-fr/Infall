@@ -1,6 +1,7 @@
 // Draws the game: flat layers of land that change colour and shape by zone.
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
+import { Glass } from './glass.js';
 import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
 import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
@@ -29,8 +30,22 @@ const LOOK = {
 const SUN = { dunes: [0.7, 0.42, 0.17], canyon: [0.3, 0.2, 0.09], peaks: [0.62, 0.5, 0.22], descent: [0.75, 0.16, 0.07] };
 const WHITE = '#fff';
 
-const canvas = document.getElementById('game');
-const g = canvas.getContext('2d', { alpha: false });
+// The game is drawn by the graphics chip, on a sheet of glass over the plain canvas.
+// The plain one takes over for the looks, which need more than the glass can do, and
+// where there is no chip to use.
+const flat = document.getElementById('game'), pane = document.createElement('canvas');
+const glass = Glass.on(pane);
+if (glass) { pane.id = 'glass'; pane.style.pointerEvents = 'none'; flat.after(pane); }
+let canvas = glass ? pane : flat;
+let g = glass ?? flat.getContext('2d', { alpha: false });
+function choose() {
+  const wants = glass?.program && !look ? pane : flat;
+  if (wants === canvas) return;
+  canvas = wants;
+  g = wants === pane ? glass : flat.getContext('2d', { alpha: false });
+  if (glass) pane.style.display = wants === pane ? '' : 'none';
+  resize();
+}
 let w = 0, h = 0; // size in CSS pixels
 const FULL = Math.min(2, window.devicePixelRatio || 1);
 let detail = FULL, kept = FULL; // kept: what this phone can play in
@@ -51,7 +66,7 @@ export function still(yes) { const want = yes ? FULL : kept; if (want !== detail
 let look = null;
 let picked = null; // it waits while the version has a look of its own
 export const setLook = (l) => { picked = l; wear(l); };
-const wear = (l) => { look = l; lookKey = ''; };
+const wear = (l) => { look = l; lookKey = ''; choose(); };
 
 let zoom = 2000; // world units across the screen
 let beyond = 0; // 0 to 1: the stage beyond blue, where the land comes so fast that the view opens up
@@ -113,8 +128,8 @@ function throwBit(x, y, vx, vy, spark) {
 }
 
 export function resize() {
-  w = canvas.clientWidth;
-  h = canvas.clientHeight;
+  w = flat.clientWidth;
+  h = flat.clientHeight;
   canvas.width = Math.round(w * detail);
   canvas.height = Math.round(h * detail);
   sharp = Math.min(3, window.devicePixelRatio || 1);
@@ -300,7 +315,14 @@ const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2,
 const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
 
 // The start, before there is a run to draw.
-export function drawDive(dt, best) {
+export function drawDive(dt, best) { picture(() => paintDive(dt, best)); }
+export function draw(...all) { picture(() => paint(...all)); }
+function picture(paint) {
+  choose(); // the chip may have been taken away
+  paint();
+  canvas.flush?.();
+}
+function paintDive(dt, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
   clean(dive.speaks());
   const at = dive.paintBack(g, w, h, dt), [x, y] = dive.carry(dt), k = 0.2, r = Math.min(24, w * 0.05);
@@ -311,7 +333,7 @@ export function drawDive(dt, best) {
 }
 export function resetDive() { resetBall(); }
 
-export function draw(run, x, y, dt, state, best) {
+function paint(run, x, y, dt, state, best) {
   clean(show.speaks());
   if (show.ended()) { // the picture stands still behind the end
     g.setTransform(detail, 0, 0, detail, 0, 0);
