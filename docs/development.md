@@ -1,6 +1,8 @@
-# How Swing works
+# How Infall works
 
 [Back to the README](../README.md)
+
+The game was called Swing up to 0.61.1. The repository, the downloads and `Swing` in the code keep that name.
 
 The rules in full, the versions behind them, and the tools to change them.
 
