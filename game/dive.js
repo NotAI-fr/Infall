@@ -3,7 +3,8 @@
 // the real game: a throw from far up, which a tap at the landing turns into a
 // huge first skip. All in black and white: only the ball has a colour.
 import { write } from './type.js';
-import { fallBack, fallFront, fallOut, ready } from './space.js';
+import { fallBack, ENTRY, ready } from './space.js';
+import { fallInto, fallOutOf } from './core.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -90,7 +91,7 @@ export function paintBack(g, w, h, dt) {
   const v = falling ? smooth(pace) : 0;
   const hx = w / 2, hy = h * 0.4, still = falling ? Math.max(0, 1 - snapped * 3) : 1;
   const at = { x: hx + Math.sin(clock * 0.9) * 9 * still, y: hy + Math.sin(clock * 1.3) * 5 * still + (falling ? h * 0.07 * Math.sin(Math.min(1, age / 0.9) * Math.PI) : 0) };
-  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace });
+  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock });
   else airBack(g, w, h, v);
   // Its rope, out of the dark above.
   const gone = falling ? snapped / 0.22 : 0;
@@ -112,7 +113,7 @@ function clouds(g, w, h, front) {
 export const speaks = () => !quick && !(falling && age >= 0.4); // whether there are words
 // What passes in front of it, and the words.
 export function paintFront(g, ink, w, h, best) {
-  if (ball.feel?.space) fallFront(g, w, h, s);
+  if (ball.feel?.space) fallInto(g, w, h, s, { x: w / 2, y: h * 0.4 }, ENTRY);
   else clouds(g, w, h, true);
   const y0 = h * 1.05 + (0.86 - s) * h * 9;
   if (!ball.feel?.space && y0 < h + w * 0.2) { g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, 1, 3); g.rect(0, y0, w, h * 3); g.fill(); }
@@ -133,7 +134,7 @@ export function paintFront(g, ink, w, h, best) {
 export function paintOut(g, w, h, dt) {
   if (out > 0.45) return;
   out += dt;
-  if (ball.feel?.space) return fallOut(g, w, h, out / 0.42);
+  if (ball.feel?.space) return fallOutOf(g, w, h, out / 0.42, { x: w / 2, y: h * 0.4 }, ENTRY);
   const y0 = h * 1.12 - (out / 0.42) * h * 1.35;
   g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, -1, 8); if (y0 > 0) g.rect(0, -5, w, y0 + 5); g.fill();
 }

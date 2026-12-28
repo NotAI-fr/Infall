@@ -7,9 +7,10 @@ import { ZONES, GRID, BLEND } from './land.js';
 import { mood, pale, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
+import { drawCore, drawLeaving, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
-import { drawGround, drawRush, drawPuff, resetSpace } from './space.js';
+import { drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
 import { paintBack, paintLand, paintTrail, pulse, goOut, clearStage } from './looks/stage.js';
@@ -139,6 +140,7 @@ export function resetView(run) {
   resetBall();
   resetBackdrop();
   resetSpace();
+  resetCore();
   for (const b of bits) b.life = 0;
   shake = lift = dip = brink = fear = 0;
   clear();
@@ -158,6 +160,7 @@ export function resetView(run) {
 export function link(run, much) {
   shock(run, much);
   if (run.feel.mood) knock(run.x, run.combo.force);
+  if (run.feel.space) strike(run.combo.force);
 }
 export function broke(run, lost) {
   calm(run, lost);
@@ -235,6 +238,7 @@ export function burst(run) {
 // The charge got full: the light runs out through the ground.
 export function charged(run) {
   full(run);
+  if (run.feel.space) fullCore();
   punch = 0.6;
 }
 export function snap(run) { // the rope tears, no way back
@@ -245,7 +249,8 @@ export function snap(run) { // the rope tears, no way back
 // pieces fly up, because the ball falls away from them.
 export function smash(run, strength) {
   show.dig(run, strength, color, scene ? scene.light : CHARGE, scene ? scene.core : WHITE);
-  breakOpen(run, strength);
+  if (run.feel.space) leaveWorld(run, strength, { light: scene.light, core: scene.core, body: color[5], deep: color[3] });
+  else breakOpen(run, strength);
   lift += run.land.levelAt(run.x) - (run.y - run.feel.lands.deep); // the next land is far below, and the view starts from where it was
   shake = 12 + 6 * strength;
   punch = 1 + 0.5 * strength;
@@ -341,6 +346,7 @@ export function draw(run, x, y, dt, state, best) {
   hit *= Math.exp(-dt * 5);
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
+  if (f.space && run.breaking && run.aim) punch += (-1.3 - punch) * ease(5); // drawn in with it
   const level = course.levelAt(x);
   lift += ((y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5 - lift) * ease(5);
   const pull = run.hooked && !run.diving ? Math.min(4, (run.speed * run.speed) / (run.rope * f.gravity)) * Math.min(1, run.swing.since / run.swing.load) : 0;
@@ -414,15 +420,16 @@ export function draw(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
 
-  if (f.space) drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light });
+  if (f.space) drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light, dt, combo: run.combo ? run.combo.level + run.combo.fill : 0 });
   else if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
-  else if (f.space) drawGround(g, { course, dash: run.dash, left, right, k, h, sx, sy, color, light: scene.light, star: scene.star, sag });
+  else if (f.space) drawGround(g, { course, dash: run.dash, left, right, k, w, h, bx: sx(x), sx, sy, color, light: scene.light, star: scene.star, dt });
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? light : color[7], core: scene ? core : WHITE });
   if (f.posts && !f.space) drawMarks(run, left, right, k, sx, sy);
   if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? light : color[7], core: scene ? core : WHITE });
-  drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
+  if (f.space) drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, color });
+  else drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
   drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), tone, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
@@ -434,12 +441,13 @@ export function draw(run, x, y, dt, state, best) {
 
   const bx = sx(x);
   const by = sy(y);
-  show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
+  if (f.space) { const fast = Math.hypot(run.dash, run.vy) || 1; drawLeaving(g, { w, h, bx: sx(x), by: sy(y), dx: run.dash / fast, dy: -run.vy / fast, dt }); }
+  else show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
   if (!scene || look) show.drain(g, w, h);
   if (less) color = scene.color; // what follows keeps its colour
   show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
   if (look) paintTrail(g, look);
-  drawFall(g, { run, w, h, k, left, dt, sx, sy });
+  if (!f.space) drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
 
   ballX = bx;

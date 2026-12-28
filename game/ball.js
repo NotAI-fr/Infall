@@ -87,7 +87,7 @@ const VEINS = BRANCHES * (1 + TWIGS), POINTS = BENDS + 1;
 const cracks = Array.from({ length: 4 }, () => ({ age: 9, size: 0, shade: HOT[0], far: new Float32Array(VEINS), at: new Float64Array(VEINS * POINTS * 2), y: new Float64Array(VEINS * POINTS) }));
 let crackAt = 0;
 export function crack(run, size) { // size: 0 to 1
-  if (!level) return;
+  if (!level || run.feel.space) return; // there a hit runs along the edge of the land
   const c = cracks[crackAt];
   crackAt = (crackAt + 1) % cracks.length;
   Object.assign(c, { age: 0, size, shade: HOT[level - 1] });

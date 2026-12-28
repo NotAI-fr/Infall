@@ -14,7 +14,7 @@ const PAPER = '#fff', DARK = '#050507';
 let seat = 0, grey = 0, first = false;
 export const intro = () => seat; // 1 while the view sits around the ball, 0 in play
 export function wait() { seat = 0; grey = 0; focus = null; queue.length = 0; crust = null; over = null; }
-export function land() { seat = 1; grey = 1; first = true; focus = null; queue.length = 0; crust = null; over = null; } // out of the clouds
+export function land(plain = true) { seat = 1; grey = plain ? 1 : 0; first = true; focus = null; queue.length = 0; crust = null; over = null; } // out of the clouds
 export function touched() { const was = first; first = false; return was; } // whether this was the first landing: the colour comes with it
 export const diving = () => first;
 export function pace(dt) { if (seat) seat = Math.max(0, seat - dt / 0.6); if (!first && grey) grey = Math.max(0, grey - dt / 0.3); }
@@ -61,6 +61,7 @@ const strength = () => (focus ? smooth(focus.t / IN) * smooth((focus.hold + back
 export function pass(real, run, down) {
   let k = 1;
   if (crust?.hold > 0) { crust.hold -= real; k = 0.08; }
+  if (crust && run.feel.space && (crust.age += real) > 0.7) crust = null; // core.js draws the way through
   if (focus) {
     focus.t += real;
     if (!focus.waits && focus.t > 0.15 && focus.t < focus.hold && run.vy < 0 && run.height < 200 - run.vy * 0.5) focus.hold = focus.t; // never into a landing

@@ -186,7 +186,7 @@ function begin(much) { // out of the clouds, into the game
   view.resetView(run);
   dive.enter(run, much, down);
   oldX = run.x; oldY = run.y;
-  show.land();
+  show.land(!feel.space);
   state = 'play';
 }
 function leap(again) { // from a touch to the clouds

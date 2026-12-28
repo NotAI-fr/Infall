@@ -97,6 +97,7 @@ function blow(t, heavy, rise) {
 }
 // The shock at a place on screen, as a share of its height. layer: 0 in the land,
 // then outwards. Everything jumps on the frame of the hit, and the wave runs through on top.
+let calm = 1;
 function heave(px, layer) {
   let sum = 0;
   for (const v of waves) {
@@ -105,7 +106,7 @@ function heave(px, layer) {
     const far = Math.abs(px - v.from) / (TRAVEL * wide) + DEEPER * layer;
     sum += v.high * (1.25 - 0.25 * v.heavy) * (v.jump + 0.85 * blow(v.age - far, v.heavy, 0.03 + 0.03 * v.heavy));
   }
-  return sum;
+  return sum * calm;
 }
 // For the layers inside the land: pixels down. They stay under its surface.
 export const sag = (px, h) => clamp(-heave(px, 0) * h * 0.5, -3, 60);
@@ -188,7 +189,9 @@ export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now
     }
   });
   fresh = false;
-  const tall = (1 + (0.9 * combo) / LEVELS) * (1 - 0.85 * flat);
+  calm = space ? 0.16 : 1;
+  // In space a combo shows in the streaks, and the ridges keep still and low.
+  const tall = space ? 0.72 : (1 + (0.9 * combo) / LEVELS) * (1 - 0.85 * flat);
 
   // The sky: broad layers with soft edges like far land.
   const tone = (t) => mix(color[0], color[1], t);
@@ -248,7 +251,7 @@ export function drawBackdrop(g, { w, h, foot = h, bx, left, lift, dt, combo: now
     if (space) lightEdge(g, w, bx, color[2], crest[n - 1], counts[n], starts[n], STEP, n === 1 ? 0.85 : 0.45);
     g.fillStyle = color[2];
     g.globalAlpha = 0.75;
-    fold(g, h, n);
+    if (!space) fold(g, h, n);
     g.globalAlpha = 1;
   }
 }

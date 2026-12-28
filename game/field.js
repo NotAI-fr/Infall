@@ -55,7 +55,7 @@ export function drawField(g, { run, x, y, k, left, right, dt, sx, sy, light, cor
         const near = wx < c.from ? ((wx - c.from + lead) / lead) ** 1.3 : clamp((c.to + TAIL - wx) / TAIL);
         return Math.max(0, near) * shown * much * (11 + 15 * on + 26 * wave(wx)) * (1 - 0.6 * dead);
       };
-      const deep = (wx) => land.ground(wx) - TOP - APART * n + 16 * Math.sin(wx / 420 + n * 1.3 - time * 5);
+      const deep = (wx) => land.ground(wx) - TOP - APART * n + (run.feel.space ? 0 : 16) * Math.sin(wx / 420 + n * 1.3 - time * 5);
       for (let i = 0; i <= many; i++) g[i ? 'lineTo' : 'moveTo'](sx(at(i)), sy(deep(at(i)) + thick(at(i))));
       for (let i = many; i >= 0; i--) g.lineTo(sx(at(i)), sy(deep(at(i)) - thick(at(i))));
     };

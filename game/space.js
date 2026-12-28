@@ -7,6 +7,7 @@
 import { GRID } from './land.js';
 import { HEAT, CORE } from './heat.js';
 import { pale } from './mood.js';
+import { coreOf } from './core.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -38,7 +39,7 @@ function once(key, w, h, paint) {
   }
   return made.get(key);
 }
-const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round light
+export const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round light
   const f = g.createRadialGradient(48, 48, 0, 48, 48, 48);
   for (const [at, a] of [[0, 'aa'], [0.3, '66'], [0.6, '22'], [0.82, '08'], [1, '00']]) f.addColorStop(at, color + a);
   g.fillStyle = f; g.fillRect(0, 0, 96, 96);
@@ -46,15 +47,15 @@ const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round light
 const TIP = 24; // of the streak below: where its head is
 const streak = (color, core) => once(`streak ${color}`, 256, 48, (g) => { // a hot head and a tail that thins out
   for (let x = 0; x < 256; x++) {
-    const t = x < TIP ? 1 - Math.sqrt(Math.max(0, 1 - ((TIP - x) / TIP) ** 2)) : (x - TIP) / (256 - TIP), much = (1 - t) ** 1.5, half = 23 * (1 - t) ** 0.7;
+    const t = x < TIP ? 1 - Math.sqrt(Math.max(0, 1 - ((TIP - x) / TIP) ** 2)) : (x - TIP) / (256 - TIP), much = (1 - t) ** 1.15, half = 23 * (1 - t) ** 0.6;
     if (half < 0.3) continue;
     const f = g.createLinearGradient(0, 24 - half, 0, 24 + half), a = (v) => Math.round(255 * v * much).toString(16).padStart(2, '0');
-    f.addColorStop(0, `${color}00`); f.addColorStop(0.3, color + a(0.16)); f.addColorStop(0.42, color + a(0.6)); f.addColorStop(0.5, core + a(1)); f.addColorStop(0.58, color + a(0.6)); f.addColorStop(0.7, color + a(0.16)); f.addColorStop(1, `${color}00`);
+    f.addColorStop(0, `${color}00`); f.addColorStop(0.28, color + a(0.14)); f.addColorStop(0.38, color + a(0.42)); f.addColorStop(0.42, core + a(1)); f.addColorStop(0.58, core + a(1)); f.addColorStop(0.62, color + a(0.42)); f.addColorStop(0.72, color + a(0.14)); f.addColorStop(1, `${color}00`);
     g.fillStyle = f; g.fillRect(x, 0, 1, 48);
   }
 });
-// Glowing gas. It joins up with itself left and right.
-const NW = 224, NH = 144;
+// Star dust: a band of soft glow, drawn out along the way you go, full of grains. It joins up with itself left and right.
+const NW = 320, NH = 208;
 function noise(x, y, cells) {
   const xi = Math.floor(x), yi = Math.floor(y), s = (t) => t * t * (3 - 2 * t), u = s(x - xi), v = s(y - yi), at = (i, j) => hash(wrap(i, cells) + j * 57.3 + cells * 9.1);
   return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
@@ -67,28 +68,46 @@ function gas(color, core) {
     if (!shape) {
       shape = new Float32Array(NW * NH);
       for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) {
-        const v = many(x + 90 * many(x + 40, y + 20), y + 70 * many(x + 130, y + 80)), band = Math.exp(-(((y / NH - 0.43 - 0.13 * Math.sin((x / NW) * TAU)) / 0.3) ** 2));
-        shape[y * NW + x] = clamp((v - 0.3) * 2.6) ** 1.5 * band;
+        const off = y / NH - 0.42 - 0.1 * Math.sin((x / NW) * TAU), v = many(x + 40 * many(x + 40, y + 20), y * 3.2 + 60 * off), band = Math.exp(-((off / 0.2) ** 2)), wide = Math.exp(-((off / 0.36) ** 2));
+        shape[y * NW + x] = clamp(0.16 * wide + clamp((v - 0.36) * 2.5) ** 1.3 * band * 0.9);
       }
     }
     const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), a = rgb(DEEP[color]), b = rgb(color), hotter = rgb(core), p = g.createImageData(NW, NH);
     for (let i = 0; i < shape.length; i++) {
       const v = shape[i], warm = clamp(v * 1.7 - 0.1), hot = clamp((v - 0.55) * 1.5);
       for (let c = 0; c < 3; c++) { const mid = a[c] + (b[c] - a[c]) * warm; p.data[i * 4 + c] = mid + (hotter[c] - mid) * hot * 0.7; }
-      p.data[i * 4 + 3] = 255 * Math.min(0.9, v * 1.1);
+      p.data[i * 4 + 3] = 255 * Math.min(0.8, v * 0.95);
     }
     g.putImageData(p, 0, 0);
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 1500; i++) { // the grains, where the dust is thick
+      const x = hash(i) * NW, y = NH * (0.42 + 0.1 * Math.sin((x / NW) * TAU) + 0.3 * (hash(i + 0.3) + hash(i + 0.6) - 1)), big = hash(i + 0.9) ** 6;
+      g.globalAlpha = 0.12 + 0.4 * hash(i + 0.1) ** 2; g.fillRect(x, y, 0.55 + big * 0.7, 0.55 + big * 0.5);
+    }
   });
 }
+// The edge of a world: air that glows above it, and light that sinks into it.
+const RIM = 64, RIMMED = 200; // pixels above the edge, and in all
+const rim = (color, core) => once(`rim ${color}`, 4, RIMMED, (g) => {
+  for (let y = 0; y < RIMMED; y++) {
+    const up = y < RIM, t = up ? 1 - y / RIM : (y - RIM) / (RIMMED - RIM), a = up ? 0.55 * (1 - t) ** 2.4 : 0.78 * (1 - t) ** 2.3;
+    g.fillStyle = color; g.globalAlpha = a; g.fillRect(0, y, 4, 1);
+  }
+});
 export function ready() { // all of it before the run, so nothing is painted in play
-  [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); streak(c, i ? CORE[i - 1] : '#ffffff'); });
+  [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); streak(c, i ? CORE[i - 1] : '#ffffff'); rim(c, i ? CORE[i - 1] : '#ffffff'); });
+  rim(GREY, '#ffffff'); [COLD, GREY, ...HEAT].forEach(coreOf);
   gas(GREY, '#ffffff'); soft(GREY); soft('#ffffff'); streak(GREY, '#ffffff'); streak('#ffffff', '#ffffff');
   paintFar(0, 0, ['rgb(4,5,10)', 'rgb(47,56,86)']);
 }
 
+// While the ground opens, it pulls: light bends towards it and what lies around sinks in.
+export const pull = { x: 0, y: 0, much: 0, wide: 1 }; // where on the screen, how much, and how far it reaches
+const sink = (px) => (pull.much > 0.01 ? pull.much * pull.wide * 0.3 * Math.exp(-(((px - pull.x) / (pull.wide * 0.55)) ** 2)) : 0); // pixels down
 let grey = 0; // how much of the colour is gone, in a focus and before the first touch
-const lamp = (color) => (grey > 0.5 ? GREY : HEAT.includes(color) ? color : COLD); // which of the painted lights to copy
-const beam = (color) => { const c = lamp(color), n = HEAT.indexOf(c); return streak(c, n < 0 ? '#ffffff' : CORE[n]); };
+export const setGrey = (much) => { grey = much; };
+export const lamp = (color) => (grey > 0.5 ? GREY : HEAT.includes(color) ? color : COLD); // which of the painted lights to copy
+export const beam = (color) => { if (color === '#ffffff') return streak(color, color); const c = lamp(color), n = HEAT.indexOf(c); return streak(c, n < 0 ? '#ffffff' : CORE[n]); };
 
 // ---- streaks
 // One layer of lights, near: how fast they pass, next to the land. Slow they are
@@ -100,6 +119,12 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
     const px = wrap(hash(id) * span * 3 - left * k * near * (0.8 + 0.4 * hash(id + 0.4)), span) - long - 20, py = y(hash(id + 0.5), px, id);
     if (py < -20) continue;
     g.globalAlpha = alpha * (0.45 + 0.55 * hash(id + 0.9));
+    if (pull.much > 0.01) { // bent round, and drawn in
+      const dx = pull.x - px, dy = pull.y - py, d = Math.hypot(dx, dy) || 1, near = pull.much * Math.exp(-d / (pull.wide * 2.2)), turn = Math.atan2(-dy, -dx) - 0.7, way = Math.atan2(Math.sin(turn - angle), Math.cos(turn - angle)), a = angle + way * Math.min(1, near * 1.6), cc = Math.cos(a), ss = Math.sin(a);
+      g.setTransform(m * cc, m * ss, -m * ss, m * cc, m * (px + dx * near * 0.55), m * (py + dy * near * 0.55));
+      g.drawImage(picture, -big * 0.5, -big, long + 90 * near, big * 2);
+      continue;
+    }
     g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * py);
     g.drawImage(picture, -big * 0.5, -big, long, big * 2);
   }
@@ -108,12 +133,22 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
 }
 const rate = (dash) => clamp((dash - 1800) / 7500, 0, 1.25);
 // In front of the hills and behind the ball: the near ones, which carry the speed.
-export function drawRush(g, { run, w, h, left, k, by, star, light }) {
+let struck = 0;
+export function strike(force) { struck = Math.max(struck, clamp(0.35 + force)); edgeHit = 0; }
+export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) {
   const fast = rate(run.dash), angle = 0.55 * Math.atan2(-run.vy, Math.max(600, run.dash));
   if (fast < 0.02) return;
-  const hot = beam(light), white = streak('#ffffff', '#ffffff'), hush = (v) => { const y = v * h * 0.72; return Math.abs(y - by) < 16 ? -99 : y; }; // never right through the ball
-  lightsBy(g, white, { w, seed: 300, count: 12 + Math.round(10 * fast), near: 0.55, left, k, dash: run.dash, angle, size: 2.4, reach: w * (0.34 + 0.05 * star) * fast, alpha: 0.7 * clamp(fast * 2), y: hush });
-  lightsBy(g, hot, { w, seed: 500, count: 7 + Math.round(2.5 * star), near: 1.25, left, k, dash: run.dash, angle, size: 5 + 0.9 * star, reach: w * (0.3 + 0.16 * star) * fast, alpha: 0.5 + 0.11 * star, y: hush });
+  const hot = beam(light), white = beam('#ffffff'), hush = (v) => { const y = v * h * 0.72; return Math.abs(y - by) < 16 ? -99 : y; }; // never right through the ball
+  struck *= Math.exp(-dt * 4); // a hit drives all of it on
+  const go = fast * (1 + 0.1 * combo + 0.7 * struck), more = Math.min(1.8, Math.sqrt(w / 412));
+  // Dust close by, out of focus.
+  const blur = soft(lamp(light)), n = Math.round(9 * more);
+  for (let i = 0; i < n; i++) {
+    const size = w ** 0.5 * (0.5 + 2.2 * hash(i + 71) ** 2), long = size * (1 + 2.4 * fast), span = w + long * 4, x = wrap(hash(i + 70) * span * 3 - left * k * (0.3 + 0.5 * hash(i + 73)), span) - long * 2;
+    g.globalAlpha = 0.2 + 0.2 * hash(i + 74); g.drawImage(blur, x - long, h * 0.72 * hash(i + 75) - size, long * 2, size * 2);
+  }
+  lightsBy(g, white, { w, seed: 300, count: Math.round((10 + 9 * fast + 2 * combo) * more), near: 0.55, left, k, dash: run.dash, angle, size: 2.1, reach: w * (0.4 + 0.07 * star) * go / more, alpha: 0.85 * clamp(fast * 2), y: hush });
+  lightsBy(g, hot, { w, seed: 500, count: Math.round((6 + 2.4 * star) * more), near: 1.25, left, k, dash: run.dash, angle, size: 4 + 0.8 * star, reach: w * (0.42 + 0.2 * star) * go / more, alpha: 0.6 + 0.1 * star, y: hush });
 }
 
 // ---- what hangs in the sky
@@ -263,7 +298,7 @@ export const drawBody = (g, kind, o) => BODIES[kind](g, { time: 0, ...o });
 
 // ---- the sky
 // heave: how a hit lifts a place. combo: 0 to 6. flat: 1 after a miss. star: 0 to 4, the stage, eased.
-const STARS = [[32, 0.012, 1.5, 0.75, 0.02], [20, 0.035, 2.1, 0.9, 0.07], [11, 0.09, 2.8, 1, 0.16]]; // how many, how near, how big, how bright, how long at full speed
+const STARS = [[34, 0.012, 1.4, 0.8, 0.035], [24, 0.035, 1.8, 0.95, 0.1], [14, 0.09, 2.3, 1, 0.22]]; // how many, how near, how big, how bright, how long at full speed
 const farSky = document.createElement('canvas');
 let farKey = '';
 function paintFar(star, full, color) {
@@ -275,7 +310,7 @@ function paintFar(star, full, color) {
   g.globalAlpha = 1; g.fillStyle = color[0]; g.fillRect(0, 0, NW, NH);
   for (const [n, much] of [[low, 1 - part], [low + 1, part]]) { // in the colours of the two stages the ball is between
     if (much < 0.03 || n > 4) continue;
-    g.globalAlpha = clamp(much * (0.62 + 0.04 * full + 0.04 * star));
+    g.globalAlpha = clamp(much * (0.55 + 0.035 * full + 0.04 * star));
     g.drawImage(grey > 0.5 ? gas(GREY, '#ffffff') : gas(n ? HEAT[n - 1] : COLD, n ? CORE[n - 1] : '#ffffff'), 0, -NH * 0.1, NW, NH * 0.86);
   }
   g.globalAlpha = 1;
@@ -283,7 +318,6 @@ function paintFar(star, full, color) {
   air.addColorStop(0, see(color[1], 0)); air.addColorStop(1, see(color[1], 0.85));
   g.fillStyle = air; g.fillRect(0, NH * 0.42, NW, NH * 0.6);
 }
-const edge = new Float32Array(200);
 let world = '', swapped = 9;
 export function resetSpace() { world = ''; }
 export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, dt, time, combo, flat, star, dash, vy, color, glow, land, depth, heave }) {
@@ -294,15 +328,15 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   // What hardly moves is painted small, only when its colours change, and copied once.
   const wide = Math.max(w, h * 0.95) * 1.7, push = heave(w * 0.5, 5), up0 = Math.max(0, push);
   paintFar(star, combo * (1 - flat) - 3 * flat, color);
-  for (let x = -wrap(left * 0.0035, wide); x < w; x += wide) g.drawImage(farSky, x, -h * 0.3 * up0, wide + 1, h * (1 + 0.5 * up0));
+  const top = -h * 0.3 * up0, high = h * (1 + 0.5 * up0), part = clamp((foot - top) / high); // no more of it than shows above the land
+  for (let x = -wrap(left * 0.0035, wide); x < w; x += wide) g.drawImage(farSky, 0, 0, NW, NH * part, x, top, wide + 1, high * part);
 
   const fast = rate(dash), angle = 0.4 * Math.atan2(-vy, Math.max(600, dash)), white = streak('#ffffff', '#ffffff');
   STARS.forEach(([count, near, size, much, long], n) => lightsBy(g, white, { w, seed: n * 60, count: Math.round(count * clamp(Math.sqrt(w / 412), 1, 1.8)), near, left, k: 0.2, dash, angle, size, reach: w * long * fast * (1 + 0.16 * star * star), alpha: much, y: (v, px) => v * h * 0.7 + lift * 0.03 - 0.35 * h * heave(px, 5) }));
 
-  currents();
-  g.globalAlpha = 1;
-  const shown = (o) => ({ time, to: Math.atan2(by - o.y, bx - o.x), lit: clamp(star / 4), body: color[3], shade: color[1], bright: color[2], glow, push: heave(o.x, 3), ...o });
-  const grow = 0.6 + 0.4 * clamp(swapped / 0.8) ** 0.5, up = lift * 0.1;
+  const drawn = (o) => { const n = 0.16 * pull.much; return n > 0.002 ? { ...o, x: o.x + (pull.x - o.x) * n, y: o.y + (pull.y - o.y) * n } : o; }; // the pull reaches them too
+  const shown = (o) => ({ time, to: Math.atan2(by - o.y, bx - o.x), lit: clamp(star / 4), body: color[3], shade: color[1], bright: color[2], glow, push: heave(o.x, 3), ...drawn(o) });
+  const grow = 0.5 + 0.5 * clamp(swapped / 1.1) ** 0.5, up = lift * 0.1;
   if (kind === 'orbit') drawBody(g, kind, shown({ x: w * 0.84, y: h * 0.17 + up, r: side * 0.56 * grow }));
   else if (kind === 'skim') drawBody(g, kind, shown({ x: w * 0.8, y: h * 0.2 + up - 0.2 * h * heave(w * 0.8, 3), r: side * 0.3 * grow, travel: left * 0.05 }));
   else if (kind === 'hole') drawBody(g, kind, shown({ x: w * 0.66, y: h * 0.36 + up - 0.2 * h * heave(w * 0.66, 3), r: side * (0.15 + 0.012 * clamp(depth - 5, 0, 6)) * grow }));
@@ -333,21 +367,6 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
     }
     g.setTransform(m, 0, 0, m, 0, 0); g.globalAlpha = 1;
   }
-  function currents() { // long bodies of light that taper out. A combo makes them fuller
-    const full = (0.7 + 0.22 * combo) * (1 - 0.85 * flat), count = Math.min(edge.length - 1, Math.ceil(w / 14)), step = w / count;
-    for (let n = 0; n < 2; n++) {
-      const pass = left * (0.008 + 0.007 * n), base = h * (0.17 + 0.17 * n) + lift * (0.05 + 0.03 * n);
-      const thick = (px) => clamp(Math.sin((px + pass) / (170 + 50 * n) + n * 2.4) * 0.75 + 0.35) * (0.7 + 0.3 * Math.sin((px + pass) / 61 + n));
-      for (let i = 0; i <= count; i++) { const px = i * step; edge[i] = base + h * 0.03 * (Math.sin((px + pass) / 120 + n * 2) + 0.4 * Math.sin((px + pass) / 47 + n)) - (px - w / 2) * 0.12 - h * 0.6 * heave(px, 4 - n); }
-      for (const [slice, much] of [[1, 0.34], [0.3, 0.42]]) {
-        g.fillStyle = slice < 1 ? color[2] : color[1]; g.globalAlpha = Math.min(0.75, much * (0.7 + 0.12 * combo));
-        g.beginPath();
-        for (let i = 0; i <= count; i++) g.lineTo(i * step, edge[i]);
-        for (let i = count; i >= 0; i--) g.lineTo(i * step, edge[i] + h * 0.035 * full * slice * thick(i * step));
-        g.fill();
-      }
-    }
-  }
 }
 // The light on the edge of a ridge, strongest near the ball.
 export function lightEdge(g, w, bx, color, y, many, from, step, much) {
@@ -355,48 +374,48 @@ export function lightEdge(g, w, bx, color, y, many, from, step, much) {
   f.addColorStop(0, see(color, 0.12)); f.addColorStop(0.25, color); f.addColorStop(1, see(color, 0.12));
   g.strokeStyle = f; g.globalAlpha = much; g.lineWidth = 1.5; g.lineJoin = 'round';
   g.beginPath();
-  for (let i = 0; i < many; i++) g.lineTo(from + i * step, y[i]);
+  for (let i = 0; i < many; i++) g.lineTo(from + i * step, y[i] + 0.6 * sink(from + i * step));
   g.stroke();
   g.globalAlpha = 1;
 }
 
-// ---- the ground: dark, with a bright edge. Light runs in it, as fast as the ball goes
-export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, color, light, star, sag }) {
+// ---- the ground: the edge of a planet. Air glows over it, light sinks into it,
+// and sparks run in even lanes below, as fast as the ball goes
+let edgeHit = 9; // seconds since the last hit, which runs out along the edge
+export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, color, light, star, dt, bright = 1 }) {
   const a = Math.max(0, Math.floor((left - course.from) / GRID)), b = Math.ceil((right - course.from) / GRID);
   course.build(right + GRID * 2);
-  const px = (i) => sx(course.from + i * GRID);
-  const surface = (down) => { for (let i = a; i <= b; i++) g.lineTo(px(i), sy(course.height(i)) + down); };
+  edgeHit += dt;
+  const px = (i) => sx(course.from + i * GRID), n = HEAT.indexOf(lamp(light)), hot = n < 0 ? '#ffffff' : CORE[n];
+  const surface = () => { g.beginPath(); for (let i = a; i <= b; i++) g.lineTo(px(i), sy(course.height(i)) + sink(px(i))); };
   g.fillStyle = color[5];
-  g.beginPath(); surface(0); g.lineTo(px(b), h); g.lineTo(px(a), h); g.fill();
-  g.lineJoin = 'round'; g.strokeStyle = color[6];
-  for (const [deep, wide, much] of [[20, 40, 0.8], [66, 54, 0.45], [135, 84, 0.22]]) { // lit from above, a little way down
-    g.lineWidth = wide * k; g.globalAlpha = much;
-    g.beginPath(); surface(deep * k); g.stroke();
+  surface(); g.lineTo(px(b), h); g.lineTo(px(a), h); g.fill();
+  // One picture of the edge, in slices that lean with the land. They meet on whole pixels, so no seams show.
+  const m = g.getTransform().a, picture = rim(lamp(light), hot), step = Math.max(12, w / 50), scale = (0.62 + 0.09 * star) * Math.min(1.25, h / 800 + 0.15), ground = (x) => sy(course.ground(left + x / k)) + sink(x);
+  let x0 = 0, y0 = ground(0);
+  for (let x = step; x0 < w; x += step) {
+    const x1 = Math.round(x * m) / m, y1 = ground(x1);
+    g.setTransform(m * (x1 - x0) / 4, m * (y1 - y0) / 4, 0, m, m * x0, m * y0);
+    const wave = edgeHit < 0.6 ? clamp(1 - Math.abs(Math.abs((x0 + x1) / 2 - bx) - edgeHit * w * 2.6) / (w * 0.2)) * (1 - edgeHit / 0.6) : 0, tall = scale;
+    g.globalAlpha = Math.min(1, 0.85 * bright + 0.15 * wave * wave * (3 - 2 * wave));
+    g.drawImage(picture, 0, 0, 4, RIMMED, 0, -RIM * tall, 4, RIMMED * tall);
+    x0 = x1; y0 = y1;
   }
-  // Craters, each with its far rim in the light.
-  const far = 1100;
-  for (let n = Math.floor(left / far) - 1; n * far < right + far; n++) {
-    const at = (n + 0.7 * hash(n + 0.3)) * far, size = (80 + 170 * hash(n + 0.7) ** 2) * k, x = sx(at), y = sy(course.ground(at) - 300 - 560 * hash(n + 0.1)) + sag(sx(at), h);
-    if (y - size > h) continue;
-    const slope = Math.atan((course.ground(at + 90) - course.ground(at - 90)) / 180);
-    g.fillStyle = color[6]; g.globalAlpha = 0.3; g.beginPath(); g.ellipse(x, y, size * 1.2, size * 0.36, -slope, 0, TAU); g.fill();
-    g.globalAlpha = 0.9; g.lineWidth = Math.max(1.2, 11 * k); g.beginPath(); g.ellipse(x, y, size * 1.2, size * 0.36, -slope, 0.15, Math.PI - 0.15); g.stroke();
-  }
-  // Streaks under the surface, still in the land: these show how fast you go.
-  const gap = 150, m = g.getTransform().a, p = beam(light);
-  for (let n = Math.floor((left - 900) / gap); n * gap < right; n++) {
-    const at = (n + 0.8 * hash(n + 0.2)) * gap, v = hash(n + 0.6), y = sy(course.ground(at) - 46 - 520 * v * v), x = sx(at);
-    if (y > h + 10) continue;
-    const slope = -Math.atan((course.ground(at + 200) - course.ground(at)) / 200), long = (90 + dash * 0.05) * (0.5 + hash(n + 0.4)) * k, size = (30 - 14 * v) * k, c = Math.cos(slope), s = Math.sin(slope);
-    g.globalAlpha = (0.65 - 0.45 * v) * (0.55 + 0.11 * star);
+  g.setTransform(m, 0, 0, m, 0, 0);
+  // The lanes.
+  const gap = 1150, p = beam(light);
+  for (let lane = 0; lane < 3; lane++) for (let i = Math.floor((left - 1600) / gap); i * gap < right; i++) {
+    const id = i * 4 + lane, at = (i + 0.25 * lane + 0.3 * hash(id + 0.2)) * gap, y = sy(course.ground(at) - 85 - 130 * lane), x = sx(at);
+    if (y > h + 10 || hash(id + 0.4) < 0.12) continue;
+    const slope = -Math.atan((course.ground(at + 300) - course.ground(at)) / 300), long = (320 + dash * 0.13) * (0.6 + 0.7 * hash(id + 0.6)) * k, size = (21 - 4 * lane) * k, c = Math.cos(slope), s = Math.sin(slope);
+    g.globalAlpha = (0.95 - 0.2 * lane) * (0.6 + 0.1 * star);
     g.setTransform(m * c, m * s, -m * s, m * c, m * x, m * y);
     g.drawImage(p, 0, -size, long, size * 2);
   }
   g.setTransform(m, 0, 0, m, 0, 0);
   g.globalAlpha = 1;
-  // The ball lights the ground it is over.
-  g.strokeStyle = color[2]; g.lineWidth = 2.2;
-  g.beginPath(); surface(0); g.stroke();
+  g.strokeStyle = pale(hot, grey); g.lineWidth = 2.4; g.lineJoin = 'round';
+  surface(); g.stroke();
 }
 // Dust off the land, lit by the ball: soft, and it spreads as it dies.
 export function drawPuff(g, x, y, k, life, light) {
@@ -420,84 +439,44 @@ function drops(g, picture, w, h, far, layers, v, down, seed, much) {
   });
   g.setTransform(m, 0, 0, m, 0, 0); g.globalAlpha = 1;
 }
-const LEAN = 0.42, SLOPE = -0.16; // the way of the fall, and how the dust lies
-const SHEETS = Array.from({ length: 16 }, (_, i) => ({ at: 0.34 + (0.58 * (i + 0.5 * hash(i))) / 16, x: hash(i + 30), size: 0.6 + 1.3 * hash(i + 60), id: i })).sort((a, b) => a.size - b.size);
-const PITS = Array.from({ length: 26 }, (_, i) => ({ a: (hash(i + 5) - 0.5) * 0.8, deep: 0.02 + 0.75 * hash(i + 25) ** 1.4, size: 0.02 + 0.07 * hash(i + 45) ** 2 }));
-const COVER = '#1c1d24';
-function lens(g, x, y, long, thick) { // a strand of dust, a point at both ends
-  const ex = x + long, ey = y + long * SLOPE, mx = (x + ex) / 2, my = (y + ey) / 2;
-  g.moveTo(x, y); g.quadraticCurveTo(mx, my - thick, ex, ey); g.quadraticCurveTo(mx, my + thick * 0.7, x, y);
-}
-// s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels.
-export function fallBack(g, w, h, { s, v, far, bx, by, warm }) {
-  grey = 1; // only the ball has a colour until you land
-  g.fillStyle = '#030306'; g.fillRect(0, 0, w, h);
-  const gasUp = h * 0.1 - far * 0.02;
-  g.globalAlpha = 0.34; g.drawImage(gas(GREY, '#ffffff'), -w * 0.6, gasUp, w * 2.4, h * 0.75); g.globalAlpha = 1;
-  const white = streak('#ffffff', '#ffffff'), down = Math.atan2(1, LEAN);
-  drops(g, white, w, h, far, [[40, 0.02, 1.4, 0.7, 26], [26, 0.05, 2, 0.85, 70], [14, 0.11, 2.7, 1, 150]], v, down, 0, 1 - 0.8 * smooth((s - 0.35) / 0.4));
-  // The planet stays where the run will find it. Its light is the ball.
-  const x = w * 0.24, y = h * 0.2;
-  const high = far * 0.012; // it falls behind
-  drawBody(g, 'moon', { x, y: y - high * 0.3, r: Math.min(w, h) * 0.1, tilt: -0.32, to: Math.atan2(by - y, bx - x), lit: 0.15 + 0.2 * warm, body: '#0d0d13', shade: '#4a4a56', bright: '#dcdce6', glow: GREY });
-  // The moon, growing.
-  const near = 1 + 3.2 * smooth(s / 0.7), R = Math.max(w, h) * 1.5 * near, top = h * 0.86 - h * 1.1 * smooth(s / 0.62), cx = w * 0.42;
-  const f = g.createLinearGradient(0, top, 0, Math.max(top + 10, top + h * 0.5 * near));
-  f.addColorStop(0, '#34343e'); f.addColorStop(0.35, '#17171d'); f.addColorStop(1, '#0a0a0e');
-  if (s < 0.6) {
-    const wide = w * 1.1;
-    g.globalAlpha = 0.35; g.drawImage(soft('#9a9aac'), cx - wide, top - h * 0.13, wide * 2, h * 0.26); g.globalAlpha = 1;
-  }
-  g.fillStyle = f; g.beginPath(); g.arc(cx, top + R, R, 0, TAU); g.fill();
-  const l = g.createLinearGradient(0, 0, w, 0); l.addColorStop(0, '#fff4'); l.addColorStop(0.5, '#fff'); l.addColorStop(1, '#fff4');
-  g.strokeStyle = l; g.lineWidth = 2; g.stroke();
-  for (const rim of [false, true]) {
-    g.beginPath();
-    for (const p of PITS) {
-      const deep = p.deep * h * near, turn = (p.a * 1.6 * w * near) / (R - deep), d = R - deep, px = cx + d * Math.sin(turn), py = top + R - d * Math.cos(turn);
-      const a = Math.min(w * 0.2, p.size * h * near), b = a * (0.12 + 0.62 * clamp(deep / (h * 0.8)));
-      if (px < -a || px > w + a || py - b > h || py + b < 0) continue;
-      if (rim) { g.moveTo(px + a * Math.cos(turn + 0.2), py + b * 0.2); g.ellipse(px, py, a, b, turn, 0.2, Math.PI - 0.2); } else { g.moveTo(px + a, py); g.ellipse(px, py, a, b, turn, 0, TAU); }
-    }
-    if (rim) { g.strokeStyle = '#8c8c9a'; g.globalAlpha = 0.6 * (1 - smooth((s - 0.35) / 0.25)); g.lineWidth = 1 + 0.5 * near; g.stroke(); } else { g.fillStyle = '#08080c'; g.globalAlpha = 0.6 * (1 - smooth((s - 0.35) / 0.25)); g.fill(); }
-  }
+const LEAN = 0.42; // the way of the fall
+const PASSED = [ // the worlds you fall past: when, where, how big, how near
+  { kind: 'moon', at: 0, x: 0.24, y: 0.2, r: 0.1, near: 0.5, tilt: -0.32 },
+  { kind: 'small', at: 0, x: 0.84, y: 0.12, r: 0.035, near: 0.25 },
+  { kind: 'meteor', at: 0.36, x: 0.86, y: 0.5, r: 0.2, near: 2.6, seed: 2 },
+  { kind: 'small', at: 0.45, x: 0.14, y: 0.5, r: 0.07, near: 3.4 },
+  { kind: 'moon', at: 0.6, x: 0.12, y: 0.55, r: 0.26, near: 3.2, tilt: 0.3 },
+];
+const SKY = { body: '#0c1024', shade: '#2f3d78', bright: '#cdd8ff' };
+// What the start leads into: the light of the first stage, the one you land with.
+export const ENTRY = { light: HEAT[0], core: CORE[0], deep: '#3d0d0c' };
+// s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels. warm: the fire of the ball.
+export function fallBack(g, w, h, { s, v, far, bx, by, warm, time }) {
+  grey = 0;
+  const side = Math.min(w, h), heat = smooth((s - 0.45) / 0.35);
+  g.fillStyle = '#02030a'; g.fillRect(0, 0, w, h);
+  g.globalAlpha = 0.65 * (1 - heat); g.drawImage(gas(COLD, '#ffffff'), -w * 0.6, h * 0.02 - far * 0.02, w * 2.6, h * 0.85);
+  if (heat > 0) { g.globalAlpha = 0.8 * heat; g.drawImage(gas(HEAT[0], CORE[0]), -w * 0.6, h * 0.02 - far * 0.02, w * 2.6, h * 0.95); }
   g.globalAlpha = 1;
-  sheets(g, w, h, s, false);
-  if (v > 0.1) drops(g, white, w, h, far, [[12, 0.8, 2.6, 0.6, 190], [6, 1.5, 5, 0.75, 420]], v, down, 400, v); // dust, going past
-}
-function sheets(g, w, h, s, front) {
-  for (const c of SHEETS) {
-    if (c.size > 1.3 !== front) continue;
-    const y = h * 0.45 + (c.at - s) * h * 8 * (0.5 + 0.55 * c.size), wide = w * 1.5 * c.size, x = c.x * w - wide * 0.5 - (s - c.at) * w * 1.6;
-    if (y > h + 240 || y < -160) continue;
-    const m = g.getTransform().a, cos = Math.cos(SLOPE), sin = Math.sin(SLOPE), tall = 90 * c.size;
-    g.setTransform(m * cos, m * sin, -m * sin, m * cos, m * x, m * y); // a glowing layer, with fine strands in it
-    g.globalAlpha = 0.5; g.drawImage(soft(GREY), 0, -tall, wide, tall * 2);
-    g.setTransform(m, 0, 0, m, 0, 0);
-    g.fillStyle = '#e6e6f0'; g.globalAlpha = 0.6;
-    g.beginPath();
-    for (let i = 0; i < 4; i++) lens(g, x + wide * 0.4 * hash(c.id * 7 + i), y + (i - 1.5) * 13 * c.size, wide * (0.35 + 0.3 * hash(c.id * 5 + i)), 1.6 * c.size);
-    g.fill();
+  const white = beam('#ffffff'), down = Math.atan2(1, LEAN);
+  drops(g, white, w, h, far, [[44, 0.02, 1.4, 0.8, 40], [30, 0.06, 1.8, 0.95, 120], [16, 0.14, 2.3, 1, 260]], v, down, 0, 1);
+  for (const p of PASSED) {
+    const y = h * p.y - (s - p.at) * h * p.near * (p.at ? 1.9 : 1), x = w * p.x - (s - p.at) * w * 0.3 * p.near * (p.at ? 1 : 0.4), r = side * p.r;
+    if (y > h + r * 2.4 || y < -r * 2.4) continue;
+    drawBody(g, p.kind, { x, y, r, tilt: p.tilt, seed: p.seed, time, to: Math.atan2(by - y, bx - x), lit: 0.35 + 0.5 * warm, ...SKY, glow: COLD });
   }
-  g.globalAlpha = 1;
-}
-// The last sheet is so thick that nothing shows through. up: -1 seen from its other side.
-function cover(g, w, y, up, h) {
-  const at = (x) => y + (x - w / 2) * SLOPE;
-  g.fillStyle = COVER;
-  g.beginPath(); g.moveTo(-10, at(-10)); g.lineTo(w + 10, at(w + 10)); g.lineTo(w + 10, up > 0 ? h + 10 : -10); g.lineTo(-10, up > 0 ? h + 10 : -10); g.fill();
-  for (const part of [0, 1, 2]) {
-    g.fillStyle = [COVER, '#3a3b46', '#a4a4b2'][part];
-    g.globalAlpha = [1, 0.8, 0.7][part];
-    g.beginPath();
-    for (let i = 0; i < 14; i++) { const x = w * (1.5 * hash(i + 9 * part) - 0.55), long = w * (0.5 + 0.7 * hash(i + 40)), off = part ? 230 * (hash(i + 70 * part) - 0.12) : -24 * hash(i + 3); lens(g, x, at(x) + up * off, long, [20, 7, 1.8][part]); }
-    g.fill();
+  // The first world: a dark planet with glowing air, its fire already showing.
+  const near = 1 + 2.4 * smooth(s / 0.85), R = Math.max(w, h) * 0.95 * near, top = h * 0.84 - h * 0.62 * smooth((s - 0.08) / 0.8), cx = w * 0.56, cy = top + R, air = HEAT[0];
+  g.globalAlpha = 0.9 * (1 - heat); g.drawImage(soft(COLD), cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48);
+  g.globalAlpha = 0.35 + 0.65 * heat; g.drawImage(soft(air), cx - R * 1.24, cy - R * 1.24, R * 2.48, R * 2.48);
+  g.globalAlpha = 1; g.fillStyle = '#05060f'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
+  for (const [deep, much] of [[5, 0.6], [17, 0.34], [36, 0.18], [64, 0.09]]) { g.strokeStyle = heat > 0.5 ? air : '#7f93e0'; g.globalAlpha = much; g.lineWidth = 14 + deep * 0.4; g.beginPath(); g.arc(cx, cy, R - deep, -2.7, -0.45); g.stroke(); }
+  g.globalAlpha = 1; g.strokeStyle = heat > 0.5 ? CORE[0] : '#eaf0ff'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+  // Its fire, deep inside: where you are going.
+  const fx = cx - w * 0.02, fy = top + h * (0.34 - 0.1 * heat), fr = side * (0.35 + 0.7 * heat);
+  g.globalAlpha = 0.35 + 0.65 * heat; g.drawImage(soft(air), fx - fr, fy - fr * 0.6, fr * 2, fr * 1.2); g.globalAlpha = 1;
+  if (v > 0.1) {
+    drops(g, white, w, h, far, [[12, 0.8, 2.4, 0.8, 260]], v, down, 400, v);
+    drops(g, beam(heat > 0 ? air : COLD), w, h, far, [[9, 1.4, 5, 0.95, 520]], v, down, 500, v * (0.4 + 0.6 * heat));
   }
-  g.globalAlpha = 1;
 }
-export function fallFront(g, w, h, s) {
-  sheets(g, w, h, s, true);
-  const y = h * 1.1 + (0.86 - s) * h * 9;
-  if (y < h + w * 0.2) cover(g, w, y, 1, h);
-}
-export function fallOut(g, w, h, part) { cover(g, w, h * 1.15 - part * h * 1.4, -1, h); }
