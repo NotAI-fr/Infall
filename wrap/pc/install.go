@@ -70,11 +70,19 @@ func savesFolder(base string) string {
 		_, chromium := os.Lstat(filepath.Join(old, "chromium", "SingletonLock"))
 		_, firefox := os.Lstat(filepath.Join(old, "firefox", "lock"))
 		if chromium != nil && firefox != nil && os.Rename(old, folder) == nil {
+			forget("swing-game")
 			return folder
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
 	return old
+}
+
+// On Linux a browser keeps its cache for a folder of saves in another place, by the same name.
+func forget(name string) {
+	if cache, err := os.UserCacheDir(); err == nil && !windows {
+		os.RemoveAll(filepath.Join(cache, name))
+	}
 }
 
 // Whether that file is this game, and not another program with the same name.
@@ -147,6 +155,7 @@ func uninstall(all bool) error {
 		for i := 0; i < 20 && os.RemoveAll(saves) != nil; i++ { // the browser may still be closing its files
 			time.Sleep(500 * time.Millisecond)
 		}
+		forget("infall")
 	}
 	if windows {
 		return powershell(`$menu = [Environment]::GetFolderPath('Programs')

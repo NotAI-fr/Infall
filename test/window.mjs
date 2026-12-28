@@ -3,7 +3,7 @@
 // The second one has old versions from test/old.sh, which update themselves to the first.
 // Needs Node 22 and a Chromium-type browser.
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -168,6 +168,7 @@ await wait(1500);
 assert.ok(await w.ask('window.fresh'), 'once');
 await w.close();
 assert.ok(same(is, resolve(folder, 'Play Infall' + (windows ? '.exe' : ''))), 'which is installed under the new name');
+if (!windows) mkdirSync(under('.cache', 'swing-game', 'chromium'), { recursive: true }); // what most browsers leave
 w = await open(is);
 await w.playing();
 assert.ok(Object.values(await w.ask('({ ...localStorage })')).includes('777'), 'with the score');
