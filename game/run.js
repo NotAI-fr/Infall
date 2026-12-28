@@ -61,6 +61,8 @@ export class Run {
     this.opening = true; // the first rope holds itself to the bottom
     this.held = false;
     this.hooked = false;
+    this.early = -9; // when a hold began that is a tap if it is let go at once,
+    this.cameIn = 0; // and how steeply the ball came down on the land then
     this.cx = this.cy = this.rope = 0;
     this.tight = 0; // how much a late hold tightened this rope, 0 to 1
     this.swing = feel.curve || feel.heavy ? { angle: 0 } : null; // where the ball is on its swing
@@ -343,6 +345,7 @@ export class Run {
   press() {
     if (this.held) return;
     this.held = true;
+    const promised = this.armed; // a skip is already coming, and one more tap does not change that
     this.apart = [this.time - this.heldAt, this.apart[0]];
     this.heldAt = this.time;
     if (this.feel.heavy) {
@@ -368,10 +371,18 @@ export class Run {
     if (this.skid > 0) {
       if (rested) this.skip();
     } else {
-      const spot = rested && this.landing(this.slung ? this.feel.slingEarly : this.window.early);
+      const spot = (rested || (promised && this.feel.near)) && this.landing(promised && this.feel.near ? this.feel.near.tap + 0.1 : this.slung ? this.feel.slingEarly : this.window.early);
       // On steep land a rope that can still save you comes first.
       if (spot && !(spot.steep && this.late <= 1)) this.arm();
-      else this.hook();
+      else {
+        const tap = this.feel.near && rested && !this.slung && this.landing(this.feel.near.tap);
+        if (this.feel.near) this.armed = false;
+        this.hook();
+        if (tap) { // let go at once and it was a tap
+          this.early = this.time;
+          this.cameIn = Math.atan2(this.vy, this.vx) - Math.atan(this.slope(this.x));
+        }
+      }
     }
   }
 
@@ -864,6 +875,7 @@ export class Run {
       return;
     }
     if (f.clean) return this.cast();
+    if (f.near && this.early === this.heldAt && this.time - this.heldAt <= f.near.quick[this.lowest < 0 ? 0 : 1]) return this.tapped();
     if (this.maybeTap) {
       if (this.hooked) this.lift();
     } else if (this.hooked && !this.diving && this.lowest >= 0) {
@@ -895,6 +907,17 @@ export class Run {
     this.held = this.hooked = this.diving = false;
     if (this.slung && this.skid > 0) this.skip(); // let go as it hits
     else if (this.slung && !this.armed && this.landing(this.window.early)) this.arm();
+  }
+
+  // A tap a little before the touch: the rope never really pulled. The ball
+  // comes down as it would have, and skips.
+  tapped() {
+    const f = this.feel;
+    this.held = this.hooked = this.diving = false;
+    this.fumbled = f.oneGrab;
+    this.arm();
+    this.bendTo = Math.min(this.angle, this.cameIn + Math.atan(this.slope(this.x)));
+    this.bending = f.near.turn;
   }
 
   // Holding on to the end: the rope throws you up, higher the faster you are.
@@ -1103,10 +1126,25 @@ export class Run {
         const down = this.held ? 1 : Math.min(1, Math.max(0, -this.vy / (0.1 * this.pull)));
         this.vy -= this.pull * (1 + (f.fallWeight - 1) * down) * Math.min(1, (this.time - this.freeSince) / 0.08) * dt;
       } else this.vy -= this.pull * (this.vy < 0 ? f.fallWeight : 1) * dt;
+      if (f.near) this.follow(dt);
       this.x += this.dash * dt;
       this.y += this.vy * dt;
     }
     if (this.height <= BALL) this.touch();
+  }
+
+  // Over a crest the land falls away under a fast ball as quickly as the ball
+  // falls, so it hovers. Close above it, coming down, the path bends along with
+  // the land, and the touch comes when it would over even ground. It only turns,
+  // so it gives no speed, and it never acts on the way up or from high above.
+  follow(dt) {
+    const { from, full } = this.feel.near, share = Math.min(1, (from - (this.height - BALL)) / (from - full));
+    if (share <= 0 || this.climb >= 0) return;
+    const away = Math.atan(this.slope(this.x)) - Math.atan(this.slope(this.x + this.dash * dt));
+    if (away <= 0) return;
+    const { speed } = this, to = Math.atan2(this.vy, this.vx) - away * share;
+    this.vx = Math.cos(to) * speed;
+    this.vy = Math.sin(to) * speed;
   }
 
   boom(speed) {

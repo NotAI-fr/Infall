@@ -16,6 +16,7 @@ The rules in full, the versions behind them, and the tools to change them.
 - A miss costs half the pace and leaves time for a tap. A miss with little pace left ends the run.
 - Combo (`game/combo.js`): linking different moves builds it, through five levels, fastest with all three, and so do quick skips low over the land. The same move over and over builds less each time, plain tapping hardly anything. No timer: only a miss breaks it. From the first level on, every link gives an extra kick at the hit, and the two highest levels open a fourth speed stage. Without a combo a run is exactly the same.
 - The main game is `Endless` in `game/feel.js`: `Charged` with lands that keep coming.
+- `Close`, on its own page, is `Endless` without the hover: close above land that falls away, over a crest or the end of a climb, the ball's path bends down along with it, so it touches when it looks like it will. It only turns, and gives no speed. A quick tap up to 0.24 seconds early still skips instead of becoming a small swing, and more taps before the touch change nothing. Holding on swings as before. Numbers: `near`.
 - `Charged` is `Lands` with charged ground.
 - `Lands` is `Main` with charge, break and edge. The rules of those are in `game/depth.js`, their numbers in `lands`, and what each land is made of is in `LANDS` in `game/land.js`.
 - `Main` was the main game up to 0.47.0. It is `Reel`, Swing with a throw that hauls the ball down (`sling`). Holding on turns it into a low swing.

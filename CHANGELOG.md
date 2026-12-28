@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `Close`, a version on its own page: the ball no longer hovers over the tops of hills and climbs at high speed, and a quick tap a little too early still skips instead of becoming an accidental swing. The main game is unchanged.
+
 ## 0.57.0 - 2026-12-28
 
 - Updates inside the game: when a newer version is out, an Update button is on the start screen. It downloads without a browser. On Android the system's install prompt follows, and the first time Android also asks to allow Swing to install apps. On Windows and Linux the game replaces itself and starts again. The best score stays.
