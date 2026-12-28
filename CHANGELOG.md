@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.59.0 - 2026-12-28
+
+- Tap with two fingers to pause, in a run and in the fall before it. On a keyboard, Esc or P.
+- The game pauses by itself when you switch apps, pull down the notifications or go to another window.
+- Going on takes a touch. A line of light shows where the ball is about to fly and draws back into it, and when it is gone the run goes on. If you were on the rope when it paused, the rope waits for your thumb.
+- A settings cog in place of Tune. The volume comes first, the feel sliders are under Advanced.
+- The name and description of the next world only show when you break through. They also showed when a world ended by itself.
+- The movement is the same as in 0.58.0.
+
 ## 0.58.0 - 2026-12-28
 
 - The game is drawn by the graphics chip now, with WebGL. It looks the same and plays the same. Measured on a Redmi A5 over 5.5 seconds of fast play each: 6 and 9 late pictures instead of 51 and 53. After breaking through a land, 4 and 5 instead of 88 and 89. In the opening, none.

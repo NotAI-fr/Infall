@@ -1,4 +1,4 @@
-// The sliders. They work while the game runs, and are remembered on this device.
+// The settings: volume, and under Advanced the feel sliders. Remembered on this device.
 import { FEEL, LABELS, SLIDERS, SWITCHES, numbers, tune } from './feel.js';
 import { VOLUMES, setVolume } from './sound.js';
 
@@ -33,9 +33,9 @@ function setupVolume() {
   }
 }
 
-// resized() is called when the panel has taken or given back its part of the
-// screen, changed() when a slider or switch was moved. Returns use(name), which loads a version with its sliders into feel.
-export function setupPanel(feel, resized, changed) {
+// changed() is called when a slider or switch was moved. Returns use(name), which loads a
+// version with its sliders into feel, and close(), which says whether it was open.
+export function setupPanel(feel, changed) {
   let set = {}; // the sliders that were moved, as { id: percentage },
   let on = {}; // and the switches, as { id: true or false }
   let undo = null; // [set, on] from before a reset
@@ -108,14 +108,14 @@ export function setupPanel(feel, resized, changed) {
   function open(yes) {
     $('panel').classList.toggle('open', yes);
     $('panel').inert = !yes;
-    $('tune').setAttribute('aria-expanded', yes);
-    $('game').style.height = yes ? `calc(100% - ${$('panel').offsetHeight}px)` : '';
-    resized();
+    $('settings').setAttribute('aria-expanded', yes);
+    if (yes) { $('panel').scrollTop = 0; $('advanced').open = false; }
   }
-  $('tune').addEventListener('click', () => open($('panel').inert));
+  $('settings').addEventListener('click', () => open($('panel').inert));
   $('done').addEventListener('click', () => open(false));
 
-  return function use(name) {
+  const close = () => { const was = !$('panel').inert; if (was) open(false); return was; };
+  function use(name) {
     version = name;
     set = {};
     on = {};
@@ -126,5 +126,6 @@ export function setupPanel(feel, resized, changed) {
       for (const { id } of SWITCHES) if (typeof saved.on?.[id] === 'boolean') on[id] = saved.on[id];
     } catch { /* nothing saved */ }
     apply();
-  };
+  }
+  return { use, close };
 }
