@@ -7,6 +7,10 @@ on:
       version:
         description: Such as 0.54.0
         required: true
+      prerelease:
+        description: Only to try. The Update button in the game never offers it
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -29,4 +33,4 @@ jobs:
           grep -q "certificate SHA-256 digest: $CERTIFICATE" signed
       - name: Play it in an emulator
         run: READY=official.apk bash test/android.sh
-      - run: gh release edit "v$VERSION" --draft=false --latest
+      - run: gh release edit "v$VERSION" --draft=false ${{ inputs.prerelease && '--prerelease' || '--latest' }}
