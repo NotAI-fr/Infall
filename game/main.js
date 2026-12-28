@@ -205,7 +205,7 @@ function hand() {
   if (!kept || run.held) return;
   const use = () => { run.press(); if (kept.up) letGo = run.time + 0.05; kept = null; };
   if (!kept.closing && (run.skid > 0 || (run.vy < 0 && run.height < 900 && run.landing(0.03)?.time < 0.014))) return use();
-  if (!kept.up && performance.now() - kept.at > 110 && show.speed() > 0.6) return use();
+  if (!kept.up && performance.now() - kept.at > 180 && show.speed() > 0.6) return use();
   if (kept.up && show.since() > 1.5) kept = null;
 }
 

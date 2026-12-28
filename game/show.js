@@ -68,9 +68,9 @@ export function pass(real, run, down) {
   }
   rest -= real;
   if (!focus && queue.length) {
-    const next = queue[0];
+    const next = queue[0], rising = rest <= 0 && run.vy > 250 && run.height > 200; // else, through the ground, only while the landing is far off
     next.age += real;
-    if (!down && !run.held && (next.now ? !crust || crust.out > 0.12 : rest <= 0 && run.vy > 250 && run.height > 200)) { focus = queue.shift(); focus.t = 0; } else if (next.age > 8) queue.shift();
+    if (!down && !run.held && (rising || (next.now && (!crust || crust.out > 0.12) && run.vy < 0 && run.height > -run.vy * 0.7))) { focus = queue.shift(); focus.t = 0; } else if (next.age > 8) queue.shift();
   }
   return k * (focus ? 1 - focus.slow * strength() : 1);
 }

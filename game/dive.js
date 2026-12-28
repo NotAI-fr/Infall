@@ -141,7 +141,7 @@ export function enter(run, power, held) {
   run.y = Math.max(run.land.ground(0), run.land.ground(at)) + 3300;
   run.pace = 0.5 + 0.35 * power; run.stage = 1; run.bare = false;
   run.vx = 2800; run.vy = -(2300 + 700 * power);
-  run.threw = run.slung = true; run.peak = run.y;
+  run.first = run.threw = run.slung = true; run.peak = run.y;
   run.held = run.hooked = false;
   if (held) run.press(); // still holding: the throw goes on
   return f;
