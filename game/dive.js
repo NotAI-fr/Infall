@@ -3,6 +3,7 @@
 // the real game: a throw from far up, which a tap at the landing turns into a
 // huge first skip. In space (space.js) there are planets in place of the clouds. All in black and white: only the ball has a colour.
 import { write } from './type.js';
+import { HEAT } from './heat.js';
 import { fallBack, ENTRY, ready } from './space.js';
 import { fallInto, fallOutOf } from './core.js';
 
@@ -91,7 +92,7 @@ export function paintBack(g, w, h, dt) {
   const v = falling ? smooth(pace) : 0;
   const hx = w / 2, hy = h * 0.4, still = falling ? Math.max(0, 1 - snapped * 3) : 1;
   const at = { x: hx + Math.sin(clock * 0.9) * 9 * still, y: hy + Math.sin(clock * 1.3) * 5 * still + (falling ? h * 0.07 * Math.sin(Math.min(1, age / 0.9) * Math.PI) : 0) };
-  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock });
+  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace, time: clock, tint: HEAT[Math.max(0, ball.stage - 1)] });
   else airBack(g, w, h, v);
   // Its rope, out of the dark above.
   const gone = falling ? snapped / 0.22 : 0;
