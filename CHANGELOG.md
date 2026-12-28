@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.60.1 - 2026-12-28
+
+- The first colour of your speed is a deep blood red, in place of the brighter crimson of 0.60.0.
+- The movement is the same as in 0.60.0.
+
 ## 0.60.0 - 2026-12-28
 
 - New colours for your speed: crimson, violet, blue, and then all colour is gone and the world is black and white.
