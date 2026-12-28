@@ -320,9 +320,7 @@ const dot = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); }
 
 // The start, before there is a run to draw.
 export function drawDive(dt, best) { picture(() => paintDive(dt, best)); }
-export function draw(...all) {
-  picture(() => paint(...all));
-}
+export function draw(...all) { picture(() => paint(...all)); }
 function picture(paint) {
   choose(); // the chip may have been taken away
   paint();
