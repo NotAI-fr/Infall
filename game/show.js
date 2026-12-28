@@ -3,6 +3,7 @@
 // a short slowdown.
 import { write, widthOf, glow } from './type.js';
 import { HEAT, CORE } from './heat.js';
+import { about, overEnd } from './space.js';
 import { drag, letGo, DRAG, OPENS_AT } from './depth.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -240,19 +241,24 @@ export function drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone
 }
 
 // ---- the end
-// The run you had, as one line: how high, how fast, and every land you broke
-// through. It draws itself while the score counts up.
-let over = null, frozen = false, leaving = 0, trace = [], next = 0;
+// The world you got to, what you scored, the run as one line in the colours of
+// its speed, and the four things worth knowing about it. A number that beat your own best has the colour.
+let over = null, frozen = false, leaving = 0, trace = [], next = 0, fastest = 0;
 export function note(run) { // while playing
+  if (!run.breaking) fastest = Math.max(fastest, run.speed);
   if (run.time < next && trace.length) return;
   if (run.time < 0.3) trace = [];
   next = run.time + 0.12;
   trace.push([run.time, run.height, run.stage, run.depth ?? 1]);
 }
-export function clearNotes() { trace = []; next = 0; }
-export function finish(run, best, record) {
+export function clearNotes() { trace = []; next = fastest = 0; }
+const METRE = 100; // the ball is a little over a metre across
+// What a run is remembered by.
+export const marks = (run) => ({ depth: run.depth ?? 1, fast: Math.round((fastest / METRE) * 3.6), combo: run.combo?.most ?? 0, time: Math.floor(run.time) });
+// before: the best score until now. had: the best of each mark until now, if there is any.
+export function finish(run, before, had) {
   const step = Math.max(1, Math.floor(trace.length / 150)), many = trace.filter((_, i) => i % step === 0 || trace[i][3] !== trace[i - 1]?.[3]);
-  over = { t: 0, score: run.score, best, record, trace: [...many, [run.time, 0, run.stage, run.depth ?? 1]], skips: run.mostSkips || 0, lands: run.depth ?? 1, combo: run.combo?.best ?? 0, seconds: run.time };
+  over = { t: 0, score: run.score, before, had, marks: marks(run), land: run.land.name, space: run.feel.space, trace: [...many, [run.time, 0, run.stage, run.depth ?? 1]] };
   frozen = false; focus = null; queue.length = 0;
 }
 export const ended = () => over && over.t > 0.5; // the picture behind it stands still from here on
@@ -272,31 +278,35 @@ export function drawEnd(g, ink, canvas, w, h, dt) { // ink: the sharp layer, for
   if (!frozen) return;
   const come = smooth((o.t - 0.3) / 0.2);
   g.globalAlpha = come; g.drawImage(small, 0, 0, w, h);
-  g.globalAlpha = 0.68 * come; g.fillStyle = DARK; g.fillRect(0, 0, w, h);
+  g.globalAlpha = (o.space ? 0.9 : 0.68) * come; g.fillStyle = DARK; g.fillRect(0, 0, w, h);
   g.globalAlpha = 1;
+  const t = o.t - 0.32, short = h < 520, side = Math.max(26, (w - (short ? 620 : 460)) / 2), wide = w - 2 * side;
+  const hot = Math.max(0, ...o.trace.map((v) => v[2])), light = hot ? HEAT[hot - 1] : PAPER;
+  if (o.space) overEnd(g, w, h, { land: o.land, depth: o.marks.depth, tint: light, core: hot ? CORE[hot - 1] : PAPER, foot: short ? 0.1 : 0.15, come: outward((t + 0.1) / 0.9), time: o.t });
   g = ink;
   g.globalAlpha = come;
-  const t = o.t - 0.32, side = Math.max(26, (w - 460) / 2), wide = w - 2 * side, now = outward(t / 0.8);
-  const short = h < 520, top = h * (short ? 0.3 : 0.25);
-  const text = Math.round(o.score * now).toLocaleString('en'), full = o.score.toLocaleString('en');
-  const size = Math.min(h * 0.15, 104, (wide * 0.98) / widthOf(full, 1, { weight: 300 })), hot = Math.max(0, ...o.trace.map((v) => v[2])), light = hot ? HEAT[hot - 1] : PAPER;
+  const top = h * (short ? 0.33 : 0.3), record = o.score > o.before && o.before > 0;
+  const text = Math.round(o.score * outward(t / 0.8)).toLocaleString('en'), full = o.score.toLocaleString('en');
+  const size = Math.min(h * 0.13, 96, (wide * 0.98) / widthOf(full, 1, { weight: 300 }));
   write(g, text, side - size * 0.05, top, size, { align: 'left', weight: 300 });
-  g.globalAlpha = come * (o.record ? smooth((t - 0.75) / 0.15) : 0.65);
-  write(g, o.record ? 'New best' : `Best ${o.best.toLocaleString('en')}`, side, top + 34, 18, { align: 'left', weight: o.record ? 600 : 400, color: o.record ? light : PAPER });
+  g.globalAlpha = come * (record ? smooth((t - 0.75) / 0.15) : 0.65);
+  if (record) write(g, `New best, up ${(o.score - o.before).toLocaleString('en')}`, side, top + 32, 18, { align: 'left', weight: 600, color: light });
+  else if (o.before) write(g, `Best ${o.before.toLocaleString('en')}`, side, top + 32, 18, { align: 'left' });
   g.globalAlpha = come;
-  const y = top + (short ? 50 : 74), tall = h * (short ? 0.22 : 0.24), row = y + tall + (short ? 44 : 70);
-  drawRun(g, o, side, y, wide, tall, outward(t / 1.1), hot, light);
-  const facts = [[o.lands, o.lands === 1 ? 'land' : 'lands'], [o.skips, 'skips in a row'], [`${Math.floor(o.seconds / 60)}:${String(Math.floor(o.seconds % 60)).padStart(2, '0')}`, 'minutes']];
-  facts.forEach(([v, label], i) => {
-    const x = side + wide * [0, 0.32, 0.77][i], a = smooth((t - 0.35 - 0.1 * i) / 0.2);
-    g.globalAlpha = come * a; write(g, String(v), x, row, 30, { align: 'left', weight: 300 });
-    g.globalAlpha = come * a * 0.65; write(g, label, x, row + 22, 15, { align: 'left' });
+  const y = top + (short ? 46 : 62), tall = h * (short ? 0.2 : 0.17), row = y + tall + (short ? 44 : 64);
+  drawRun(g, o, side, y, wide, tall, outward(t / 1.1));
+  const { depth, fast, combo, time } = o.marks, line = wide > 440;
+  const facts = [['depth', about(o.land).name, `World ${depth}`], ['fast', `${fast}`, 'km/h top speed'], ['combo', `${combo}`, 'moves in a row'], ['time', `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, 'time']];
+  facts.forEach(([key, value, label], i) => {
+    const x = side + wide * (line ? [0, 0.3, 0.6, 0.87][i] : (i % 2) * 0.54), down = row + (line ? 0 : (i >> 1) * 74), a = smooth((t - 0.35 - 0.1 * i) / 0.2), beaten = o.had && o.marks[key] > o.had[key];
+    g.globalAlpha = come * a; write(g, value, x, down, 30, { align: 'left', weight: beaten ? 500 : 300, color: beaten ? light : PAPER });
+    g.globalAlpha = come * a * 0.65; write(g, label, x, down + 22, 15, { align: 'left' });
   });
   g.globalAlpha = come * smooth((t - 0.2) / 0.2);
-  write(g, 'Tap to go again', w / 2, h - 40, 19, { weight: 500 });
+  write(g, 'Tap to go again', w / 2, h - (short ? 22 : 40), 19, { weight: 500 });
   g.globalAlpha = 1;
 }
-function drawRun(g, o, x, y, wide, tall, part, hot, light) {
+function drawRun(g, o, x, y, wide, tall, part) {
   const { trace: p } = o, long = p.at(-1)[0] || 1, lands = p.at(-1)[3], most = Math.max(2200, ...p.map((v) => v[1]).filter((v) => v < 6000)), drop = lands > 1 ? Math.min(0.5, 0.16 * (lands - 1)) * tall : 0;
   const px = (v) => x + (v[0] / long) * wide, foot = (land) => y + tall - drop + (lands > 1 ? (drop * (land - 1)) / (lands - 1) : 0), py = (v) => foot(v[3]) - Math.min(1, Math.max(0, v[1]) / most) * (tall - drop);
   const end = part * long;
@@ -307,13 +317,13 @@ function drawRun(g, o, x, y, wide, tall, part, hot, light) {
   let from = 0;
   for (let i = 1; i <= p.length; i++) if (i === p.length || p[i][3] !== p[i - 1][3]) { const to = Math.min(end, p[Math.min(i, p.length - 1)][0]); if (to > p[from][0]) { g.moveTo(px(p[from]), foot(p[from][3])); g.lineTo(x + (to / long) * wide, foot(p[from][3])); } from = i; }
   g.stroke();
-  // White, but for the stretches at your hottest: those glow.
+  // In the colour of the speed you had there.
   let last = p[0];
   for (let i = 1; i < p.length && p[i][0] <= end + 0.01;) {
     const s = p[i][2]; g.beginPath(); g.moveTo(px(last), py(last));
-    for (; i < p.length && (p[i][2] === hot) === (s === hot) && p[i][0] <= end + 0.01; i++) { last = p[i]; g.lineTo(px(last), py(last)); }
+    for (; i < p.length && p[i][2] === s && p[i][0] <= end + 0.01; i++) { last = p[i]; g.lineTo(px(last), py(last)); }
     g.globalAlpha = a;
-    if (s === hot && hot) glow(g, light, 2.5); else { g.globalAlpha = a * 0.75; g.lineJoin = 'round'; g.strokeStyle = PAPER; g.lineWidth = 1.8; g.stroke(); }
+    if (s) glow(g, HEAT[s - 1], 2.2); else { g.globalAlpha = a * 0.6; g.lineJoin = 'round'; g.strokeStyle = PAPER; g.lineWidth = 1.8; g.stroke(); }
   }
   g.globalAlpha = a;
   g.fillStyle = PAPER; g.beginPath(); g.arc(px(last), py(last), 7, 0, 6.2832); g.fill();
