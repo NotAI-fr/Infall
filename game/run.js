@@ -1155,7 +1155,7 @@ export class Run {
   // falls, or quicker, so it hangs. Close above it, once the ball falls, the path
   // bends along with the land: coming down all the way, so the touch comes when it
   // would over even ground, and otherwise just enough that it never hangs.
-  // It only turns, so it gives no speed, and it never acts while the ball rises.
+  // It only turns, never sharply, so it gives no speed, and it never acts while the ball rises.
   follow(dt) {
     const { from, full, hang } = this.feel.near, share = Math.min(1, (from - (this.height - BALL)) / (from - full));
     if (share <= 0 || this.vy >= 0) return;
@@ -1163,7 +1163,8 @@ export class Run {
     let away = Math.atan(this.slope(this.x)) - Math.atan(this.slope(this.x + this.dash * dt));
     if (climb >= 0) away -= (1 - hang) * this.pull * this.feel.fallWeight * dt / speed;
     if (away <= 0) return;
-    const to = Math.atan2(this.vy, this.vx) - away * share;
+    const most = (this.feel.followMost * Math.PI / 180) * (dt / STEP); // past the edge of a step the land drops away at once, and the ball must not snap down after it
+    const to = Math.atan2(this.vy, this.vx) - Math.min(most, away * share);
     this.vx = Math.cos(to) * speed;
     this.vy = Math.sin(to) * speed;
   }

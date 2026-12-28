@@ -90,7 +90,8 @@ test('without skipping, too late is the end, and the line warns before it', () =
 });
 
 test('no thumb can stall the ball, jerk it or send it into the sky', () => {
-  for (const feel of feels) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
+  const close = numbers('Close'), deeper = [3, 5].map((start) => ({ ...close, lands: { ...close.lands, start } })); // steps, where the land drops away at once
+  for (const feel of [...feels, ...deeper]) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
     const bold = feel.lands?.endless === 'wild'; // here a dive goes almost straight down a cliff, and the way out of a swing uphill bends a little more
     let last = null, floor = 1, moves = 0, low = 0, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {

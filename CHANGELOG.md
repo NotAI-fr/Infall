@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.58.1 - 2026-12-28
+
+- On lands with steps, a ball falling just past an edge no longer snaps down after the ground. It still comes down without hanging.
+
 ## 0.58.0 - 2026-12-28
 
 - The game is drawn by the graphics chip now, with WebGL. It looks the same and plays the same. Measured on a Redmi A5 over 5.5 seconds of fast play each: 6 and 9 late pictures instead of 51 and 53. After breaking through a land, 4 and 5 instead of 88 and 89. In the opening, none.
