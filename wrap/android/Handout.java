@@ -23,7 +23,7 @@ public class Handout extends ContentProvider {
 
   @Override public Cursor query(Uri uri, String[] columns, String where, String[] with, String order) {
     MatrixCursor answer = new MatrixCursor(new String[] {OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
-    answer.addRow(new Object[] {"Swing.apk", file().length()});
+    answer.addRow(new Object[] {"Infall.apk", file().length()});
     return answer;
   }
 

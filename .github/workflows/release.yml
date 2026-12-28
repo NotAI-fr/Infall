@@ -30,23 +30,24 @@ jobs:
         run: |
           version=$(sed -n 's/^## \([0-9.]*\) .*/\1/p' CHANGELOG.md | head -1)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          name=Swing-$version
+          name=Infall-$version
           mkdir -p out "work/$name"
           printf '3\n1\n' | ./install.sh
           printf '3\n2\n' | ./install.sh
-          (cd dist/Swing-windows && zip -q "../../out/$name-windows.zip" *)
-          mv dist/Swing-linux "dist/$name"
+          (cd dist/Infall-windows && zip -q "../../out/$name-windows.zip" *)
+          cp -r dist/Infall-linux "dist/$name"
           tar -czf "out/$name-linux.tar.gz" -C dist "$name"
           git archive HEAD | tar -x -C "work/$name"
           cp -r tools install.exe "work/$name"
           (cd work && zip -qr "../out/$name-folder.zip" "$name")
-          ls -l out
+          sh wrap/bridge.sh "$version" bridge
+          ls -l out bridge
           # The setup signs this app with a key made on the spot. The next job replaces that signature.
           printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh
-          cp dist/swing.apk unsigned.apk
+          cp dist/infall.apk unsigned.apk
           {
             echo "- Android: the .apk. Open it on the phone or tablet."
-            echo "- Windows: unpack the .zip. Linux: unpack the .tar.gz. Then double-click Play Swing, or Install Swing to have it in your menu."
+            echo "- Windows: unpack the .zip. Linux: unpack the .tar.gz. Then double-click Play Infall, or Install Infall to have it in your menu."
             echo "- To change things or build it yourself: the folder. Unzip it, then run ./install.sh, or double-click install.exe on Windows."
             echo
             sed -n '/^## /{:a;n;/^## /q;p;ba}' CHANGELOG.md
@@ -57,6 +58,7 @@ jobs:
           retention-days: 1
           path: |
             out
+            bridge
             unsigned.apk
             notes.md
 
@@ -69,7 +71,7 @@ jobs:
     permissions:
       contents: write
     env:
-      APK: Swing-${{ needs.build.outputs.version }}.apk
+      APK: Infall-${{ needs.build.outputs.version }}.apk
       # The certificate of the one key that signs the official app. Anything else could not update it.
       CERTIFICATE: 534a22cd725eebbf5c39114c05c22e80784db5b87ba830eaa29cc5707ab5fd11
     steps:
@@ -117,4 +119,11 @@ jobs:
             echo "::error::There already is a $VERSION. Add the new version to CHANGELOG.md first."
             exit 1
           fi
-          gh release create "v$VERSION" out/* "$APK" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Infall $VERSION" --notes-file notes.md
+          # Versions before 0.63.0 look for these by their old names: wrap/bridge.sh. The page shows what is behind the #.
+          old=Swing-$VERSION
+          cp "$APK" "bridge/$old.apk"
+          gh release create "v$VERSION" out/* "$APK" \
+            "bridge/$old.apk#Only for updates from before 0.63.0 (Android)" \
+            "bridge/$old-windows.zip#Only for updates from before 0.63.0 (Windows)" \
+            "bridge/$old-linux.tar.gz#Only for updates from before 0.63.0 (Linux)" \
+            --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Infall $VERSION" --notes-file notes.md

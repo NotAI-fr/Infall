@@ -23,10 +23,10 @@ import (
 
 const address = "127.0.0.1:47811" // never change it: the best score is saved under it
 
-const help = `swing             play. swing play does the same
-swing install     put it in the menu, for this user only. Also for an update
-swing settings    browser engine, full screen, best score
-swing uninstall   remove it
+const help = `infall             play. infall play does the same
+infall install     put it in the menu, for this user only. Also for an update
+infall settings    browser engine, full screen, best score
+infall uninstall   remove it
 Add --fullscreen or --window to choose how it opens.`
 
 var types = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".ico": "image/x-icon"}
@@ -34,7 +34,7 @@ var types = map[string]string{".html": "text/html; charset=utf-8", ".js": "text/
 //go:embed page.html
 var page string
 
-//go:embed swing.ico
+//go:embed infall.ico
 var icon []byte
 
 var (
@@ -58,24 +58,20 @@ func main() {
 	if real, err := filepath.EvalSymlinks(self); err == nil {
 		self = real
 	}
-	saves, err = os.UserConfigDir()
+	config, err := os.UserConfigDir()
 	check(err)
-	saves = filepath.Join(saves, "swing-game")
-	if data, err := os.ReadFile(filepath.Join(saves, "settings.json")); err == nil {
-		json.Unmarshal(data, &chosen)
-	}
 	pack, err = zip.OpenReader(self)
 	check(err)
 	tidy()
 
-	full, show, command, args, extra := chosen.Fullscreen, false, "play", os.Args[1:], []string(nil)
+	full, show, command, args, extra := "", false, "play", os.Args[1:], []string(nil)
 	if i := slices.Index(args, "--"); i >= 0 { // the rest goes to the browser, for the automatic check
 		args, extra = args[:i], args[i+1:]
 	}
 	for _, word := range args {
 		switch word = strings.TrimLeft(word, "-"); word {
 		case "fullscreen", "window":
-			full = word == "fullscreen"
+			full = word
 		case "show": // the result of installing, in a window
 			show = true
 		case "play", "install", "settings", "uninstall":
@@ -102,6 +98,10 @@ func main() {
 		server, err = net.Listen("tcp", address)
 	}
 	check(err)
+	saves = savesFolder(config) // no other window of the game is open now
+	if data, err := os.ReadFile(filepath.Join(saves, "settings.json")); err == nil {
+		json.Unmarshal(data, &chosen)
+	}
 	if command == "settings" || command == "uninstall" {
 		place = command
 	}
@@ -114,7 +114,7 @@ func main() {
 	}()
 
 	started := time.Now()
-	shown := window("http://"+address+"/"+place, full && place == "", extra)
+	shown := window("http://"+address+"/"+place, (full == "fullscreen" || full == "" && chosen.Fullscreen) && place == "", extra)
 	if shown == nil {
 		fmt.Println("Infall is at http://" + address + "/ for as long as this runs. Ctrl+C stops it.")
 		select {}
@@ -183,7 +183,7 @@ func answer(c net.Conn) {
 		if failed != nil {
 			why = failed.Error()
 		}
-		facts, _ := json.Marshal(map[string]any{"key": key, "browsers": browsers(), "chosen": chosen, "installed": isSwing(installed()), "failed": why})
+		facts, _ := json.Marshal(map[string]any{"key": key, "browsers": browsers(), "chosen": chosen, "installed": isGame(installed()), "failed": why})
 		say("200 OK", types[".html"], []byte(strings.Replace(page, "FACTS", string(facts), 1)))
 	case name == "update":
 		say("200 OK", types[".json"], updateFacts())

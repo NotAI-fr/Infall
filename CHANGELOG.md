@@ -1,8 +1,14 @@
 # Changelog
 
+## 0.63.0 - 2026-12-28
+
+- Everything carries the name Infall now: the downloads, Play Infall and Install Infall, the folders on your computer and the command, `infall`.
+- The Update button of older versions still works. On a computer it moves your best score and settings along and clears away what the old version put there. A shortcut you pinned yourself has to be pinned again.
+- The game itself is the same as in 0.62.0.
+
 ## 0.62.0 - 2026-12-28
 
-- The game is called Infall now. The downloads and the program in them still say Swing, because the Update button of older versions looks for those names.
+- The game is called Infall now.
 - Holding on through a break works: the rope catches you and swings you clear of the next world. Before, the game forgot that your thumb was down, and you always hit the ground.
 - A skip that counted no longer costs speed when your thumb is a little slow to let go.
 - A quick tap that comes too early does nothing, where it used to become a small swing or an odd jump. The next one skips.
@@ -112,7 +118,7 @@ Also new since 0.57.0:
 
 ## 0.57.0 - 2026-12-28
 
-- Updates inside the game: when a newer version is out, an Update button is on the start screen. It downloads without a browser. On Android the system's install prompt follows, and the first time Android also asks to allow Swing to install apps. On Windows and Linux the game replaces itself and starts again. The best score stays.
+- Updates inside the game: when a newer version is out, an Update button is on the start screen. It downloads without a browser. On Android the system's install prompt follows, and the first time Android also asks to allow Infall to install apps. On Windows and Linux the game replaces itself and starts again. The best score stays.
 - The game asks GitHub for the newest version when it opens, and needs the internet for nothing else. Offline it plays as before.
 - 0.56.1 and older cannot do this yet, so this version has to be installed by hand once more.
 - The movement is the same as in 0.56.1.
@@ -134,7 +140,7 @@ Also new since 0.57.0:
 
 ## 0.55.0 - 2026-12-27
 
-- The download for Windows and Linux has two programs: Play Swing just plays, Install Swing puts it in the menu, for you only and without administrator rights. Installing a newer one keeps the best score
+- The download for Windows and Linux has two programs: Play Infall just plays, Install Infall puts it in the menu, for you only and without administrator rights. Installing a newer one keeps the best score
 - Settings: which browser draws the game, full screen, and resetting the best score. Uninstall asks whether to keep the score. Both are with the menu entry, and as `swing settings` and `swing uninstall`. The game itself is unchanged
 
 ## 0.54.0 - 2026-12-27
@@ -369,7 +375,7 @@ Also new since 0.57.0:
 ## 0.34.0 - 2026-12-26
 
 - Fire is back on the page as the only version, exactly as it was in 0.15.0
-- The hill game of 0.33.0 is gone: it was Dune, not Swing. Its numbers are in `versions/`
+- The hill game of 0.33.0 is gone: it was Dune, not this game. Its numbers are in `versions/`
 
 ## 0.33.0 - 2026-12-26
 

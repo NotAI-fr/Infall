@@ -1,26 +1,25 @@
 // Plays the packed game in its real window, then installs, updates, sets up and removes it.
-//   node test/window.mjs dist/Swing-linux dist/old/linux     (or windows)
-// The second one is an old version from test/old.sh, which updates itself to the first.
+//   node test/window.mjs dist/Infall-linux dist/old     (or windows)
+// The second one has old versions from test/old.sh, which update themselves to the first.
 // Needs Node 22 and a Chromium-type browser.
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { serve } from './feed.mjs';
 
-const [, , folder, older] = process.argv, port = 9333, windows = process.platform === 'win32';
+const [, , folder, older] = process.argv, port = 9333, windows = process.platform === 'win32', system = windows ? 'windows' : 'linux';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const home = mkdtempSync(join(tmpdir(), 'swing-'));
-const game = join(home, 'Play Swing' + (windows ? '.exe' : '')), installer = join(home, 'Install Swing' + (windows ? '.exe' : ''));
+const home = mkdtempSync(join(tmpdir(), 'infall-'));
+const game = join(home, 'Play Infall' + (windows ? '.exe' : '')), installer = join(home, 'Install Infall' + (windows ? '.exe' : ''));
 cpSync(resolve(folder), home, { recursive: true });
 // Windows keeps the Start menu of the real user, so only its other folders are moved.
 const env = windows ? { ...process.env, APPDATA: join(home, 'config'), LOCALAPPDATA: join(home, 'data') }
   : { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, 'config'), XDG_DATA_HOME: join(home, 'data') };
-const installed = windows ? join(home, 'data', 'swing-game', 'Swing.exe') : join(home, '.local', 'bin', 'swing');
-const entry = windows ? join(homedir(), 'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Infall.lnk') : join(home, 'data', 'applications', 'swing-game.desktop');
-const saves = join(home, 'config', 'swing-game');
+const installed = windows ? join(home, 'data', 'infall', 'Infall.exe') : join(home, '.local', 'bin', 'infall');
+const entry = windows ? join(homedir(), 'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Infall.lnk') : join(home, 'data', 'applications', 'infall.desktop');
+const saves = join(home, 'config', 'infall');
 
 async function open(program, ...words) {
   const app = spawn(program, [...words, '--', `--remote-debugging-port=${port}`, ...(process.env.BROWSER_ARGS || '').split(' ').filter(Boolean)], { stdio: 'inherit', env });
@@ -110,20 +109,14 @@ await w.close();
 for (let i = 0; i < 40 && existsSync(installed); i++) await wait(250);
 assert.ok(!existsSync(installed) && !existsSync(entry) && !existsSync(saves), 'all of it is gone');
 // An old version updates itself: the Update button, in place, with the score.
-const end = windows ? 'windows.zip' : 'linux.tar.gz', pack = join(home, `Swing-9.9.9-${end}`);
-execFileSync(windows ? 'C:/Windows/System32/tar.exe' : 'tar', windows ? ['-a', '-cf', pack, '-C', resolve(folder), '.'] : ['-czf', pack, '-C', resolve(folder, '..'), 'Swing-linux']);
-const file = readFileSync(pack), right = createHash('sha256').update(file).digest('hex');
-let digest = '0'.repeat(64), asked = 0;
-const feed = createServer((q, a) => {
-  asked++;
-  if (q.url === '/latest') a.end(JSON.stringify({ tag_name: 'v9.9.9', assets: [{ name: `Swing-9.9.9-${end}`, size: file.length, digest: `sha256:${digest}` }] }));
-  else if (q.url === `/v9.9.9/Swing-9.9.9-${end}`) a.end(file);
-  else a.writeHead(404).end();
-}).listen(8099, '127.0.0.1');
+const end = windows ? 'windows.zip' : 'linux.tar.gz', pack = join(home, `Infall-9.9.9-${end}`);
+execFileSync(windows ? 'C:/Windows/System32/tar.exe' : 'tar', windows ? ['-a', '-cf', pack, '-C', resolve(folder), '.'] : ['-czf', pack, '-C', resolve(folder, '..'), 'Infall-linux']);
+const feed = serve({ [`Infall-9.9.9-${end}`]: pack, [`Swing-9.9.9-${end}`]: resolve(older, `bridge/Swing-9.9.9-${end}`) });
+feed.broken = true;
 const label = "document.getElementById('update').hidden ? '' : document.getElementById('update').textContent";
 const tap = "document.getElementById('update').click()";
 const before = join(home, 'before' + (windows ? '.exe' : ''));
-cpSync(resolve(older, 'Play Swing' + (windows ? '.exe' : '')), before);
+cpSync(resolve(older, `second-${system}`, 'Play Infall' + (windows ? '.exe' : '')), before);
 execFileSync(before, ['install'], { env });
 w = await open(installed);
 await w.playing();
@@ -133,7 +126,7 @@ await w.ask(tap);
 await w.until(`${label}.includes('failed')`, 'a damaged download is refused');
 assert.ok(same(installed, before), 'and changes nothing');
 await w.close();
-digest = right;
+feed.broken = false;
 w = await open(installed);
 await w.playing();
 await w.until(`${label} === 'Update'`, 'the button is there again');
@@ -147,7 +140,7 @@ await w.until(`${label} === 'Update'`, 'the button is there once more');
 await w.ask('window.old = true');
 await w.ask(tap);
 await w.until("!window.old && window.swing?.state === 'ready'", 'the new one starts');
-assert.ok(same(installed, join(resolve(folder), 'Play Swing' + (windows ? '.exe' : ''))), 'the program is the new one');
+assert.ok(same(installed, join(resolve(folder), 'Play Infall' + (windows ? '.exe' : ''))), 'the program is the new one');
 assert.equal(await w.ask(best), '777', 'with the score');
 await wait(1500);
 assert.equal(await w.ask(label), '', 'and nothing more to update');
@@ -156,5 +149,26 @@ w = await open(installed);
 await w.playing();
 assert.ok(!existsSync(`${installed}.old`) && !existsSync(`${installed}.new`), 'nothing is left behind');
 await w.close();
+// 0.57.0, from when the game had another name: it updates itself, and that name goes.
+const first = join(home, 'first'), under = (...names) => join(first, ...names);
+Object.assign(env, windows ? { APPDATA: under('config'), LOCALAPPDATA: under('data') } : { HOME: first, XDG_CONFIG_HOME: under('config'), XDG_DATA_HOME: under('data') });
+const was = windows ? under('data', 'swing-game', 'Swing.exe') : under('.local', 'bin', 'swing'), is = windows ? under('data', 'infall', 'Infall.exe') : under('.local', 'bin', 'infall');
+execFileSync(resolve(older, `first-${system}`, 'Play Swing' + (windows ? '.exe' : '')), ['install'], { env });
+w = await open(was);
+await w.playing();
+await w.ask("localStorage.setItem('swing.best.13.Endless', '777')");
+await w.until(`${label} === 'Update'`, 'the first one with a button finds the update');
+await w.ask('window.old = true');
+await w.ask(tap);
+await w.until("!window.old && window.swing?.state === 'ready'", 'and starts the new one');
+await w.close();
+assert.ok(same(is, resolve(folder, 'Play Infall' + (windows ? '.exe' : ''))), 'which is installed under the new name');
+w = await open(is);
+await w.playing();
+assert.ok(Object.values(await w.ask('({ ...localStorage })')).includes('777'), 'with the score');
+await w.close();
+const left = readdirSync(first, { recursive: true }).filter((name) => /swing/i.test(name) && !/chromium/.test(name));
+assert.deepEqual(left, [], 'the old name is gone');
+if (windows) assert.ok(!existsSync(join(entry, '..', 'Swing.lnk')) && existsSync(entry), 'from the menu too');
 feed.close(); feed.closeAllConnections();
 console.log(`Window check passed: ${wide} by ${high}, best score ${score} kept`);

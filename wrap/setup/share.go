@@ -10,7 +10,7 @@ import (
 
 const page = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Infall</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:16px;padding:24px;background:#101010;color:#f2f2f2;font:18px/1.5 system-ui}a{padding:14px 24px;border:2px solid;border-radius:10px;color:inherit;text-align:center;text-decoration:none}a:first-of-type{background:#ff6a33;border-color:#ff6a33;color:#101010}p{max-width:34ch;margin:0}</style>
-<a href="/swing.apk">Download the app</a><a href="/play/">Play in the browser</a>
+<a href="/infall.apk">Download the app</a><a href="/play/">Play in the browser</a>
 <p>Open the download to install it. Android asks once whether this browser may install apps.</p>`
 
 // Offers the game, and the app if there is one, to the devices on this Wi-Fi.
@@ -46,7 +46,7 @@ func share(app string) error {
 		files.HandleFunc("/", game)
 	} else {
 		files.HandleFunc("/play/", game)
-		files.HandleFunc("/swing.apk", func(w http.ResponseWriter, r *http.Request) {
+		files.HandleFunc("/infall.apk", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/vnd.android.package-archive")
 			http.ServeFile(w, r, app)
 		})

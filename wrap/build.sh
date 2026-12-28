@@ -21,7 +21,7 @@ if [ -n "${FEED:-}" ]; then # only for test/old.sh: updates come from a server o
 fi
 
 build() { CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w $5" -o "$4" "$3"; }
-go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico pc/swing.ico -o pc/icon_windows_amd64.syso
+go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico pc/infall.ico -o pc/icon_windows_amd64.syso
 cp pc/icon_windows_amd64.syso installer/
 build linux amd64 ./pc "$out/shell-linux" "$facts"
 build windows amd64 ./pc "$out/shell-windows" "-H=windowsgui $facts"

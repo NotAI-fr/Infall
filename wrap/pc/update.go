@@ -24,10 +24,10 @@ import (
 
 // Set by wrap/build.sh.
 var (
-	version  string // of this program, such as 0.57.0
-	official string // the fingerprint of the game files it was made for
-	latest   = "https://api.github.com/repos/NotAI-fr/Swing/releases/latest"
-	files    = "https://github.com/NotAI-fr/Swing/releases/download/"
+	version  string                                                             // of this program, such as 0.57.0
+	official string                                                             // the fingerprint of the game files it was made for
+	latest   = "https://api.github.com/repositories/1511664183/releases/latest" // its number, which stays when it is renamed
+	files    = "https://github.com/"
 )
 
 // The game asks for this and shows the button. Android gives the same answers.
@@ -36,13 +36,13 @@ var update struct {
 	state   string  // "", checking, none, ready, loading, loaded, failed, done
 	part    float64 // of the download, 0 to 1
 	checked time.Time
-	version string
 	asset   asset
 	program []byte // the new one
 }
 
 type asset struct {
 	Name, Digest string
+	Address      string `json:"browser_download_url"`
 	Size         int64
 }
 
@@ -67,7 +67,7 @@ func findUpdate() {
 	if err != nil {
 		u.checked = time.Time{} // offline: look again when the game asks again
 	} else if found != "" {
-		u.state, u.version, u.asset = "ready", found, one
+		u.state, u.asset = "ready", one
 	}
 }
 
@@ -88,8 +88,10 @@ func newest() (string, asset, error) {
 		return "", asset{}, err
 	}
 	found := strings.TrimPrefix(release.Tag, "v")
-	name := "Swing-" + found + "-" + runtime.GOOS + map[bool]string{true: ".zip", false: ".tar.gz"}[windows]
-	i := slices.IndexFunc(release.Assets, func(a asset) bool { return a.Name == name && strings.HasPrefix(a.Digest, "sha256:") })
+	name := "Infall-" + found + "-" + runtime.GOOS + map[bool]string{true: ".zip", false: ".tar.gz"}[windows]
+	i := slices.IndexFunc(release.Assets, func(a asset) bool {
+		return a.Name == name && strings.HasPrefix(a.Digest, "sha256:") && strings.HasPrefix(a.Address, files)
+	})
 	if i < 0 || !newer(found, version) {
 		return "", asset{}, nil
 	}
@@ -134,7 +136,7 @@ func get(url string, most int64, progress func(int)) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	ask.Header.Set("User-Agent", "Swing")
+	ask.Header.Set("User-Agent", "Infall")
 	said, err := (&http.Client{Timeout: 10 * time.Minute}).Do(ask)
 	if err != nil {
 		return nil, err
@@ -192,17 +194,17 @@ func download() {
 			fmt.Fprintln(os.Stderr, "Infall: no update:", err)
 			u.state = "failed"
 		}
-	}(files+"v"+u.version+"/"+u.asset.Name, u.asset)
+	}(u.asset.Address, u.asset)
 }
 
-// Play Swing, out of the download.
+// Play Infall, out of the download.
 func unpack(data []byte) ([]byte, error) {
 	if windows {
 		all, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
 			return nil, err
 		}
-		return read(all, "Play Swing.exe")
+		return read(all, "Play Infall.exe")
 	}
 	plain, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
@@ -213,7 +215,7 @@ func unpack(data []byte) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if file.Typeflag == tar.TypeReg && path.Base(file.Name) == "Play Swing" {
+		if file.Typeflag == tar.TypeReg && path.Base(file.Name) == "Play Infall" {
 			return io.ReadAll(all)
 		}
 	}
@@ -250,7 +252,7 @@ func replace(program []byte) error {
 	if err := os.WriteFile(draft, program, 0o755); err != nil {
 		return err
 	}
-	if !isSwing(draft) {
+	if !isGame(draft) {
 		return errors.New("the download is not Infall")
 	}
 	packs.Lock()
@@ -279,5 +281,8 @@ func replace(program []byte) error {
 func tidy() {
 	if filepath.Ext(self) == ".exe" {
 		os.Remove(previous())
+	}
+	if self == installed() {
+		leaveOldName()
 	}
 }

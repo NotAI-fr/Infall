@@ -20,7 +20,7 @@ adb shell settings put secure immersive_mode_confirmations confirmed # or Androi
 app=fr.notai.swing
 
 # With READY set to an app, that one is played instead of one made here.
-make() { if [ -n "${READY:-}" ]; then mkdir -p dist; cp "$READY" dist/swing.apk; else printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh; fi; }
+make() { if [ -n "${READY:-}" ]; then mkdir -p dist; cp "$READY" dist/infall.apk; else printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh; fi; }
 play() {
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
   sleep 8
@@ -31,8 +31,8 @@ play() {
 best() { adb shell "grep -ac swing.best /data/data/$app/app_webview/Default/Local\ Storage/leveldb/*.log" | tr -d '\r' | awk -F: '{n += $NF} END {print n + 0}'; }
 
 make
-"$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/swing.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
-adb install dist/swing.apk
+"$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)" verify --verbose dist/infall.apk 2>/dev/null | grep 'v2 scheme.*true' || { echo 'the signature is wrong'; exit 1; }
+adb install dist/infall.apk
 adb logcat -c
 play first
 heard=0
@@ -53,7 +53,7 @@ done
 [ "$(best)" -gt 0 ] || { echo 'no best score was saved'; exit 1; }
 
 make # an update, signed with the same key
-adb install -r dist/swing.apk
+adb install -r dist/infall.apk
 [ "$(best)" -gt 0 ] || { echo 'the update lost the best score'; exit 1; }
 play update
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -61,13 +61,11 @@ adb exec-out screencap -p > sideways.png
 if adb logcat -d | grep -E 'FATAL EXCEPTION|INFO:CONSOLE.*(Error|blocked by CORS)'; then exit 1; fi
 adb logcat -d | grep 'INFO:CONSOLE' || true
 
-# An old version from test/old.sh updates itself: the button, Android's question whether Swing
+# 0.57.0 from test/old.sh, from when the game had another name, updates itself: the button, Android's question whether it
 # may install apps, and its install prompt. Not for a finished release, which has no old version.
-if [ -f dist/old/old.apk ]; then
+if [ -f dist/old/first.apk ]; then
   adb uninstall $app >/dev/null
-  mkdir -p feed/v9.9.9; cp dist/old/new.apk feed/v9.9.9/Swing-9.9.9.apk
-  printf '{"tag_name":"v9.9.9","assets":[{"name":"Swing-9.9.9.apk","size":%s,"digest":"sha256:%s"}]}' "$(stat -c %s dist/old/new.apk)" "$(sha256sum dist/old/new.apk | cut -d' ' -f1)" > feed/latest
-  python3 -m http.server 8099 --bind 127.0.0.1 --directory feed >feed.log 2>&1 & server=$!
+  node test/feed.mjs Swing-9.9.9.apk=dist/old/second.apk Infall-9.9.9.apk=dist/old/new.apk >feed.log 2>&1 & server=$!
   adb reverse tcp:8099 tcp:8099
   adb shell settings put system user_rotation 0
   # Taps what has this text on it, once it is on the screen.
@@ -85,7 +83,7 @@ if [ -f dist/old/old.apk ]; then
   }
   version() { adb shell dumpsys package $app | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
   shot=0
-  adb install dist/old/old.apk
+  adb install dist/old/first.apk
   [ "$(version)" = 0.0.1 ]
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
   touch_text Update
@@ -103,6 +101,12 @@ if [ -f dist/old/old.apk ]; then
   for i in $(seq 20); do [ "$(version)" = 0.0.1 ] || break; sleep 1; done
   sleep 2; adb exec-out screencap -p > update-done.png
   [ "$(version)" != 0.0.1 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
+  # Now it is the code of today, under the new name, and there is one more update.
+  [ "$(version)" = 0.0.2 ]
+  adb shell am start -W -n $app/.Game | grep 'Status: ok'
+  touch_text Update; sleep 3; touch_text 'Update|Install'
+  for i in $(seq 20); do [ "$(version)" = 0.0.2 ] || break; sleep 1; done
+  [ "$(version)" != 0.0.2 ] || { echo 'the second update did not work'; exit 1; }
   echo "updated itself to $(version)"
   kill $server
 fi

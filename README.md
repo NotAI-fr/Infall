@@ -6,7 +6,7 @@
 
 Hook the sky. Swing low. Let go late.
 
-**[Download](https://github.com/NotAI-fr/Swing/releases/latest)** &nbsp;·&nbsp; [How to play](#one-thumb-three-moves) &nbsp;·&nbsp; [The worlds](#five-worlds) &nbsp;·&nbsp; [Run it in a browser](#run-it-in-a-browser) &nbsp;·&nbsp; [Build your own](docs/install.md#build-your-own)
+**[Download](../../releases/latest)** &nbsp;·&nbsp; [How to play](#one-thumb-three-moves) &nbsp;·&nbsp; [The worlds](#five-worlds) &nbsp;·&nbsp; [Run it in a browser](#run-it-in-a-browser) &nbsp;·&nbsp; [Build your own](docs/install.md#build-your-own)
 
 </div>
 
@@ -124,15 +124,13 @@ Every run ends as one line in the colours of your speed. Each step down is a wor
 
 ## Get it
 
-No ads, no accounts, no internet needed to play. New versions install from inside the game. Everything is on the [latest release](https://github.com/NotAI-fr/Swing/releases/latest).
-
-Infall used to be called Swing. The downloads and the programs in them keep that name, so older versions can still update.
+No ads, no accounts, no internet needed to play. New versions install from inside the game. Everything is on the [latest release](../../releases/latest).
 
 | | Download | Then |
 | :-- | :-- | :-- |
 | **Android** 8 or newer | `.apk` | Open it on your phone or tablet |
-| **Windows** 64-bit | `windows.zip` | Unpack it and open **Play Swing**, or **Install Swing** to add it to the Start menu |
-| **Linux** 64-bit | `linux.tar.gz` | Unpack it and open **Play Swing**, or **Install Swing** to add it to the app menu |
+| **Windows** 64-bit | `windows.zip` | Unpack it and open **Play Infall**, or **Install Infall** to add it to the Start menu |
+| **Linux** 64-bit | `linux.tar.gz` | Unpack it and open **Play Infall**, or **Install Infall** to add it to the app menu |
 
 On a computer, play with the mouse or the space bar. Two fingers pause the game on a touch screen, Esc on a keyboard. The game window uses a Chromium-type browser you already have, such as Chrome, Edge, Brave or Helium. [More on installing, settings and updates](docs/install.md)
 

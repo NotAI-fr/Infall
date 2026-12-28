@@ -1,4 +1,4 @@
-module swing
+module infall
 
 go 1.27.5
 
