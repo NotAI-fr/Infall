@@ -3,7 +3,7 @@
 // The second one has old versions from test/old.sh, which update themselves to the first.
 // Needs Node 22 and a Chromium-type browser.
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { serve } from './feed.mjs';
 
 const [, , folder, older] = process.argv, port = 9333, windows = process.platform === 'win32', system = windows ? 'windows' : 'linux';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const home = mkdtempSync(join(tmpdir(), 'infall-'));
+const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'infall-'))); // Windows may shorten names in it, which 0.57.0 takes for another place
 const game = join(home, 'Play Infall' + (windows ? '.exe' : '')), installer = join(home, 'Install Infall' + (windows ? '.exe' : ''));
 cpSync(resolve(folder), home, { recursive: true });
 // Windows keeps the Start menu of the real user, so only its other folders are moved.

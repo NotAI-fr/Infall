@@ -33,6 +33,17 @@ func installed() string {
 	return filepath.Join(home, ".local", "bin", "infall")
 }
 
+// Whether this is the installed program. The same place can be written in two ways on
+// Windows, so this asks about the file.
+func isInstalled() bool {
+	mine, err := os.Stat(self)
+	if err != nil {
+		return false
+	}
+	there, err := os.Stat(installed())
+	return err == nil && os.SameFile(mine, there)
+}
+
 // What install puts next to the program.
 func entry() string   { return filepath.Join(dataFolder(), "applications", "infall.desktop") }
 func picture() string { return filepath.Join(dataFolder(), "infall", "infall.png") }
@@ -104,7 +115,7 @@ func install() error {
 	if _, err := os.Stat(to); err == nil && !isGame(to) {
 		return errors.New("there is another program at " + to + ", so nothing was changed")
 	}
-	if to != self {
+	if !isInstalled() {
 		if err := copySelf(to); err != nil {
 			return err
 		}

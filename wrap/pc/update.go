@@ -236,7 +236,7 @@ func apply() error {
 		u.state = "failed"
 		return err
 	}
-	if self == installed() { // the menu entry may have changed too
+	if isInstalled() { // the menu entry may have changed too
 		again := exec.Command(self, "install")
 		hide(again)
 		again.Run()
@@ -282,7 +282,7 @@ func tidy() {
 	if filepath.Ext(self) == ".exe" {
 		os.Remove(previous())
 	}
-	if self == installed() {
+	if isInstalled() {
 		leaveOldName()
 	}
 }
