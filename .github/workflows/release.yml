@@ -1,14 +1,23 @@
 # Prepares a release of the version at the top of the changelog: the whole folder,
-# and the ready Windows and Linux games. It stays a draft until the signed Android
-# app is added: the key for that is only on David's computer.
+# the ready Windows and Linux games, and the signed Android app. It stays a draft until
+# Publish has checked it. Without "draft" it only makes the signed app, to try things out.
 name: Release
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Make a draft release
+        type: boolean
+        default: true
 permissions:
-  contents: write
+  contents: read
 jobs:
-  draft:
+  # Never sees the key, so nothing that builds the game can touch it.
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.files.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -17,9 +26,10 @@ jobs:
           cache-dependency-path: wrap/go.sum
       - run: sh wrap/build.sh
       - name: Put the files together
+        id: files
         run: |
           version=$(sed -n 's/^## \([0-9.]*\) .*/\1/p' CHANGELOG.md | head -1)
-          echo "version=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           name=Swing-$version
           mkdir -p out "work/$name"
           printf '3\n1\n' | ./install.sh
@@ -31,10 +41,9 @@ jobs:
           cp -r tools install.exe "work/$name"
           (cd work && zip -qr "../out/$name-folder.zip" "$name")
           ls -l out
-      - name: Make the draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
+          # The setup signs this app with a key made on the spot. The next job replaces that signature.
+          printf '2\n\n' | PATH=/usr/bin:/bin ./install.sh
+          cp dist/swing.apk unsigned.apk
           {
             echo "- Android: the .apk. Open it on the phone or tablet."
             echo "- Windows: unpack the .zip. Linux: unpack the .tar.gz. Then double-click Play Swing, or Install Swing to have it in your menu."
@@ -42,4 +51,70 @@ jobs:
             echo
             sed -n '/^## /{:a;n;/^## /q;p;ba}' CHANGELOG.md
           } > notes.md
-          gh release create "v$version" out/* --draft --target "$GITHUB_SHA" --title "Swing $version" --notes-file notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          retention-days: 1
+          path: |
+            out
+            unsigned.apk
+            notes.md
+
+  # The key is stored in the "release" environment, which only main can use.
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      APK: Swing-${{ needs.build.outputs.version }}.apk
+      # The certificate of the one key that signs the official app. Anything else could not update it.
+      CERTIFICATE: 534a22cd725eebbf5c39114c05c22e80784db5b87ba830eaa29cc5707ab5fd11
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Sign
+        env:
+          # Base64 of a .tar.gz with the key and its properties file.
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+        run: |
+          umask 077
+          folder=$RUNNER_TEMP/key
+          trap 'rm -rf "$folder"' EXIT
+          mkdir "$folder"
+          printf '%s' "$SIGNING_KEY" | base64 -di | tar -xz -C "$folder"
+          property() { tr -d '\r' < "$folder"/*.properties | sed -n "s/^$1=//p"; }
+          STORE_PASSWORD=$(property storePassword)
+          KEY_PASSWORD=$(property keyPassword)
+          # Hides them in the log, should a tool ever print one.
+          echo "::add-mask::$STORE_PASSWORD"
+          echo "::add-mask::$KEY_PASSWORD"
+          export STORE_PASSWORD KEY_PASSWORD
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" sign --ks "$folder/$(property storeFile)" --ks-key-alias "$(property keyAlias)" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK" unsigned.apk
+          chmod 644 "$APK"
+      - name: Check who signed it
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$APK" | tee signed
+          test "$(grep -c 'certificate SHA-256 digest' signed)" = 1
+          grep -q "certificate SHA-256 digest: $CERTIFICATE" signed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-app
+          path: ${{ env.APK }}
+      - name: Make the draft
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::There already is a $VERSION. Add the new version to CHANGELOG.md first."
+            exit 1
+          fi
+          gh release create "v$VERSION" out/* "$APK" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Swing $VERSION" --notes-file notes.md

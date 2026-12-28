@@ -1,5 +1,5 @@
 # Checks the signed Android app in the draft release, plays it in an emulator and
-# publishes the release. Run by hand, after Release and after the app was signed.
+# publishes the release. Run by hand, after Release.
 name: Publish
 on:
   workflow_dispatch:
