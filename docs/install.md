@@ -45,7 +45,7 @@ How it works: `wrap/build.sh` builds the setup and small shells without a game i
 
 ## Run it in a browser
 
-The whole game is `index.html` and the `game` folder, 1.7 MB together. There is nothing to install or build, and in a browser it never needs the internet. The other folders are for development.
+The whole game is `index.html` and the `game` folder, 1.8 MB together. There is nothing to install or build, and in a browser it never needs the internet. The other folders are for development.
 
 On a computer with Python 3:
 
