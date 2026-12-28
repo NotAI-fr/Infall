@@ -171,8 +171,9 @@ function drawCracks(g, { w, k, sx, sy, ground, dt, sharp, tone }) {
 
 export function flare() { gust = 1; } // the trail blows out behind it, as when a stage lights
 export function douse() { sputter = 1; gust = 0; } // the light goes out for a moment
-export function resetBall() {
-  burn = gust = sputter = level = kept = tilt = power = was = 0;
+export function resetBall(stage = 0) { // stage: the light it comes with
+  burn = stage;
+  gust = sputter = level = kept = tilt = power = was = 0;
   since = 9;
   for (const c of cracks) c.age = 9;
   for (const e of embers) e.life = 0;

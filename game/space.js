@@ -580,8 +580,13 @@ const within = (color) => once(`within ${color}`, 1024, 1024, (g) => { // light 
   for (const [t, a] of [[0, '00'], [0.8, '00'], [0.9, '12'], [0.96, '38'], [0.985, '70'], [1, 'b0']]) f.addColorStop(t, color + a);
   g.fillStyle = f; g.beginPath(); g.arc(512, 512, 511, 0, TAU); g.fill();
 });
-// What the start leads into: the light of the first stage, the one you land with.
-export const ENTRY = { light: HEAT[0], core: CORE[0], deep: '#3d0d0c' };
+// The edge of the first world on the way down: far below, then rushing up. At the end it
+// hangs under the ball like a cloth, the same way the land does before a break.
+export function horizon(w, h, s) {
+  const R = Math.max(w, h) * 1.7 * (1 + 1.6 * smooth(s / 0.85)), rest = Math.min(h * 0.85, h - 112), top = rest + (h * 0.5 - rest) * clamp((s - 0.05) / 0.95) ** 2.4;
+  return { cx: w * 0.36, R, top, dip: h * 0.13 * smooth((s - 0.76) / 0.24), wide: Math.min(w, h) * 0.2 };
+}
+export const hangs = (e, px, bx) => e.top + e.R - Math.sqrt(Math.max(0, e.R ** 2 - (px - e.cx) ** 2)) + e.dip * Math.exp(1 - Math.sqrt(1 + ((px - bx) / e.wide) ** 2));
 // s: 0 to 1, the way down. v: how fast, 0 to 1. far: how far it fell, in pixels. warm: the fire of the ball.
 export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 'rings' }) {
   grey = 0;
@@ -599,21 +604,30 @@ export function fallBack(g, w, h, { s, v, far, bx, by, warm, time, tint, view = 
     drawBody(g, p.kind, o);
   }
   // The first world: a dark planet with thin air, far bigger than the screen.
-  const near = 1 + 1.6 * smooth(s / 0.85), R = Math.max(w, h) * 1.7 * near, top = Math.min(h * 0.85, h - 112) - h * 0.63 * smooth((s - 0.08) / 0.8), cx = w * 0.36, cy = top + R, air = HEAT[0];
-  for (const [c, much] of [[COLD, 1 - heat], [air, heat]]) if (much > 0.01) { g.globalAlpha = 0.6 * much; g.drawImage(above(c), cx - R * 1.1, cy - R * 1.1, R * 2.2, R * 2.2); }
+  const e = horizon(w, h, s), { R, top, cx } = e, cy = top + R, air = HEAT[0], pulled = e.dip / (h * 0.13), calm = 1 - pulled; // near the end it is black with one sharp edge, like the land in the run
+  for (const [c, much] of [[COLD, 1 - heat], [air, heat]]) if (much > 0.01) { g.globalAlpha = 0.6 * much * calm; g.drawImage(above(c), cx - R * 1.1, cy - R * 1.1, R * 2.2, R * 2.2); }
   if (view === 'dawn' && s < 0.4) for (const [wide, tall, much] of [[0.62, 0.62, 0.5], [0.3, 0.3, 0.7], [1.1, 0.05, 0.9]]) { // a light about to rise
     g.globalAlpha = much * (1 - s / 0.4); g.drawImage(soft('#ffffff'), w / 2 - side * wide, top - side * tall, side * wide * 2, side * tall * 2);
   }
   g.globalAlpha = 1; g.fillStyle = '#040405'; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
-  for (const [c, much] of [['#ffffff', 1 - heat], [air, heat]]) if (much > 0.01) { g.globalAlpha = (0.42 + 0.3 * heat) * much; g.drawImage(within(c), cx - R, cy - R, R * 2, R * 2); }
+  for (const [c, much] of [['#ffffff', 1 - heat], [air, heat]]) if (much > 0.01) { g.globalAlpha = (0.42 + 0.3 * heat) * much * calm; g.drawImage(within(c), cx - R, cy - R, R * 2, R * 2); }
   if (tint && heat < 1) { // lit from above by the ball
     const wide = side * 0.55; g.globalAlpha = 0.42 * (1 - heat); g.drawImage(soft(tint), bx - wide, top - wide * 0.24, wide * 2, wide * 0.6);
   }
-  const from = -Math.PI / 2 - 0.5, till = -Math.PI / 2 + 0.6; // only the part that can be seen, so it stays round
-  g.globalAlpha = 1; g.strokeStyle = heat > 0.5 ? CORE[0] : '#ffffff'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, from, till); g.stroke();
+  const flat = { ...e, dip: 0 }, step = 8;
+  if (e.dip > 1) { // the sky reaches down into it
+    g.globalAlpha = 1; g.fillStyle = '#020203'; g.beginPath();
+    for (let px = -step; px <= w + step; px += step) g.lineTo(px, hangs(e, px, bx));
+    for (let px = w + step; px >= -step; px -= step) g.lineTo(px, hangs(flat, px, bx) - 1);
+    g.fill();
+  }
+  g.lineJoin = 'round'; g.beginPath();
+  for (let px = -step; px <= w + step; px += step) g.lineTo(px, hangs(e, px, bx));
+  for (const [c, wide, much] of [[air, 34, 0.28 * pulled], [air, 14, 0.8 * pulled], [heat > 0.5 ? CORE[0] : '#ffffff', 2 + 3 * pulled, 1]]) if (much > 0.01) { g.strokeStyle = c; g.lineWidth = wide; g.globalAlpha = much; g.stroke(); }
+  g.lineJoin = 'miter'; g.globalAlpha = 1;
   // Its fire, deep inside: where you are going.
   const fx = cx - w * 0.02, fy = top + h * (0.34 - 0.1 * heat), fr = side * (0.35 + 0.7 * heat);
-  g.globalAlpha = heat; g.drawImage(soft(air), fx - fr, fy - fr * 0.6, fr * 2, fr * 1.2); g.globalAlpha = 1;
+  g.globalAlpha = 0.45 * heat * calm; g.drawImage(soft(air), fx - fr, fy - fr * 0.6, fr * 2, fr * 1.2); g.globalAlpha = 1;
   if (v > 0.1) {
     drops(g, white, w, h, far, [[12, 0.8, 2.4, 0.8, 260]], v, down, 400, v);
     drops(g, beam(heat > 0 ? air : COLD), w, h, far, [[9, 1.4, 5, 0.95, 520]], v, down, 500, v * (0.4 + 0.6 * heat));

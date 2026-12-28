@@ -186,7 +186,7 @@ function crashed() {
 function begin(much) { // out of the clouds, into the game
   power = much;
   dive.through();
-  view.resetView(run);
+  view.resetView(run, feel.space ? 1 : 0); // it brings its light along
   dive.enter(run, much, down);
   oldX = run.x; oldY = run.y;
   show.land(!feel.space);

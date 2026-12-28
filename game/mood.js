@@ -49,7 +49,7 @@ export function pale(color, much) {
   return got;
 }
 
-export function resetMood() { at = ash = 0; }
+export function resetMood(stage = 0) { at = stage; ash = 0; }
 export function drain(lost) { ash = Math.max(ash, 0.55 + 0.45 * lost); }
 
 export function mood(run, dt) {

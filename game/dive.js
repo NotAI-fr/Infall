@@ -4,8 +4,8 @@
 // huge first skip. In space (space.js) there are planets in place of the clouds. All in black and white: only the ball has a colour.
 import { write } from './type.js';
 import { HEAT } from './heat.js';
-import { fallBack, ENTRY, ready } from './space.js';
-import { fallInto, fallOutOf } from './core.js';
+import { fallBack, ready } from './space.js';
+import { fallOutOf } from './core.js';
 import { wear } from './ball.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -118,8 +118,7 @@ function clouds(g, w, h, front) {
 export const speaks = () => !quick && !(falling && age >= 0.4); // whether there are words
 // What passes in front of it, and the words.
 export function paintFront(g, ink, w, h, best) {
-  if (ball.feel?.space) fallInto(g, w, h, s, { x: w / 2, y: h * 0.4 }, ENTRY);
-  else clouds(g, w, h, true);
+  if (!ball.feel?.space) clouds(g, w, h, true);
   const y0 = h * 1.05 + (0.86 - s) * h * 9;
   if (!ball.feel?.space && y0 < h + w * 0.2) { g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, 1, 3); g.rect(0, y0, w, h * 3); g.fill(); }
   const left = falling ? 1 - smooth(age / 0.4) : 1;
@@ -135,11 +134,18 @@ export function paintFront(g, ink, w, h, best) {
     g.globalAlpha = 1;
   }
 }
+// The same in space, behind the ball. Returns true once, as it goes through.
+export function paintThrough(g, w, h, dt, bx, by, r) {
+  if (!ball.feel?.space || out > 0.45) return false;
+  const first = out === 0;
+  out += dt;
+  fallOutOf(g, w, h, out / 0.42, bx, by, r);
+  return first;
+}
 // Out of the bank, over the first moments of the real game.
 export function paintOut(g, w, h, dt) {
-  if (out > 0.45) return;
+  if (ball.feel?.space || out > 0.45) return;
   out += dt;
-  if (ball.feel?.space) return fallOutOf(g, w, h, out / 0.42, { x: w / 2, y: h * 0.4 }, ENTRY);
   const y0 = h * 1.12 - (out / 0.42) * h * 1.35;
   g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, -1, 8); if (y0 > 0) g.rect(0, -5, w, y0 + 5); g.fill();
 }

@@ -7,8 +7,8 @@
 //   land, its stars and its planet, is stretched back into one point and loses its colour. Only
 //   the ball keeps its own. SNAP: the cloth lets go. It whips up past the ball, light tears past,
 //   and the next world is there. Only the picture and the clock do this, the movement knows nothing of it.
-// The start ends in light: that one is timed by the thumb, so nothing goes dark there.
-import { beam, soft, lamp, setGrey, pull, lance, sink } from './space.js';
+// The start ends the same way, but time does not slow there: the thumb times that landing.
+import { beam, pull, lance, sink, horizon, hangs } from './space.js';
 import { HEAT, CORE } from './heat.js';
 import { OPENS_AT } from './depth.js';
 
@@ -16,7 +16,6 @@ const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const hash = (n) => { const v = Math.sin(n * 74.7) * 43758.5453; return v - Math.floor(v); };
-const glowAt = (g, x, y, r, color, much, flat = 1) => { g.globalAlpha = clamp(much); g.drawImage(soft(lamp(color)), x - r, y - r * flat, r * 2, r * 2 * flat); g.globalAlpha = 1; };
 function ray(g, picture, x, y, angle, long, size) { // a streak that starts here and thins out that way
   const m = g.getTransform().a, c = Math.cos(angle), s = Math.sin(angle);
   g.setTransform(m * c, m * s, -m * s, m * c, m * x, m * y);
@@ -81,45 +80,23 @@ export function drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, drag 
   g.globalAlpha = 1;
 }
 
-// ---- inside the light
-// x, y: where it leads to. into: 0 to 1, how much there is of it. mouth: 0 while
-// it is closed, 1 once its far end has opened over the whole screen.
-export function drawPassage(g, { w, h, x, y, t, into, mouth, light, core, deep }) {
-  const size = Math.hypot(w, h), hole = mouth > 0 ? size * 1.15 * mouth ** 1.7 : 0;
-  if (into <= 0.01 || hole > size * 1.14) return;
-  const wall = size * 2.4; // everything but the mouth: one broad ring
-  g.globalAlpha = into; g.strokeStyle = g.fillStyle = deep;
-  if (hole) { g.lineWidth = wall; g.beginPath(); g.arc(x, y, hole + wall / 2, 0, TAU); g.stroke(); } else g.fillRect(0, 0, w, h);
-  g.globalAlpha = into * 0.8; g.strokeStyle = light; // rings of light that come towards you
-  for (let i = 0; i < 4; i++) {
-    const far = ((i / 4 + t * 1.7) % 1) ** 2.4 * size;
-    if (far < hole + 4) continue;
-    g.lineWidth = 1.5 + far * 0.018; g.globalAlpha = into * 0.6 * clamp(far / 90); g.beginPath(); g.arc(x, y, far, 0, TAU); g.stroke();
+// ---- through the ground
+// Light tears back past the ball, along the way it flies. rush: 0 to 1.
+function tear(g, { w, h, bx, by, r, way, rush, light }) {
+  const size = Math.hypot(w, h), p = beam(light), shine = beam('#ffffff'), c = Math.cos(way), s = Math.sin(way);
+  for (let i = 0; i < 56; i++) {
+    const off = (hash(i + 40) - 0.5) * size * 1.1, at = size * (1.0 - 2.9 * clamp(rush * 2.3 - 0.6 * hash(i + 60) ** 2)), px = bx + c * at - s * off, py = by + s * at + c * off;
+    if (Math.abs(off) < r * 2.5) continue; // never over the ball
+    g.globalAlpha = 0.95 * (1 - rush) ** 0.7; ray(g, i % 3 ? p : shine, px, py, way, size * (1.1 - 0.7 * rush) * (0.4 + 0.6 * hash(i + 50)), 3 + 9 * hash(i + 45) * (1 - 0.5 * rush));
   }
-  const hot = beam(light), white = beam('#ffffff');
-  glowAt(g, x, y, size * 0.75, light, into * (1 - 0.6 * mouth));
-  for (let i = 0; i < 84; i++) { // light past you, on every side
-    const a = (i / 84) * TAU + 0.35 * hash(i), at = (hash(i + 5) + t * (1.3 + 1.2 * hash(i + 8))) % 1, far = hole + 14 + at ** 2 * size * 0.8, long = 50 + far * (0.7 + 0.8 * hash(i + 2));
-    g.globalAlpha = into * clamp(0.25 + at * 1.4);
-    const bent = a + 0.95 * (1 - at) * at; // it curls as it goes by
-    ray(g, i % 4 ? hot : white, x + Math.cos(a) * far, y + Math.sin(a) * far, bent, long, 2.5 + far * (0.024 + 0.04 * hash(i + 4)));
-  }
-  g.globalAlpha = into;
-  if (hole) { // its edge
-    g.strokeStyle = light; g.lineWidth = 16; g.globalAlpha = into * 0.5; g.beginPath(); g.arc(x, y, hole, 0, TAU); g.stroke();
-    g.strokeStyle = core; g.lineWidth = 4; g.globalAlpha = into; g.beginPath(); g.arc(x, y, hole, 0, TAU); g.stroke();
-  } else glowAt(g, x, y, size * 0.26, light, into);
-  if (!hole) glowAt(g, x, y, size * 0.09, '#ffffff', into * 0.8);
   g.globalAlpha = 1;
 }
-
-// ---- through the ground
 const RUSH = 0.65, WHIP = 0.34; // how long light tears past after it, and how long the cloth takes to fly by
 // Over everything, the ball too. dx, dy: the way it flies. Returns true once, when it lets go.
 export function drawVoid(g, { w, h, bx, by, dx, dy, r, dt, light, core }) {
   if (!gone) return false;
   gone.t += dt;
-  const { t, light: old, core: white } = gone, side = Math.min(w, h), size = Math.hypot(w, h), way = Math.atan2(dy, dx), after = t - OPENS_AT;
+  const { t, light: old, core: white } = gone, side = Math.min(w, h), way = Math.atan2(dy, dx), after = t - OPENS_AT;
   if (after > RUSH) { gone = null; return false; }
   const dark = 0.75 * (1 - smooth(after / 0.16));
   if (dark > 0.01) {
@@ -135,26 +112,24 @@ export function drawVoid(g, { w, h, bx, by, dx, dy, r, dt, light, core }) {
     for (const [c, wide, much] of [[old, 34, 0.28], [old, 14, 0.8], [white, 5, 1]]) { g.strokeStyle = c; g.lineWidth = wide * (1 - 0.5 * up); g.globalAlpha = much * (1 - up ** 3); line(); }
     g.lineJoin = 'miter';
   }
-  if (after > 0) { // light tears back past it, along the way it flies
-    const rush = after / RUSH, p = beam(light), shine = beam('#ffffff'), c = Math.cos(way), s = Math.sin(way);
-    for (let i = 0; i < 56; i++) {
-      const off = (hash(i + 40) - 0.5) * size * 1.1, at = size * (1.0 - 2.9 * clamp(rush * 2.3 - 0.6 * hash(i + 60) ** 2)), px = bx + c * at - s * off, py = by + s * at + c * off;
-      if (Math.abs(off) < r * 2.5) continue; // never over the ball
-      g.globalAlpha = 0.95 * (1 - rush) ** 0.7; ray(g, i % 3 ? p : shine, px, py, way, size * (1.1 - 0.7 * rush) * (0.4 + 0.6 * hash(i + 50)), 3 + 9 * hash(i + 45) * (1 - 0.5 * rush));
-    }
-  }
+  if (after > 0) tear(g, { w, h, bx, by, r, way, rush: after / RUSH, light });
   g.globalAlpha = 1;
   if (after < 0 || gone.opened) return false;
   return gone.opened = true;
 }
 
-// ---- the start: out of open space, into the light of the first world
-// s: 0 to 1, the way down.
-export function fallInto(g, w, h, s, at, look) {
-  setGrey(0);
-  const into = smooth((s - 0.8) / 0.14);
-  drawPassage(g, { w, h, x: at.x + w * 0.1, y: at.y + h * 0.12, t: s * 2.4, into, mouth: 0, ...look });
-}
-export function fallOutOf(g, w, h, part, at, look) {
-  drawPassage(g, { w, h, x: at.x + w * 0.1, y: at.y + h * 0.12, t: 2.4 + part * 0.3, into: 1, mouth: clamp(part), ...look });
+// ---- the start: out of open space, into the first world
+// part: 0 to 1, since the edge of the world was reached. The real world is there already, and
+// open space hangs over it: its edge lets go, whips up past the ball and takes the dark along.
+export function fallOutOf(g, w, h, part, bx, by, r) {
+  const e = horizon(w, h, 1), up = clamp(part), lift = (e.top + e.dip + h * 0.2) * up ** 1.4, light = HEAT[0], core = CORE[0];
+  Object.assign(e, { top: e.top - lift, dip: e.dip * Math.cos(up * 7) * (1 - up) ** 0.8 });
+  g.lineJoin = 'round'; g.globalAlpha = 1; g.fillStyle = '#020203';
+  const line = () => { g.beginPath(); for (let px = -12; px <= w + 12; px += 12) g.lineTo(px, hangs(e, px, bx)); };
+  if (up < 1) {
+    line(); g.lineTo(w + 12, -20); g.lineTo(-12, -20); g.fill();
+    for (const [c, wide, much] of [[light, 34, 0.28], [light, 14, 0.8], [core, 5, 1]]) { g.strokeStyle = c; g.lineWidth = wide * (1 - 0.4 * up); g.globalAlpha = much; line(); g.stroke(); }
+  }
+  g.lineJoin = 'miter';
+  tear(g, { w, h, bx, by, r, way: 0.95, rush: 0.1 + 0.9 * up, light });
 }
