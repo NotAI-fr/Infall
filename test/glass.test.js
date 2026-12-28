@@ -120,3 +120,13 @@ test('a clip cuts what follows, until it is taken back', () => {
   g.fillRect(200, 0, 10, 10);
   close(area(g.sent()[0].tris), 5000 + 100);
 });
+
+test('a white picture takes on a colour, and the next one does not', () => {
+  const g = pen(), white = { width: 10, height: 10, alone: true };
+  g.globalAlpha = 0.5;
+  g.tinted(white, '#ff0000', 0, 0, 10, 10);
+  g.drawImage(white, 20, 0, 10, 10);
+  const all = g.sent().flatMap((job) => job.tris).flat(), at = (left) => all.filter((p) => (p.x < 15) === left);
+  assert.ok(at(true).length && at(true).every((p) => p.c[0] === 128 && p.c[1] === 0 && p.c[3] === 128));
+  assert.ok(at(false).length && at(false).every((p) => p.c[0] === 128 && p.c[1] === 128 && p.c[3] === 128));
+});

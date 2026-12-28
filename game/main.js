@@ -26,7 +26,10 @@ for (const key of ['swing.best.13.', 'swing.tune.25.']) if (load(`${key}Close`) 
 const feel = { ...FEEL }; // the panel changes these
 const wardrobe = new Wardrobe(() => load('swing.looks.15'), (text) => store('swing.looks.15', text));
 scene.setLook(wardrobe.look);
-scene.startDetail(Number(load('swing.detail.1')));
+// What this phone could play in last time. A step better is tried once a week and not at every start, as finding out costs a stuttering minute.
+const keepDetail = () => store('swing.detail.2', JSON.stringify([scene.detailNow(), Date.now()]));
+const [detail = 0, tried = 0] = JSON.parse(load('swing.detail.2') || '[]');
+if (detail) { const again = Date.now() - tried > 7 * 864e5; scene.startDetail(detail, again); if (again) keepDetail(); }
 let version = '';
 let best = 0;
 
@@ -127,7 +130,7 @@ function tick(now) {
     }
     if (heavy && !run.held && run.vy > 0 && run.height > 500) { // it takes a moment, so never near a landing
       heavy = false;
-      if (view.lowerDetail()) store('swing.detail.1', view.detailNow?.() ?? '');
+      if (view.lowerDetail() && view === scene) keepDetail();
     }
   } else settle -= dt;
   if (state === 'paused') {

@@ -40,6 +40,9 @@ try {
     navigator.vibrate = (ms) => window.buzzes.push(ms);
     const raf = window.requestAnimationFrame.bind(window);
     window.work = [];
+    window.painted = 0; // pictures made in the middle of play, each of which can hold it up
+    const make = document.createElement.bind(document);
+    document.createElement = (what, ...n) => { if (what === 'canvas' && window.swing?.state === 'play') window.painted++; return make(what, ...n); };
     window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); window.work.push(performance.now() - a); });
   }, [look, version]);
   if (process.env.GLASS) await page.addInitScript(() => { window.anyGlass = true; }); // the way a graphics chip draws it, though here the processor plays the chip
@@ -50,7 +53,7 @@ try {
   assert.equal(await state(), 'ready');
   await snap('ready');
 
-  if (!bare) {
+  if (!bare && await page.locator('#look').isVisible()) { // the space look has none
     // The looks: one button between runs. A locked one cannot be put on, and nothing here starts a run.
     await page.locator('#look').tap();
     await page.waitForTimeout(300);
@@ -145,6 +148,8 @@ try {
   });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(`${version}, ${look}. Script time per frame at 6x slowdown, ms:`, result, breaking);
+  const painted = await page.evaluate(() => window.painted);
+  assert.ok(painted < 20, `pictures are painted before the run, not during it: ${painted}`);
   assert.ok(result.frames > 300 && result.buzzes > 0);
   assert.ok(bare ? result.good > 0 || result.score > 0 : result.mostSkips > 0 && /[1-4]/.test(result.stages) /* a hard hit can skip the first */);
   assert.ok(result.middle < 8, 'fits a 120 Hz frame');
