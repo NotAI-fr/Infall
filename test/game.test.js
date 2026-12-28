@@ -1,3 +1,4 @@
+import { smash } from '../game/depth.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -1702,6 +1703,134 @@ const overMirror = (row = 0) => {
   run.combo.hear = () => null; // so only the mirror pays
   return run;
 };
+
+// Close: Endless without the hover David found over crests and climbs
+
+test('close: a falling ball never hangs over land that falls away, but comes down when it looks like it will', () => {
+  const late = (name) => { // share of the falls that end over 0.12 s later than they would over straight ground
+    let n = 0, bad = 0;
+    for (let seed = 1; seed <= 6; seed++) for (const move of ['skips', 'mixed']) {
+      let ready = true;
+      play(numbers(name), seed, MOVES[move](), { thumb: 0.03, maxTime: 60, watch: (r) => {
+        const gap = r.height - BALL, fall = r.pull * r.feel.fallWeight;
+        if (r.opening || r.hooked || r.held || r.skid > 0 || r.armed || r.vy >= 0) { ready = true; return; }
+        if (!ready || gap < 5 || gap > 600 || (r.climb + Math.sqrt(r.climb ** 2 + 2 * fall * gap)) / fall > 0.45) return;
+        ready = false;
+        n++;
+        bad += (r.landing(1.4)?.time ?? 1.4) - (r.climb + Math.sqrt(r.climb ** 2 + 2 * fall * gap)) / fall > 0.12;
+      } });
+    }
+    return bad / n;
+  };
+  const [was, now] = [late('Endless'), late('Close')];
+  assert.ok(was > 0.03 && now < 0.005, `${was} ${now}`);
+});
+
+test('close: following the land only turns the path, down close to it, and never while the ball rises', () => {
+  let turned = 0;
+  play(numbers('Close'), 3, MOVES.mixed(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+    r.follow = function (dt) {
+      const { speed, vy, height } = this;
+      Object.getPrototypeOf(r).follow.call(this, dt);
+      if (this.vy === vy) return;
+      turned++;
+      assert.ok(this.vy < vy && vy < 0 && height - BALL < this.feel.near.from);
+      assert.ok(Math.abs(this.speed - speed) < 1e-6);
+    };
+  } });
+  assert.ok(turned > 20, String(turned));
+});
+
+test('close: a quick tap a little early skips, one more tap changes nothing', () => {
+  const tries = (name, held, again) => { // taps 0.18 s before the touch, over and over: share that skips
+    let n = 0, skips = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const usual = MOVES.mixed();
+      let now = null, next = 5;
+      play(numbers(name), seed, {
+        hold: (r, off) => {
+          if (!now) {
+            if (r.time < next || r.vy >= 0 || r.slung || r.skid > 0 || !r.landing(0.184) || r.landing(0.16)) return usual.hold(r, off);
+            now = { at: r.time, taps: 1, event: '' };
+            r.tell = (event) => { if (now && ['skip', 'good', 'cut', 'tumble', 'scrape'].includes(event)) now.event ||= event; };
+            return true;
+          }
+          if (now.event || r.time - now.at > 1) {
+            n++;
+            skips += now.event === 'skip';
+            next = r.time + 2;
+            now = null;
+          } else if (again && now.taps < 2 && r.time - now.at > 0.13) return Boolean(now.taps++);
+          return false;
+        },
+        go: (r, t) => (now ? t >= held : usual.go(r, t)),
+      }, { thumb: 0.03, maxTime: 60 });
+    }
+    assert.ok(n > 40, `${n}`);
+    return skips / n;
+  };
+  assert.ok(tries('Endless', 0.08) < 0.6);
+  assert.ok(tries('Close', 0.08) > 0.85);
+  assert.ok(tries('Close', 0.08, true) > 0.85);
+});
+
+test('close: at a landing you see late, out of the clouds or through the ground, an earlier tap skips too', async () => {
+  Object.assign(globalThis, { document: { createElement: () => ({ getContext() {} }), fonts: { add() {} } }, FontFace: class { load() {} } }); // its drawing needs a page
+  const { enter } = await import('../game/dive.js');
+  delete globalThis.document;
+  delete globalThis.FontFace;
+  // A skip out of a hard fall used to graze the land once more as it left, and that counted as a miss a moment later.
+  const lands = (name, fall, lead) => { // one tap this many seconds before the touch, and what comes of it
+    let skips = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const start = () => {
+        const r = new Run(numbers(name), seed);
+        enter(r, 0.3, false);
+        if (fall === 'break') { for (let i = 0; i < 60; i++) r.step(); r.charge = 1.2; r.pace = 1.2; r.vx = 6500; r.vy = -3500; smash(r); }
+        return r;
+      };
+      const ahead = start(), run = start(), events = [];
+      while (ahead.skid <= 0) ahead.step();
+      const touch = ahead.time;
+      run.tell = (event) => events.push(event);
+      while (run.time < touch - lead) run.step();
+      run.press();
+      while (run.time < touch - lead + 0.08) run.step();
+      run.release();
+      while (run.time < touch + 0.35) run.step();
+      skips += events.includes('skip') && !events.includes('tumble');
+    }
+    return skips;
+  };
+  for (const fall of ['opening', 'break']) {
+    assert.ok(lands('Endless', fall, 0.15) < 8);
+    assert.equal(lands('Endless', fall, 0.35), 0);
+    for (const lead of [0.45, 0.35, 0.2, 0.15, 0.1, 0.05, 0, -0.05]) assert.equal(lands('Close', fall, lead), 10, `${fall} ${lead}`);
+  }
+});
+
+test('close: a hold that swings is step for step what it was', () => {
+  let n = 0;
+  play(numbers('Close'), 4, MOVES.mixed(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+    if (r.opening || r.held || r.hooked || r.armed || r.skid > 0 || r.vy >= 0 || Math.round(r.time / STEP) % 20) return;
+    const copy = (near) => Object.assign(Object.create(Run.prototype), r, { feel: { ...r.feel, near }, tell: null, combo: null, swing: r.swing && { ...r.swing }, apart: [...r.apart] });
+    const [now, was] = [copy(r.feel.near), copy(null)];
+    now.press();
+    was.press();
+    if (now.armed) return; // so close that it waits for the touch
+    for (let i = 0; i < 0.24 / STEP && now.hooked; i++) { now.step(); was.step(); }
+    assert.deepEqual([now.x, now.y, now.vx, now.vy, now.pace], [was.x, was.y, was.vx, was.vy, was.pace]);
+    n++;
+  } });
+  assert.ok(n > 30, String(n));
+});
+
+test('close: it plays like Endless: mixing moves wins, and drumming on the screen does not pay', () => {
+  const pace = (name, thumb) => { let x = 0, time = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers(name), seed, thumb(), { thumb: 0.03, maxTime: 45 }); x += r.x; time += r.time; } return x / time; };
+  const mixed = pace('Close', MOVES.mixed);
+  for (const one of [MOVES.skips, MOVES.swings, () => SLOPPY.mashing]) assert.ok(mixed > 1.1 * pace('Close', one));
+  assert.ok(Math.abs(mixed / pace('Endless', MOVES.mixed) - 1) < 0.1);
+});
 
 test('mirrors: every low swing in a row pays more, and the lower it is, the more', () => {
   let last = 0;
