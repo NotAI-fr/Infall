@@ -203,6 +203,7 @@ export const FEEL = {
   // elastic: the rope stretches instead of winding up by time. from: [height at which it starts to, height at which it can stretch fully],
   // most: the speed it can take out of the ball, draw: how fast, gives: the energy it gives back on letting go, as a share of what it took
   // save: the share of the full rope that must still fit when it lets go of the land and swings you instead
+  followMost: 1.5, // the most `near` turns a falling ball in one step, in degrees; the rope turns it up to about 3
   near: null, // close above the land. from, full: heights at which the fall starts to follow land that falls away, and fully does, so the ball never hovers over a crest
   // tap: how early a quick tap still skips, in seconds, first: the same out of the clouds or through the ground, where you see the land late, slow: and how long a touch there may last and still be a tap, quick: how short it must be, let go before the bottom of its swing and past it, turn: how fast the path goes back down after one, in radians per second
   slingEarly: 0, // how early a tap counts after letting go on the way down
