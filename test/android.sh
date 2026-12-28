@@ -103,7 +103,11 @@ if [ -f dist/old/first.apk ]; then
   [ "$(version $app)" = 0.0.2 ] || { grep -oE 'text="[^"]+"' seen.xml; echo 'it was not updated'; exit 1; }
   # Now the app with the new id is next to the old one, which it offers to remove.
   adb shell am start -W -n $app/.Game | grep 'Status: ok'
-  touch_text 'Remove the old version'; sleep 2; touch_text OK
+  sleep 5 # until the first picture is drawn, a touch can be lost
+  adb logcat -c
+  touch_text 'Remove the old version'; sleep 3
+  adb logcat -d | grep -iE 'uninstall|DELETE|ActivityTaskManager|AndroidRuntime|chromium' | tail -30 | cut -c1-300 # what Android made of it
+  touch_text OK
   for i in $(seq 20); do [ -n "$(version $old)" ] || break; sleep 1; done
   [ -z "$(version $old)" ] || { echo 'the old app is still there'; exit 1; }
   # Then there is one more update, by the new name.
