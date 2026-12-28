@@ -6,6 +6,7 @@
 //   A miss makes it flat and still for a moment.
 // The surface of the land, where you land, never moves.
 import { dimming } from './ball.js';
+import { drawSky, lightEdge } from './space.js';
 
 const SHAPES = [ // outlines of the hills
   (p) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (p + 0.09 * Math.sin(2 * Math.PI * p))),
@@ -41,6 +42,13 @@ const FORMS = {
     return f < 0.86 ? 0.4 - 0.75 * ((f - 0.8) / 0.06) : -0.35 + 1.6 * Math.min(1, (f - 0.86) / 0.1);
   },
 };
+FORMS.skim = (p) => 0.1 + 0.62 * FORMS.shelves(p * 0.7); // long and nearly level, like the ice you skip over
+// The moon of the space look: old craters side by side, seen from the ground.
+FORMS.moon = (p) => {
+  const q = p / 1.9, n = Math.floor(q), f = q - n, a = 0.24 + 0.08 * hash(n), b = 0.76 + 0.08 * hash(n + 0.5), lip = (at, wide) => Math.exp(-(((f - at) / wide) ** 2));
+  return 0.24 + 0.1 * Math.sin(p * 1.7) + (0.2 + 0.24 * hash(n + 2)) * lip(a, 0.12) + (0.16 + 0.24 * hash(n + 3)) * lip(b, 0.1) - 0.1 * lip(0.5, 0.16);
+};
+const SPACED = { hills: 'moon', shelves: 'skim' };
 const TREADS = 4, MORPH = 0.9; // how fast one shape turns into the next, a second
 const ramp = (t) => { const c = clamp(t); return c * c * (3 - 2 * c); };
 const forms = [{ hills: 1 }, { hills: 1 }]; // how much of each shape the near and the far hills have
@@ -151,14 +159,14 @@ function mix(a, b, t) { // two colours as rgb(), t rounded and remembered
 // mood: the colours follow the ball already, so there is no dark to add. tilt: the slope
 // of the land, which the hills lean with. swell: how much the sun has grown.
 // land: the name of the land, 'steps' or 'steps and shelves', or nothing for plain hills.
-export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills' }) {
+export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, sun, hills, stars, dim, mood = false, tilt = 0, swell = 0, land = 'hills', space = null }) {
   wide = w; ballX = bx;
   time += dt;
   for (const v of waves) v.age += dt;
   combo += ((now ? Math.min(LEVELS, now.level + now.fill) : 0) - combo) * (1 - Math.exp(-dt * 5));
   still -= dt;
   flat += ((still > 0 ? 1 : 0) - flat) * (1 - Math.exp(-dt * (still > 0 ? 14 : 2.5)));
-  const [first, second = first] = land.split(' and ').map((name) => (name in FORMS ? name : 'hills'));
+  const [first, second = first] = land.split(' and ').map((name) => (space && SPACED[name] ? SPACED[name] : name in FORMS ? name : 'hills'));
   forms.forEach((form, i) => {
     const to = i ? second : first;
     for (const name in FORMS) {
@@ -169,35 +177,39 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
   fresh = false;
   const tall = (1 + (0.9 * combo) / LEVELS) * (1 - 0.85 * flat);
 
-  // The sky: broad layers with soft edges like far land.
-  const tone = (t) => mix(color[0], color[1], t);
-  g.fillStyle = tone(0);
-  g.fillRect(0, 0, w, h);
   let many = 0;
-  for (let i = 0; i < 3; i++) {
-    const base = h * (0.17 + 0.145 * i) + lift * (0.05 + 0.03 * i), swing = h * 0.022 * (1 - flat), go = left * (0.004 + 0.004 * i);
-    g.fillStyle = tone(0.3 + 0.35 * i);
-    many = layer(g, w, h, 5 - i, 0.42 + 0.12 * i, (px) => base + swing * (Math.sin((px + go) / 95 + i * 2) + 0.5 * Math.sin((px + go) / 41 + i)));
-  }
-  if (stars > 0) {
-    g.fillStyle = WHITE;
-    g.globalAlpha = stars * 0.7;
-    for (let i = 0; i < 26; i++) {
-      const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
-      g.fillRect(px, hash(i + 40) * h * 0.5 - 0.5 * h * heave(px, 4), 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+  if (space) drawSky(g, { w, h, bx, left, lift, dt, time, combo, flat, color, land, heave, ...space });
+  else sky();
+  // The sky: broad layers with soft edges like far land.
+  function sky() {
+    const tone = (t) => mix(color[0], color[1], t);
+    g.fillStyle = tone(0);
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 3; i++) {
+      const base = h * (0.17 + 0.145 * i) + lift * (0.05 + 0.03 * i), swing = h * 0.022 * (1 - flat), go = left * (0.004 + 0.004 * i);
+      g.fillStyle = tone(0.3 + 0.35 * i);
+      many = layer(g, w, h, 5 - i, 0.42 + 0.12 * i, (px) => base + swing * (Math.sin((px + go) / 95 + i * 2) + 0.5 * Math.sin((px + go) / 41 + i)));
     }
-    g.globalAlpha = 1;
+    if (stars > 0) {
+      g.fillStyle = WHITE;
+      g.globalAlpha = stars * 0.7;
+      for (let i = 0; i < 26; i++) {
+        const px = (((hash(i) * (w + 40) - left * 0.004) % (w + 40)) + w + 40) % (w + 40);
+        g.fillRect(px, hash(i + 40) * h * 0.5 - 0.5 * h * heave(px, 4), 1 + (i % 3) * 0.6, 1 + (i % 3) * 0.6);
+      }
+      g.globalAlpha = 1;
+    }
+    const x = w * sun[0];
+    g.fillStyle = color[2];
+    dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2] * (1 + swell));
+    if (!mood) dim();
   }
-  const x = w * sun[0];
-  g.fillStyle = color[2];
-  dot(g, x, h * sun[1] + lift * 0.1 - 0.6 * h * heave(x, 3), Math.min(w, h) * sun[2] * (1 + swell));
-  if (!mood) dim();
 
   // From here on in front of the dark, with as much of it mixed in.
   const dark = dimming(), shade = (c) => (mood ? c : mix(c, dark.color, dark.much));
   g.fillStyle = color[2];
   g.globalAlpha = 0.4;
-  for (let n = 5; n > 2; n--) fold(g, h, n, many);
+  if (!space) for (let n = 5; n > 2; n--) fold(g, h, n, many);
   g.globalAlpha = 1;
   const hill = (n, much, shift, wave, base, size) => {
     const form = forms[n - 1], from = -(((shift % STEP) + STEP) % STEP), lean = tilt * much * (0.2 + 0.3 * ramp(form.hills));
@@ -211,6 +223,7 @@ export function drawBackdrop(g, { w, h, bx, left, lift, dt, combo: now, color, s
       for (const name in FORMS) if (FORMS[name] && form[name] > 0) v += ramp(form[name]) * FORMS[name](p);
       return base - (px - bx) * lean - size * tall * v;
     }, from);
+    if (space) lightEdge(g, w, bx, color[2], crest[n - 1], many, from, STEP, n === 1 ? 0.85 : 0.45);
     g.fillStyle = color[2];
     g.globalAlpha = 0.75;
     fold(g, h, n, many, from);

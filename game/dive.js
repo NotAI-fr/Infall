@@ -3,6 +3,7 @@
 // the real game: a throw from far up, which a tap at the landing turns into a
 // huge first skip. All in black and white: only the ball has a colour.
 import { write } from './type.js';
+import { fallBack, fallFront, fallOut, ready } from './space.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
@@ -12,7 +13,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 let s = 0, age = 0, clock = 0, pace = 0, power = 0, far = 0, snapped = 9, falling = false, quick = false, out = 9;
 export const ball = { feel: null, stage: 1, pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0, height: 1e5, bare: false, land: { ground: () => -1e6 } };
 let x = 0, y = 0;
-export function hang(feel, stage) { Object.assign(ball, { feel, stage: Math.max(1, stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
+export function hang(feel, stage) {
+  if (feel.space) ready();
+  Object.assign(ball, { feel, stage: Math.max(1, stage), pace: 0.6, dash: 0, vx: 0, vy: 0, speed: 0 }); s = age = power = far = pace = 0; falling = quick = false; snapped = 9; out = 9; x = y = 0; }
 export function drop(again) { falling = true; quick = again; age = 0; power = 0; snapped = 0; if (again) { s = 0.42; far = 9000; pace = 0.6; } ball.stage = 0; ball.pace = 0; }
 // Returns how hard it was driven, 0 to 1, once it is through; before that null.
 export function step(dt, held) {
@@ -48,11 +51,10 @@ function edge(g, w, y, up, seed) { // the lobed edge of the thick bank. up: 1 th
   for (let i = -1; i <= 8; i++) { const r = w * (0.09 + 0.07 * hash(i + seed)); g.moveTo((i / 7) * w + r, y); g.arc((i / 7) * w, y, r, 0, 6.2832); }
 }
 
-// What is behind the ball. Returns where the ball is.
-export function paintBack(g, w, h, dt) {
-  clock += dt; snapped += dt;
+// The sky of a world with air: stars, its edge far below, clouds.
+function airBack(g, w, h, v) {
   g.fillStyle = '#050507'; g.fillRect(0, 0, w, h);
-  const v = falling ? smooth(pace) : 0, lean = 0.42;
+  const lean = 0.42;
   // Stars, drawn out by the fall.
   g.strokeStyle = '#fff'; g.lineCap = 'round';
   for (const layer of [0, 1, 2]) {
@@ -81,8 +83,15 @@ export function paintBack(g, w, h, dt) {
     for (let i = 0; i < 18; i++) { const span = h + 300, py = span - ((far * (0.9 + 0.5 * hash(i + 4)) + hash(i) * span) % span) - 150, px = hash(i + 9) * w * 1.2 - 0.1 * w, l = 70 + 150 * hash(i + 14); g.moveTo(px, py); g.lineTo(px + l * lean, py + l); }
     g.stroke(); g.globalAlpha = 1;
   }
+}
+// What is behind the ball. Returns where the ball is.
+export function paintBack(g, w, h, dt) {
+  clock += dt; snapped += dt;
+  const v = falling ? smooth(pace) : 0;
   const hx = w / 2, hy = h * 0.4, still = falling ? Math.max(0, 1 - snapped * 3) : 1;
   const at = { x: hx + Math.sin(clock * 0.9) * 9 * still, y: hy + Math.sin(clock * 1.3) * 5 * still + (falling ? h * 0.07 * Math.sin(Math.min(1, age / 0.9) * Math.PI) : 0) };
+  if (ball.feel?.space) fallBack(g, w, h, { s, v, far, bx: at.x, by: at.y, warm: ball.pace });
+  else airBack(g, w, h, v);
   // Its rope, out of the dark above.
   const gone = falling ? snapped / 0.22 : 0;
   if (gone < 1) {
@@ -102,9 +111,10 @@ function clouds(g, w, h, front) {
 }
 // What passes in front of it, and the words.
 export function paintFront(g, ink, w, h, best) {
-  clouds(g, w, h, true);
+  if (ball.feel?.space) fallFront(g, w, h, s);
+  else clouds(g, w, h, true);
   const y0 = h * 1.05 + (0.86 - s) * h * 9;
-  if (y0 < h + w * 0.2) { g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, 1, 3); g.rect(0, y0, w, h * 3); g.fill(); }
+  if (!ball.feel?.space && y0 < h + w * 0.2) { g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, 1, 3); g.rect(0, y0, w, h * 3); g.fill(); }
   const left = falling ? 1 - smooth(age / 0.4) : 1;
   if (left > 0 && !quick) {
     g = ink;
@@ -122,6 +132,7 @@ export function paintFront(g, ink, w, h, best) {
 export function paintOut(g, w, h, dt) {
   if (out > 0.45) return;
   out += dt;
+  if (ball.feel?.space) return fallOut(g, w, h, out / 0.42);
   const y0 = h * 1.12 - (out / 0.42) * h * 1.35;
   g.fillStyle = BANK; g.beginPath(); edge(g, w, y0, -1, 8); if (y0 > 0) g.rect(0, -5, w, y0 + 5); g.fill();
 }

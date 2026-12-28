@@ -10,6 +10,7 @@ import * as scene from './draw.js';
 import * as plain from './plain.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
+import { about } from './space.js';
 import * as sound from './sound.js';
 
 let view = scene; // or the bare one
@@ -130,7 +131,7 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
     view[event]?.(run, strength);
     sound[event](strength);
   }
-  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land; show.say({ id: `land ${name}`, title: name[0].toUpperCase() + name.slice(1), over: `Land ${run.depth}`, line: LANDS[name], icon: 'land', now: event === 'smash' }); });
+  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: event === 'smash' }); });
   if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing
     if (event === 'skip' && run.combo) { run.combo.sum += 1 + 2 * power; }
     if (event === 'tumble' || event === 'scrape') queueMicrotask(() => dive.mend(run));
@@ -241,7 +242,7 @@ function adapt() {
     view.resetView(run);
     redraw();
   }
-  picker.show(state !== 'play' && !feel.plain);
+  picker.show(state !== 'play' && !feel.plain && !feel.space);
 }
 // The choices show between runs only.
 const choice = setupChoice(SHOWN, LABELS, (name) => {
@@ -259,7 +260,7 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   redraw();
   between(true);
 });
-function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain); update.show(yes && state === 'ready'); } // the bare view has no looks
+function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain && !feel.space); update.show(yes && state === 'ready'); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
