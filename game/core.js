@@ -148,16 +148,17 @@ export function drawLeaving(g, { w, h, bx, by, dt }) {
   g.globalAlpha = 1;
 }
 // The last picture of the old world, taken once, just before the ball goes in.
-const trace = document.createElement('canvas');
+const trace = document.createElement('canvas'), smudge = document.createElement('canvas');
 let traced = 0; // seconds since then, or 0 when there is none
 export function keepTrace(canvas) {
-  const part = 720 / Math.max(canvas.width, canvas.height), g = trace.getContext('2d'), W = trace.width = Math.round(canvas.width * part), H = trace.height = Math.round(canvas.height * part);
+  const part = 400 / Math.max(canvas.width, canvas.height), g = trace.getContext('2d'), W = trace.width = Math.round(canvas.width * part), H = trace.height = Math.round(canvas.height * part);
   g.drawImage(canvas, 0, 0, W, H);
   g.globalCompositeOperation = 'destination-out'; // it has no border: it thins out
   for (const [x, y, u, v] of [[0, 0, W * 0.22, 0], [W, 0, W * 0.78, 0], [0, 0, 0, H * 0.16], [0, H, 0, H * 0.84]]) { const f = g.createLinearGradient(x, y, u || x, v || y); f.addColorStop(0, '#000'); f.addColorStop(1, '#0000'); g.fillStyle = f; g.fillRect(0, 0, W, H); }
-  trace.fresh = true;
   traced = 1;
 }
+// While it is dark nothing behind can be seen, so nothing behind is drawn.
+export const inTheDark = () => Boolean(gone && gone.t > 0.06 && gone.t < OPENS_AT);
 export const wantsTrace = (run) => Boolean(run.torn && run.breaking && !traced && run.height < -run.vy * 0.06);
 // Over everything, the ball too. dx, dy: the way it flies. Returns true once, when the next world opens.
 export function drawVoid(g, { w, h, bx, by, dx, dy, r, light, core }) {
@@ -182,17 +183,21 @@ export function drawVoid(g, { w, h, bx, by, dx, dy, r, light, core }) {
     // The point it all goes to falls back faster than the light can follow.
     const gonePart = clamp(t / DRAG), back = side * (0.3 + 1.0 * (1 - (1 - gonePart) ** 2)), hx = bx - dx * back, hy = by - dy * back;
     if (traced && gonePart < 1) { // the old world itself, pulled out long and wound up on its way there
-      const q = gonePart, m = g.getTransform().a, c = Math.cos(way), s = Math.sin(way), small = (1 - q) ** 1.1, N = 8;
+      // Put together small, where eight copies cost next to nothing, then laid on the screen once.
+      const q = gonePart, sw = Math.round(w / 2.5), sh = Math.round(h / 2.5), m = sw / w, pen = smudge.getContext('2d'), c = Math.cos(way), s = Math.sin(way), small = (1 - q) ** 1.1, N = 8;
+      if (smudge.width !== sw || smudge.height !== sh) { smudge.width = sw; smudge.height = sh; }
+      pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, sw, sh);
       for (let n = N - 1; n >= 0; n--) {
         const u = n / N, along = small * (1 + u * (0.25 + 2.6 * q)) * (1 + 0.8 * q), across = small * (1 + 0.12 * u) * (1 - 0.35 * q), turn = 0.55 * q * q * (1 - u) + 0.0001, ct = Math.cos(turn), st = Math.sin(turn);
         // Stretched along the way it flies, after a turn, all around the point.
         const p = c * ct + s * st, r1 = -c * st + s * ct, p2 = -s * ct + c * st, r2 = s * st + c * ct;
         const A = along * c * p - across * s * p2, B = along * s * p + across * c * p2, C = along * c * r1 - across * s * r2, D = along * s * r1 + across * c * r2;
-        g.setTransform(m * A, m * B, m * C, m * D, m * (hx - A * hx - C * hy), m * (hy - B * hx - D * hy));
-        g.globalAlpha = (1 - q ** 2.2) / (N - n) ** 0.85;
-        g.drawImage(trace, 0, 0, w, h);
+        pen.setTransform(m * A, m * B, m * C, m * D, m * (hx - A * hx - C * hy), m * (hy - B * hx - D * hy));
+        pen.globalAlpha = (1 - q ** 2.2) / (N - n) ** 0.85;
+        pen.drawImage(trace, 0, 0, w, h);
       }
-      g.setTransform(m, 0, 0, m, 0, 0);
+      smudge.fresh = smudge.alone = true;
+      g.globalAlpha = 1; g.drawImage(smudge, 0, 0, w, h);
     }
     for (let i = 0; i < 30; i++) {
       const from = side * (0.12 + 1.9 * hash(i + 3)), q = clamp(gonePart * (1.05 + 0.5 * hash(i + 8))), head = from * (1 - q ** 1.6), tail = head + from * (0.1 + 0.9 * Math.sin(Math.PI * Math.min(1, q * 0.9 + 0.1))), a = TAU * hash(i), much = (1 - q) ** 0.7;

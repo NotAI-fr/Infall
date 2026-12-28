@@ -8,7 +8,7 @@ import { ZONES, GRID, BLEND } from './land.js';
 import { mood, pale, resetMood, drain } from './mood.js';
 import { CHARGE, tint, knock, resetCharge, full, tear, open as breakOpen, drawCharge, drawTear, drawFall } from './charge.js';
 import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
-import { drawCore, drawLeaving, drawVoid, keepTrace, wantsTrace, leaveWorld, fullCore, resetCore } from './core.js';
+import { drawCore, drawLeaving, drawVoid, keepTrace, wantsTrace, inTheDark, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
 import { drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
@@ -432,7 +432,7 @@ function paint(run, x, y, dt, state, best) {
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
     const back = { w, h, foot: lowest(course, left, right, sy), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
-    if (blur < 1) drawBackdrop(g, back);
+    if (blur < 1 && !inTheDark()) drawBackdrop(g, back);
     show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back), back.foot);
   }
 
