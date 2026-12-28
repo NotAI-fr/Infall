@@ -134,7 +134,16 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
 const rate = (dash) => clamp((dash - 1800) / 7500, 0, 1.25);
 // In front of the hills and behind the ball: the near ones, which carry the speed.
 let struck = 0;
-export function strike(force) { struck = Math.max(struck, clamp(0.35 + force)); edgeHit = 0; }
+export function strike(force) { struck = Math.max(struck, clamp(0.35 + force)); edgeHit = 0; whirl += 2.5 + 3 * clamp(force); flare = 1; }
+// What a combo does to the thing in the sky: every hit kicks its rings round and lights them,
+// one more with each link, and a miss leaves them dark and slow.
+let whirl = 0, turned = 0, flare = 0; // how fast they turn, how far they have, and the light of the last hit
+function turn(dt, combo, flat) {
+  const goal = 0.12 + 0.62 * combo * (1 - flat);
+  whirl += (goal - whirl) * (1 - Math.exp(-dt * (flat > 0.3 ? 6 : 1.6)));
+  turned += whirl * dt;
+  flare *= Math.exp(-dt * 3.2);
+}
 export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) {
   const fast = rate(run.dash), angle = 0.55 * Math.atan2(-run.vy, Math.max(600, run.dash));
   if (fast < 0.02) return;
@@ -154,6 +163,7 @@ export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) 
 // ---- what hangs in the sky
 // All of them take: x, y, r, to (the way to the light), lit (0 to 1, how strong it is),
 // push (how a hit moves them), time, seed, and the colours body, shade, bright, glow.
+// From the combo: links (0 to 6), spin (how far the rings have turned) and flash (1 at a hit).
 const face = (g, { x, y, r, to, lit, shade, bright }) => { // the side in the light, in three steps
   const side = (part) => { g.beginPath(); g.arc(x, y, r, to - Math.PI / 2, to + Math.PI / 2); g.ellipse(x, y, r * (1 - part), r, to, Math.PI / 2, -Math.PI / 2, true); g.fill(); }, out = 0.28 + 0.6 * lit;
   g.fillStyle = shade; g.globalAlpha = 0.7; side(out);
@@ -162,6 +172,20 @@ const face = (g, { x, y, r, to, lit, shade, bright }) => { // the side in the li
   g.globalAlpha = 1;
 };
 const halo = (g, x, y, r, color, much) => { g.globalAlpha = much; g.drawImage(soft(color === '#ffffff' ? color : lamp(color)), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+// Light that runs round a ring, brightest at its head. front: the half before the planet, or the one behind.
+function runner(g, front, { x, y, a, b, tilt, at, long, color, wide, much }) {
+  const low = front ? 0 : Math.PI;
+  g.strokeStyle = color;
+  for (let q = 0; q < 4; q++) {
+    const to = wrap(at - (long * q) / 4 - low, TAU), from = to - long / 4;
+    g.lineWidth = wide * (1 - 0.17 * q); g.globalAlpha = clamp(much * (1 - q / 4));
+    for (const back of [0, TAU]) { // a piece can lie over the seam
+      const u = Math.max(0, from + back), v = Math.min(Math.PI, to + back);
+      if (v > u) { g.beginPath(); g.ellipse(x, y, a, b, tilt, low + u, low + v + 0.004); g.stroke(); }
+    }
+  }
+  g.globalAlpha = 1;
+}
 const RINGS = [[1.42, 0.05, 0.5], [1.6, 0.13, 0.85], [1.83, 0.03, 0.45], [1.98, 0.08, 0.6], [2.2, 0.02, 0.35]]; // how far out, how broad, how bright
 const BODIES = {
   small(g, o) {
@@ -171,15 +195,17 @@ const BODIES = {
     g.strokeStyle = bright; g.globalAlpha = 0.9; g.lineWidth = Math.max(1, r * 0.05); g.beginPath(); g.arc(x, y, r, to - 1.3, to + 1.3); g.stroke(); g.globalAlpha = 1;
   },
   moon(g, o) { // a planet with rings, which a hit drives outwards
-    const { x, y, r, to, lit, body, bright, glow, push = 0, seed = 0 } = o, tilt = o.tilt ?? -0.42 + 0.7 * hash(seed + 3) - 0.1;
+    const { x, y, r, to, lit, body, bright, glow, push = 0, seed = 0, links = 0, spin = 0, flash = 0 } = o, tilt = o.tilt ?? -0.42 + 0.7 * hash(seed + 3) - 0.1;
     halo(g, x + Math.cos(to) * r * 0.45, y + Math.sin(to) * r * 0.45, r * (2 + 0.8 * lit), glow, 0.35 + 0.35 * lit);
     const rings = (front) => {
       g.strokeStyle = bright;
       RINGS.forEach(([far, broad, much], i) => {
-        const a = r * far * (1 + push * (0.5 + 0.35 * i));
+        const a = r * far * (1 + push * (0.5 + 0.35 * i)), on = clamp(links - i); // lit or not yet
         g.lineWidth = Math.max(0.7, r * broad);
-        g.globalAlpha = much * (front ? 0.7 : 0.28) * (0.55 + 0.45 * lit);
+        g.globalAlpha = much * (front ? 0.7 : 0.28) * (0.55 + 0.45 * lit) * (0.8 + 0.6 * on);
         g.beginPath(); g.ellipse(x, y, a, a * 0.2, tilt, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
+        if (on > 0.02) for (const half of [0, Math.PI]) runner(g, front, { x, y, a, b: a * 0.2, tilt, at: spin * (1.25 - 0.1 * i) + i * 2.1 + half, long: 0.9 + 0.17 * links, color: half ? bright : '#ffffff', wide: Math.max(1.4, r * Math.min(0.045, broad)), much: on * (front ? 0.95 : 0.6) * (0.6 + 0.4 * flash) });
+        g.strokeStyle = bright;
       });
       g.globalAlpha = 1;
     };
@@ -189,13 +215,15 @@ const BODIES = {
     rings(true);
   },
   skim(g, o) { // under the rings of a giant: bands of ice across the whole sky, which rush round with you
-    const { x, y, r, to, lit, body, bright, shade, glow, push = 0, travel = 0 } = o, tilt = 0.16, flat = 0.3;
+    const { x, y, r, to, lit, body, bright, shade, glow, push = 0, travel = 0, links = 0, spin = 0, flash = 0 } = o, tilt = 0.16, flat = 0.3;
     halo(g, x + Math.cos(to) * r * 0.5, y + Math.sin(to) * r * 0.5, r * 2.2, glow, 0.45 + 0.3 * lit);
     const bands = (front) => {
       for (let i = 0; i < 13; i++) {
         const a = r * (1.35 + 0.2 * i + 0.1 * hash(i)) * (1 + push * (0.3 + 0.05 * i)), v = hash(i + 41);
         g.strokeStyle = v > 0.6 ? bright : v > 0.3 ? pale(glow, grey) : shade; g.lineWidth = r * (0.015 + 0.12 * hash(i + 23) ** 2); g.globalAlpha = (front ? 0.62 : 0.25) * (0.35 + 0.65 * v) * (0.6 + 0.4 * lit);
         g.beginPath(); g.ellipse(x, y, a, a * flat, tilt, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
+        const on = clamp(links * 2.2 - i);
+        if (on > 0.02) runner(g, front, { x, y, a, b: a * flat, tilt, at: spin * (1.3 - 0.05 * i) + i * 2.4, long: 0.8 + 0.2 * links, color: i % 3 ? bright : '#ffffff', wide: r * (0.02 + 0.035 * hash(i + 23)), much: on * (front ? 0.95 : 0.45) * (0.6 + 0.4 * flash) });
       }
       g.globalAlpha = 1;
     };
@@ -205,18 +233,19 @@ const BODIES = {
     bands(true);
     const spark = soft('#ffffff'), c = Math.cos(tilt), n = Math.sin(tilt);
     for (let i = 0; i < 46; i++) { // the ice in them
-      const far = r * (1.35 + 2.6 * hash(i + 80)), a = wrap(hash(i) * TAU + (travel * (0.7 + 0.6 * hash(i + 4))) / far, TAU), u = Math.cos(a) * far, v = Math.sin(a) * far * flat, size = r * (0.012 + 0.03 * hash(i + 9)) * (1 + 0.7 * Math.sin(a));
+      const far = r * (1.35 + 2.6 * hash(i + 80)), a = wrap(hash(i) * TAU + (travel * (0.7 + 0.6 * hash(i + 4))) / far + spin * 0.6, TAU), u = Math.cos(a) * far, v = Math.sin(a) * far * flat, size = r * (0.012 + 0.03 * hash(i + 9)) * (1 + 0.7 * Math.sin(a));
       if (a > Math.PI) continue;
       const px = x + u * c - v * n, py = y + u * n + v * c;
       g.globalAlpha = 0.9; g.drawImage(spark, px - size * 3, py - size * 3, size * 6, size * 6);
     }
     g.globalAlpha = 1;
   },
-  meteor(g, { x, y, r, to, lit, body, shade, bright, glow, push = 0, time, seed = 0 }) { // struck: it broke open from the side, and still burns inside
+  meteor(g, { x, y, r, to, lit, body, shade, bright, glow, push = 0, time, seed = 0, links = 0, flash = 0 }) { // struck: it broke open from the side, and still burns inside
+    const heat = clamp(links / 6), white = heat * (0.45 + 0.55 * flash);
     const hit = 0.8 + 2 * hash(seed + 2), hx = x + Math.cos(hit) * r * 0.42, hy = y + Math.sin(hit) * r * 0.42, N = 8;
-    halo(g, hx, hy, r * (2.2 + 0.5 * lit), glow, 0.6 + 0.35 * lit);
+    halo(g, hx, hy, r * (2.2 + 0.5 * lit + 0.9 * heat), glow, 0.6 + 0.35 * lit);
     g.fillStyle = pale(glow, grey); g.globalAlpha = 0.55; g.beginPath(); g.arc(x, y, r * 0.98, 0, TAU); g.fill(); g.globalAlpha = 1;
-    const cut = (i) => ((i + 0.7 * hash(wrap(i, N) + seed * 3)) / N) * TAU, open = 0.02 + 0.012 * Math.sin(time * 0.7) + 1.6 * push;
+    const cut = (i) => ((i + 0.7 * hash(wrap(i, N) + seed * 3)) / N) * TAU, open = 0.02 + 0.012 * Math.sin(time * 0.7) + 1.6 * push + 0.014 * links; // a combo stokes it
     const rim = (a) => { const dx = Math.cos(a), dy = Math.sin(a), ex = hx - x, ey = hy - y, d = ex * dx + ey * dy; return -d + Math.sqrt(d * d - ex * ex - ey * ey + r * r); }; // from the hit out to the edge
     g.lineJoin = 'round';
     for (let i = 0; i < N; i++) {
@@ -229,10 +258,11 @@ const BODIES = {
       g.fillStyle = shade; g.globalAlpha = 0.2 + 0.5 * near * (0.4 + 0.6 * lit); g.fill(); g.globalAlpha = 1;
       g.beginPath(); for (const p of crack) g.lineTo(...p);
       g.strokeStyle = pale(glow, grey); g.globalAlpha = 0.35; g.lineWidth = r * 0.07; g.stroke();
-      g.strokeStyle = bright; g.globalAlpha = 1; g.lineWidth = Math.max(1.2, r * 0.026); g.stroke();
+      g.strokeStyle = bright; g.globalAlpha = 1; g.lineWidth = Math.max(1.2, r * (0.026 + 0.03 * heat)); g.stroke();
+      if (white > 0.03) { g.strokeStyle = '#ffffff'; g.globalAlpha = white; g.lineWidth = Math.max(1, r * 0.022); g.stroke(); g.strokeStyle = bright; }
       g.globalAlpha = 0.2 + 0.7 * near; g.beginPath(); for (const p of out) g.lineTo(...p); g.stroke(); g.globalAlpha = 1;
     }
-    halo(g, hx, hy, r * 0.5, '#ffffff', 0.9);
+    halo(g, hx, hy, r * (0.5 + 0.5 * heat + 0.2 * flash * heat), '#ffffff', 0.9);
     for (let i = 0; i < 15; i++) { // thrown out by it
       const a = hit + 1.5 * (hash(i + 3) - 0.5), far = r * (0.75 + 1.5 * hash(i + 11) + 0.1 * Math.sin(time * 0.3 + i)) * (1 + push), px = hx + Math.cos(a) * far, py = hy + Math.sin(a) * far, d = r * (0.03 + 0.09 * hash(i + 31) ** 2);
       g.fillStyle = body; g.strokeStyle = bright; g.lineWidth = 1;
@@ -240,13 +270,13 @@ const BODIES = {
       g.fill(); g.globalAlpha = 0.8; g.stroke(); g.globalAlpha = 1;
     }
   },
-  orbit(g, { x, y, r, body, shade, bright, glow, lit, push = 0, time }) { // a sun so near that it does not fit, eclipsed: only its rim burns
+  orbit(g, { x, y, r, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // a sun so near that it does not fit, eclipsed: only its rim burns
     halo(g, x, y, r * 1.9, glow, 0.95);
-    const ray = beam(glow), m = g.getTransform();
+    const ray = beam(glow), m = g.getTransform(), heat = clamp(links / 6); // a combo makes it flare
     for (let i = 0; i < 44; i++) { // its corona
-      const a = (i / 44) * TAU + 0.015 * time + 0.06 * hash(i), beat = 0.75 + 0.25 * Math.sin(time * (0.5 + hash(i + 2)) + i), long = r * ((0.16 + 0.5 * hash(i) ** 2) * beat + 1.4 * push), size = r * (0.05 + 0.05 * hash(i + 7)), c = Math.cos(a), s = Math.sin(a);
+      const a = (i / 44) * TAU + 0.015 * time + 0.04 * spin + 0.06 * hash(i), beat = 0.75 + 0.25 * Math.sin(time * (0.5 + hash(i + 2)) + i), long = r * ((0.16 + 0.5 * hash(i) ** 2) * beat * (1 + 0.9 * heat + 0.5 * flash * heat) + 1.4 * push), size = r * (0.05 + 0.05 * hash(i + 7)) * (1 + 0.5 * heat), c = Math.cos(a), s = Math.sin(a);
       if (y + s * r < -r * 0.3) continue;
-      g.globalAlpha = 0.35 + 0.35 * lit;
+      g.globalAlpha = Math.min(1, 0.35 + 0.35 * lit + 0.3 * heat);
       g.setTransform(m.a * c, m.a * s, -m.a * s, m.a * c, m.a * (x + c * r * 0.97), m.a * (y + s * r * 0.97));
       g.drawImage(ray, 0, -size, long, size * 2);
     }
@@ -258,21 +288,23 @@ const BODIES = {
     // Round and round it go the paths of others, each with its own small world.
     g.strokeStyle = bright; g.lineWidth = 1.2;
     for (let i = 0; i < 3; i++) {
-      const a = r * (1.22 + 0.24 * i) * (1 + push), at = 2.2 + time * (0.22 - 0.05 * i) + i * 1.9, px = x + Math.cos(at) * a, py = y + Math.sin(at) * a;
+      const a = r * (1.22 + 0.24 * i) * (1 + push), at = 2.2 + time * (0.22 - 0.05 * i) + spin * (0.8 - 0.12 * i) + i * 1.9, on = clamp(links / 2 - i), px = x + Math.cos(at) * a, py = y + Math.sin(at) * a;
       g.globalAlpha = 0.32; g.beginPath(); g.arc(x, y, a, 0, TAU); g.stroke();
       g.globalAlpha = 0.9; g.lineWidth = 2; g.beginPath(); g.arc(x, y, a, at - 0.35, at); g.stroke(); g.lineWidth = 1.2;
-      g.fillStyle = bright; g.globalAlpha = 1; g.beginPath(); g.arc(px, py, r * 0.013, 0, TAU); g.fill();
+      if (on > 0.02) { for (const front of [false, true]) runner(g, front, { x, y, a, b: a, tilt: 0, at, long: 0.8 + 0.25 * links, color: i ? bright : '#ffffff', wide: 4, much: on * (0.65 + 0.35 * flash) }); g.strokeStyle = bright; g.lineWidth = 1.2; }
+      g.fillStyle = bright; g.globalAlpha = 1; g.beginPath(); g.arc(px, py, r * (0.013 + 0.008 * on), 0, TAU); g.fill();
     }
     g.globalAlpha = 1;
   },
-  hole(g, { x, y, r, bright, glow, lit, push = 0, time }) { // light that falls in, bent up and over by it
+  hole(g, { x, y, r, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // light that falls in, bent up and over by it
     halo(g, x, y, r * (3 + lit), glow, 0.6 + 0.3 * lit);
     const tilt = -0.2, wide = 1 + push * 0.9;
     const band = (front) => { // the disc of light, seen almost from the side
       for (let i = 0; i < 9; i++) {
-        const a = r * (1.45 + 0.21 * i) * wide, hot = 1 - i / 9;
-        g.strokeStyle = i < 3 ? bright : pale(glow, grey); g.lineWidth = r * (0.045 + 0.1 * hash(i + 2)) ; g.globalAlpha = (0.25 + 0.7 * hot) * (0.75 + 0.25 * lit);
+        const a = r * (1.45 + 0.21 * i) * wide, hot = 1 - i / 9, on = clamp(links * 1.5 - i);
+        g.strokeStyle = i < 3 ? bright : pale(glow, grey); g.lineWidth = r * (0.045 + 0.1 * hash(i + 2)) ; g.globalAlpha = (0.25 + 0.7 * hot) * (0.75 + 0.25 * lit) * (0.5 + 0.5 * on);
         g.beginPath(); g.ellipse(x, y, a, a * 0.13, tilt, front ? 0 : Math.PI, front ? Math.PI : TAU); g.stroke();
+        if (on > 0.02) runner(g, front, { x, y, a, b: a * 0.13, tilt, at: spin * (1.6 - 0.1 * i) + i * 2.4, long: 1 + 0.2 * links, color: i % 2 ? bright : '#ffffff', wide: r * 0.055, much: on * (0.65 + 0.35 * flash) });
       }
       g.globalAlpha = 1;
     };
@@ -286,7 +318,7 @@ const BODIES = {
     }
     g.globalAlpha = 1;
     g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-    g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, r * 0.022); g.globalAlpha = 0.9; g.beginPath(); g.arc(x, y, r * 1.02, 0, TAU); g.stroke(); g.globalAlpha = 1;
+    g.strokeStyle = '#fff'; g.lineWidth = Math.max(1, r * (0.022 + 0.008 * links + 0.03 * flash * clamp(links))); g.globalAlpha = 0.9; g.beginPath(); g.arc(x, y, r * 1.02, 0, TAU); g.stroke(); g.globalAlpha = 1;
     band(true);
     // Stars pulled out into arcs around it.
     g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 1.2;
@@ -319,12 +351,13 @@ function paintFar(star, full, color) {
   g.fillStyle = air; g.fillRect(0, NH * 0.42, NW, NH * 0.6);
 }
 let world = '', swapped = 9;
-export function resetSpace() { world = ''; }
+export function resetSpace() { world = ''; whirl = turned = flare = 0; }
 export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, dt, time, combo, flat, star, dash, vy, color, glow, land, depth, heave }) {
   grey = gone;
   const kind = worldOf(land), side = Math.min(w, h);
   if (kind !== world) { swapped = world ? 0 : 9; world = kind; }
   swapped += dt;
+  turn(dt, combo, flat);
   // What hardly moves is painted small, only when its colours change, and copied once.
   const wide = Math.max(w, h * 0.95) * 1.7, push = heave(w * 0.5, 5), up0 = Math.max(0, push);
   paintFar(star, combo * (1 - flat) - 3 * flat, color);
@@ -335,7 +368,7 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   STARS.forEach(([count, near, size, much, long], n) => lightsBy(g, white, { w, seed: n * 60, count: Math.round(count * clamp(Math.sqrt(w / 412), 1, 1.8)), near, left, k: 0.2, dash, angle, size, reach: w * long * fast * (1 + 0.16 * star * star), alpha: much, y: (v, px) => v * h * 0.7 + lift * 0.03 - 0.35 * h * heave(px, 5) }));
 
   const drawn = (o) => { const n = 0.16 * pull.much; return n > 0.002 ? { ...o, x: o.x + (pull.x - o.x) * n, y: o.y + (pull.y - o.y) * n } : o; }; // the pull reaches them too
-  const shown = (o) => ({ time, to: Math.atan2(by - o.y, bx - o.x), lit: clamp(star / 4), body: color[3], shade: color[1], bright: color[2], glow, push: heave(o.x, 3), ...drawn(o) });
+  const shown = (o) => ({ time, to: Math.atan2(by - o.y, bx - o.x), lit: clamp(star / 4), body: color[3], shade: color[1], bright: color[2], glow, push: heave(o.x, 3), links: combo * (1 - flat), spin: turned, flash: flare * (1 - flat), ...drawn(o) });
   const grow = 0.5 + 0.5 * clamp(swapped / 1.1) ** 0.5, up = lift * 0.1;
   if (kind === 'orbit') drawBody(g, kind, shown({ x: w * 0.84, y: h * 0.17 + up, r: side * 0.56 * grow }));
   else if (kind === 'skim') drawBody(g, kind, shown({ x: w * 0.8, y: h * 0.2 + up - 0.2 * h * heave(w * 0.8, 3), r: side * 0.3 * grow, travel: left * 0.05 }));
