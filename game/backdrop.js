@@ -42,13 +42,22 @@ const FORMS = {
     return f < 0.86 ? 0.4 - 0.75 * ((f - 0.8) / 0.06) : -0.35 + 1.6 * Math.min(1, (f - 0.86) / 0.1);
   },
 };
-FORMS.skim = (p) => 0.1 + 0.62 * FORMS.shelves(p * 0.7); // long and nearly level, like the ice you skip over
-// The moon of the space look: old craters side by side, seen from the ground.
-FORMS.moon = (p) => {
-  const q = p / 1.9, n = Math.floor(q), f = q - n, a = 0.24 + 0.08 * hash(n), b = 0.76 + 0.08 * hash(n + 0.5), lip = (at, wide) => Math.exp(-(((f - at) / wide) ** 2));
-  return 0.24 + 0.1 * Math.sin(p * 1.7) + (0.2 + 0.24 * hash(n + 2)) * lip(a, 0.12) + (0.16 + 0.24 * hash(n + 3)) * lip(b, 0.1) - 0.1 * lip(0.5, 0.16);
+// The ridges of the space look. None of them repeats: how high and how broad each part is comes
+// from its place alone. Each world has its own kind of edge.
+const soft = (p, n = 0) => { const i = Math.floor(p), f = p - i; return hash(i + n) + (hash(i + 1 + n) - hash(i + n)) * f * f * (3 - 2 * f); };
+const sharp = (p, n = 0) => { const i = Math.floor(p), f = p - i; return hash(i + n) + (hash(i + 1 + n) - hash(i + n)) * f; };
+const warp = (p, n) => p + 0.9 * soft(p * 0.6, n); // parts of uneven breadth
+FORMS.moon = (p) => 0.1 + 0.75 * soft(p * 0.55, 3) ** 1.4 + 0.16 * soft(p * 1.6, 40); // broad and smooth, worn down
+FORMS.skim = (p) => { // plates of ice, tilted, most of them low
+  const q = warp(p * 0.7, 9), i = Math.floor(q), f = q - i, high = 0.1 + 0.55 * hash(i + 60) ** 2.2, next = 0.1 + 0.55 * hash(i + 61) ** 2.2;
+  return f < 0.9 ? high * (1 - 0.55 * f) : high * 0.505 + (next - high * 0.505) * ((f - 0.9) / 0.1);
 };
-const SPACED = { hills: 'moon', shelves: 'skim' };
+FORMS.meteor = (p) => 0.05 + 1.15 * sharp(warp(p * 0.8, 21), 80) ** 1.9 + 0.2 * sharp(p * 2.7, 120) + 0.08 * sharp(p * 6.1, 160); // shattered peaks
+FORMS.orbit = (p) => { // what is left standing between great bowls
+  const q = warp(p * 0.55, 33), i = Math.floor(q), f = q - i, one = 0.25 + 0.75 * hash(i + 200), two = 0.25 + 0.75 * hash(i + 201);
+  return 0.08 + (one * (1 - f) ** 3.2 + two * f ** 3.2);
+};
+const SPACED = { hills: 'moon', shelves: 'skim', steps: 'meteor', basins: 'orbit' };
 const TREADS = 4, MORPH = 0.9; // how fast one shape turns into the next, a second
 const ramp = (t) => { const c = clamp(t); return c * c * (3 - 2 * c); };
 const forms = [{ hills: 1 }, { hills: 1 }]; // how much of each shape the near and the far hills have

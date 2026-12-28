@@ -6,7 +6,7 @@
 // What it leaves out: shadows, filters, patterns, radial fades, and every way of
 // mixing but 'source-over' and 'lighter'. Paint those once on a canvas of their
 // own and copy it with drawImage. A copied canvas is read once. After painting on
-// it again, set canvas.fresh = true. A clip has to be convex.
+// it again, set canvas.fresh = true, and canvas.alone = true if that happens often. A clip has to be convex.
 const TAU = Math.PI * 2;
 const SHEET = 1024, SMALL = 440; // small pictures share one sheet, so they need no change of texture
 const FLOATS = 5; // x, y, u, v and the colour in four bytes
@@ -126,7 +126,7 @@ export class Glass {
     if (p && p.t !== this.sheet) gl.deleteTexture(p.t);
     const s = this.shelf;
     let left = 0, top = 0, t = null;
-    if (!p && w <= SMALL && h <= SMALL) {
+    if (!p && !from.alone && w <= SMALL && h <= SMALL) {
       if (s.x + w + 2 > SHEET) { s.y += s.high; s.x = s.high = 0; }
       if (s.y + h + 2 <= SHEET) { left = s.x + 1; top = s.y + 1; s.x += w + 2; s.high = Math.max(s.high, h + 2); t = this.sheet; }
     }

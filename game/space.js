@@ -7,7 +7,6 @@
 import { GRID } from './land.js';
 import { HEAT, CORE } from './heat.js';
 import { pale } from './mood.js';
-import { coreOf } from './core.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -44,16 +43,17 @@ export const soft = (color) => once(`soft ${color}`, 96, 96, (g) => { // a round
   for (const [at, a] of [[0, 'aa'], [0.3, '66'], [0.6, '22'], [0.82, '08'], [1, '00']]) f.addColorStop(at, color + a);
   g.fillStyle = f; g.fillRect(0, 0, 96, 96);
 });
-const TIP = 24; // of the streak below: where its head is
-const streak = (color, core) => once(`streak ${color}`, 256, 48, (g) => { // a hot head and a tail that thins out
-  for (let x = 0; x < 256; x++) {
-    const t = x < TIP ? 1 - Math.sqrt(Math.max(0, 1 - ((TIP - x) / TIP) ** 2)) : (x - TIP) / (256 - TIP), much = (1 - t) ** 1.15, half = 23 * (1 - t) ** 0.6;
-    if (half < 0.3) continue;
-    const f = g.createLinearGradient(0, 24 - half, 0, 24 + half), a = (v) => Math.round(255 * v * much).toString(16).padStart(2, '0');
-    f.addColorStop(0, `${color}00`); f.addColorStop(0.28, color + a(0.14)); f.addColorStop(0.38, color + a(0.42)); f.addColorStop(0.42, core + a(1)); f.addColorStop(0.58, core + a(1)); f.addColorStop(0.62, color + a(0.42)); f.addColorStop(0.72, color + a(0.14)); f.addColorStop(1, `${color}00`);
-    g.fillStyle = f; g.fillRect(x, 0, 1, 48);
-  }
-});
+// A streak: a sharp head and a tail that thins out, as two shapes, so it is as sharp as the screen.
+// Along x, from its head at x, with the pen turned the way it lies.
+const streaks = new Map();
+const streak = (color, core) => { if (!streaks.has(color)) streaks.set(color, { color, core }); return streaks.get(color); };
+function sliver(g, x, long, half) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + Math.min(long * 0.2, half * 3), -half); g.lineTo(x + long, 0); g.lineTo(x + Math.min(long * 0.2, half * 3), half); g.closePath(); g.fill(); }
+export function lance(g, { color, core }, x, long, size) {
+  const much = g.globalAlpha, half = size < 4 ? Math.max(0.5, 0.34 * size) : 0.65 + 0.11 * size;
+  if (size > 3) { g.globalAlpha = 0.4 * much; g.fillStyle = color; sliver(g, x - half, long, half * 2.3); g.globalAlpha = much; }
+  g.fillStyle = core;
+  sliver(g, x, long * 0.96, half);
+}
 // Star dust: a band of soft glow, drawn out along the way you go, full of grains. It joins up with itself left and right.
 const NW = 320, NH = 208;
 function noise(x, y, cells) {
@@ -79,11 +79,6 @@ function gas(color, core) {
       p.data[i * 4 + 3] = 255 * Math.min(0.8, v * 0.95);
     }
     g.putImageData(p, 0, 0);
-    g.fillStyle = '#fff';
-    for (let i = 0; i < 1500; i++) { // the grains, where the dust is thick
-      const x = hash(i) * NW, y = NH * (0.42 + 0.1 * Math.sin((x / NW) * TAU) + 0.3 * (hash(i + 0.3) + hash(i + 0.6) - 1)), big = hash(i + 0.9) ** 6;
-      g.globalAlpha = 0.12 + 0.4 * hash(i + 0.1) ** 2; g.fillRect(x, y, 0.55 + big * 0.7, 0.55 + big * 0.5);
-    }
   });
 }
 // The edge of a world: air that glows above it, and light that sinks into it.
@@ -95,15 +90,15 @@ const rim = (color, core) => once(`rim ${color}`, 4, RIMMED, (g) => {
   }
 });
 export function ready() { // all of it before the run, so nothing is painted in play
-  [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); limb(c); streak(c, i ? CORE[i - 1] : '#ffffff'); rim(c, i ? CORE[i - 1] : '#ffffff'); });
-  rim(GREY, '#ffffff'); [COLD, GREY, ...HEAT].forEach(coreOf);
-  gas(GREY, '#ffffff'); soft(GREY); limb(GREY); soft('#ffffff'); streak(GREY, '#ffffff'); streak('#ffffff', '#ffffff');
+  [COLD, ...HEAT].forEach((c, i) => { gas(c, i ? CORE[i - 1] : '#ffffff'); soft(c); limb(c); rim(c, i ? CORE[i - 1] : '#ffffff'); });
+  rim(GREY, '#ffffff'); 
+  gas(GREY, '#ffffff'); soft(GREY); limb(GREY); soft('#ffffff');
   paintFar(0, 0, ['rgb(4,5,10)', 'rgb(47,56,86)']);
 }
 
 // While the ground opens, it pulls: light bends towards it and what lies around sinks in.
 export const pull = { x: 0, y: 0, much: 0, wide: 1 }; // where on the screen, how much, and how far it reaches
-const sink = (px) => (pull.much > 0.01 ? pull.much * pull.wide * 0.3 * Math.exp(-(((px - pull.x) / (pull.wide * 0.55)) ** 2)) : 0); // pixels down
+export const sink = (px) => (pull.much > 0.01 ? pull.much * pull.wide * 0.3 * Math.exp(-(((px - pull.x) / (pull.wide * 0.55)) ** 2)) : 0); // pixels down
 let grey = 0; // how much of the colour is gone, in a focus and before the first touch
 export const setGrey = (much) => { grey = much; };
 export const lamp = (color) => (grey > 0.5 ? GREY : HEAT.includes(color) ? color : COLD); // which of the painted lights to copy
@@ -125,11 +120,11 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
     if (pull.much > 0.01) { // bent round, and drawn in
       const dx = pull.x - px, dy = pull.y - py, d = Math.hypot(dx, dy) || 1, near = pull.much * Math.exp(-d / (pull.wide * 2.2)), turn = Math.atan2(-dy, -dx) - 0.7, way = Math.atan2(Math.sin(turn - angle), Math.cos(turn - angle)), a = angle + way * Math.min(1, near * 1.6), cc = Math.cos(a), ss = Math.sin(a);
       g.setTransform(m * cc, m * ss, -m * ss, m * cc, m * (px + dx * near * 0.55), m * (py + dy * near * 0.55));
-      g.drawImage(picture, -big * 0.5, -big, long + 90 * near, big * 2);
+      lance(g, picture, -big * 0.5, long + 90 * near, big);
       continue;
     }
     g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * py);
-    g.drawImage(picture, -big * 0.5, -big, long, big * 2);
+    lance(g, picture, -big * 0.5, long, big);
   }
   g.setTransform(m, 0, 0, m, 0, 0);
   g.globalAlpha = 1;
@@ -153,12 +148,6 @@ export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) 
   const hot = beam(light), white = beam('#ffffff'), hush = (v) => { const y = v * h * 0.72; return Math.abs(y - by) < 16 ? -99 : y; }; // never right through the ball
   struck *= Math.exp(-dt * 4); // a hit drives all of it on
   const go = fast * (1 + 0.1 * combo + 0.7 * struck), more = Math.min(1.8, Math.sqrt(w / 412));
-  // Dust close by, out of focus.
-  const blur = soft(lamp(light)), n = Math.round(6 * more);
-  for (let i = 0; i < n; i++) {
-    const size = w ** 0.5 * (0.5 + 2.2 * hash(i + 71) ** 2), long = size * (1 + 2.4 * fast), span = w + long * 4, x = wrap(hash(i + 70) * span * 3 - left * k * (0.3 + 0.5 * hash(i + 73)), span) - long * 2;
-    g.globalAlpha = 0.2 + 0.2 * hash(i + 74); g.drawImage(blur, x - long, h * 0.72 * hash(i + 75) - size, long * 2, size * 2);
-  }
   lightsBy(g, white, { w, seed: 300, count: Math.round((10 + 9 * fast + 2 * combo) * more), near: 0.55, left, k, dash: run.dash, angle, size: 2.1, reach: w * (0.4 + 0.07 * star) * go / more, alpha: 0.85 * clamp(fast * 2), y: hush });
   lightsBy(g, hot, { w, seed: 500, count: Math.round((6 + 2.4 * star) * more), near: 1.25, left, k, dash: run.dash, angle, size: 4 + 0.8 * star, reach: w * (0.42 + 0.2 * star) * go / more, alpha: 0.6 + 0.1 * star, y: hush });
 }
@@ -243,15 +232,6 @@ const BODIES = {
     g.fillStyle = body; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
     face(g, o);
     bands(true);
-    const c = Math.cos(tilt), n = Math.sin(tilt);
-    g.fillStyle = '#ffffff'; g.globalAlpha = 0.9; g.beginPath();
-    for (let i = 0; i < 34; i++) { // the ice in them
-      const far = r * (1.4 + 2.3 * hash(i + 80)), a = wrap(hash(i) * TAU + (travel * (0.7 + 0.6 * hash(i + 4))) / far + spin * 0.6, TAU), u = Math.cos(a) * far, v = Math.sin(a) * far * flat, size = Math.max(0.8, r * (0.006 + 0.014 * hash(i + 9) ** 2) * (1 + 0.7 * Math.sin(a)));
-      if (a > Math.PI) continue;
-      const px = x + u * c - v * n, py = y + u * n + v * c;
-      g.moveTo(px + size, py); g.arc(px, py, size, 0, TAU);
-    }
-    g.fill();
     g.globalAlpha = 1;
   },
   meteor(g, { x, y, r, to, lit, body, shade, bright, glow, push = 0, time, seed = 0, links = 0, flash = 0 }) { // struck: it broke open from the side, and still burns inside
@@ -276,12 +256,6 @@ const BODIES = {
       g.globalAlpha = 0.2 + 0.7 * near; g.beginPath(); for (const p of out) g.lineTo(...p); g.stroke(); g.globalAlpha = 1;
     }
     g.globalAlpha = 1; disc(g, hx, hy, r * (0.1 + 0.05 * heat + 0.05 * flash), '#ffffff');
-    for (let i = 0; i < 7; i++) { // thrown out by it
-      const a = hit + 1.5 * (hash(i + 3) - 0.5), far = r * (0.75 + 1.5 * hash(i + 11) + 0.1 * Math.sin(time * 0.3 + i)) * (1 + push), px = hx + Math.cos(a) * far, py = hy + Math.sin(a) * far, d = r * (0.03 + 0.09 * hash(i + 31) ** 2);
-      g.fillStyle = body; g.strokeStyle = bright; g.lineWidth = 1;
-      g.beginPath(); for (let j = 0; j < 5; j++) { const c = (j / 5) * TAU + a * 2 + time * 0.2; g.lineTo(px + Math.cos(c) * d * (0.8 + 0.7 * hash(i * 3 + j)), py + Math.sin(c) * d * (0.7 + 0.5 * hash(i + j))); } g.closePath();
-      g.fill(); g.globalAlpha = 0.8; g.stroke(); g.globalAlpha = 1;
-    }
   },
   orbit(g, { x, y, r, to, body, shade, bright, glow, lit, push = 0, time, links = 0, spin = 0, flash = 0 }) { // a sun so near that it does not fit, eclipsed: a black disc with a burning edge
     const heat = clamp(links / 6), m = g.getTransform(), ray = beam(glow);
@@ -292,7 +266,7 @@ const BODIES = {
       if (y + s * r < -r * 0.3) continue;
       g.globalAlpha = 0.95;
       g.setTransform(m.a * c, m.a * s, -m.a * s, m.a * c, m.a * (x + c * r * 0.985), m.a * (y + s * r * 0.985));
-      g.drawImage(ray, 0, -size, long, size * 2);
+      lance(g, ray, 0, long, size);
     }
     g.setTransform(m); g.globalAlpha = 1;
     // The edge is broad on the side towards you, and a thin line all round.
@@ -411,7 +385,7 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
       const every = 2.3 + 0.9 * i, turn = Math.floor(time / every + i * 0.37), t = (time / every + i * 0.37 - turn) * every / 0.55, land = w * (0.15 + 1.1 * hash(turn * 3.1 + i)), foot = h * 0.66;
       if (t < 1) { // it flies from the right, down to the left
         const y = foot * t, x = land + (foot - y) * 0.57, big = 5 + 6 * hash(i + turn), long = h * 0.3;
-        g.globalAlpha = 0.95; g.setTransform(m * c, -m * s, m * s, m * c, m * x, m * y); g.drawImage(p, -big * 0.5, -big, long, big * 2);
+        g.globalAlpha = 0.95; g.setTransform(m * c, -m * s, m * s, m * c, m * x, m * y); lance(g, p, -big * 0.5, long, big);
       } else if (t < 2.6) { g.setTransform(m, 0, 0, m, 0, 0); const f = (t - 1) / 1.6, big = w * (0.2 + 0.3 * f); halo(g, land, foot, big, glow, (1 - f) ** 2); }
     }
     g.setTransform(m, 0, 0, m, 0, 0); g.globalAlpha = 1;
@@ -459,7 +433,7 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
     const slope = -Math.atan((course.ground(at + 300) - course.ground(at)) / 300), long = (320 + dash * 0.13) * (0.6 + 0.7 * hash(id + 0.6)) * k, size = (21 - 4 * lane) * k, c = Math.cos(slope), s = Math.sin(slope);
     g.globalAlpha = (0.95 - 0.2 * lane) * (0.6 + 0.1 * star);
     g.setTransform(m * c, m * s, -m * s, m * c, m * x, m * y);
-    g.drawImage(p, 0, -size, long, size * 2);
+    lance(g, p, 0, long, size);
   }
   g.setTransform(m, 0, 0, m, 0, 0);
   g.globalAlpha = 1;
@@ -467,10 +441,12 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
   surface(); g.stroke();
 }
 // Dust off the land, lit by the ball: soft, and it spreads as it dies.
-export function drawPuff(g, x, y, k, life, light) {
-  const r = (45 + 150 * (0.6 - life)) * k;
-  g.globalAlpha = clamp(life * 1.6) * 0.6;
-  g.drawImage(soft(lamp(light)), x - r, y - r, r * 2, r * 2);
+export function drawPuff(g, x, y, k, life, light, vx, vy) { // thrown up: a short line of light, the way it flies
+  const m = g.getTransform().a, a = Math.atan2(-vy, -vx), c = Math.cos(a), n = Math.sin(a);
+  g.globalAlpha = clamp(life * 2.5) * 0.8;
+  g.setTransform(m * c, m * n, -m * n, m * c, m * x, m * y);
+  lance(g, beam(light), 0, clamp(Math.hypot(vx, vy) * 0.05, 40, 260) * k, 2.6);
+  g.setTransform(m, 0, 0, m, 0, 0);
 }
 
 // ---- the start: from open space down to the moon, through the dust that circles it
@@ -483,7 +459,7 @@ function drops(g, picture, w, h, far, layers, v, down, seed, much) {
       const id = seed + i + n * 60, long = size * 1.6 + reach * v * (0.5 + hash(id + 0.7)), tall = h + long + 60, px = wrap(hash(id + 200) * w * 1.3 - far * near * LEAN, w * 1.3) - w * 0.2, py = wrap(hash(id) * tall - far * near, tall) - long - 20;
       g.globalAlpha = much * alpha * (0.45 + 0.55 * hash(id + 0.9));
       g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * py);
-      g.drawImage(picture, -size * 0.5, -size, long, size * 2);
+      lance(g, picture, -size * 0.5, long, size);
     }
   });
   g.setTransform(m, 0, 0, m, 0, 0); g.globalAlpha = 1;

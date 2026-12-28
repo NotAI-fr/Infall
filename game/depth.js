@@ -50,6 +50,7 @@ export function smash(run) {
   run.vx = Math.cos(angle) * speed;
   run.vy = Math.sin(angle) * speed;
   run.burst += push * size;
+  run.first = true;
   run.threw = run.slung = true; // the whole fall is a throw: a tap at the landing pays
   run.bonus += Math.round(300 * run.depth * size);
 }

@@ -9,7 +9,7 @@
 //   gone, and only a thin edge of the ball is left. SNAP: the next world bursts open
 //   ahead, all at once. Only the picture and the clock do this, the movement knows nothing of it.
 // The start ends in light: that one is timed by the thumb, so nothing goes dark there.
-import { beam, soft, lamp, setGrey, pull, edge } from './space.js';
+import { beam, soft, lamp, setGrey, pull, edge, lance, sink } from './space.js';
 import { HEAT, CORE } from './heat.js';
 import { DRAG, OPENS_AT } from './depth.js';
 import { pale } from './mood.js';
@@ -19,26 +19,10 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const hash = (n) => { const v = Math.sin(n * 74.7) * 43758.5453; return v - Math.floor(v); };
 const glowAt = (g, x, y, r, color, much, flat = 1) => { g.globalAlpha = clamp(much); g.drawImage(soft(lamp(color)), x - r, y - r * flat, r * 2, r * 2 * flat); g.globalAlpha = 1; };
-// The core itself, painted once: a bright limb, and paths of fire that go round in it.
-const cores = new Map();
-export function coreOf(color) {
-  if (cores.has(color)) return cores.get(color);
-  const c = document.createElement('canvas'), size = c.width = c.height = 640, g = c.getContext('2d'), mid = size / 2, R = mid / 1.28, n = HEAT.indexOf(color), hot = n < 0 ? '#ffffff' : CORE[n];
-  const f = g.createRadialGradient(mid, mid, 0, mid, mid, mid);
-  for (const [at, tone, a] of [[0, color, '70'], [0.5, color, '3c'], [0.7, color, '58'], [0.755, color, 'c0'], [0.774, hot, 'ff'], [0.784, hot, 'ff'], [0.79, color, '90'], [0.86, color, '3a'], [0.93, color, '10'], [1, color, '00']]) f.addColorStop(at, tone + a);
-  g.fillStyle = f; g.fillRect(0, 0, size, size);
-  g.lineCap = 'round';
-  for (let i = 0; i < 110; i++) {
-    const far = R * (0.3 + 0.66 * Math.sqrt(hash(i))), a = TAU * hash(i + 0.4), long = 0.15 + 0.7 * hash(i + 0.7) ** 2;
-    for (let q = 0; q < 6; q++) { g.strokeStyle = q > 3 ? hot : color; g.globalAlpha = 0.12 + 0.13 * q; g.lineWidth = 0.6 + 0.35 * q * hash(i + 0.2); g.beginPath(); g.arc(mid, mid, far, a + (long * q) / 6, a + (long * (q + 1)) / 6 + 0.01); g.stroke(); }
-  }
-  cores.set(color, c);
-  return c;
-}
 function ray(g, picture, x, y, angle, long, size) { // a streak that starts here and thins out that way
   const m = g.getTransform().a, c = Math.cos(angle), s = Math.sin(angle);
   g.setTransform(m * c, m * s, -m * s, m * c, m * x, m * y);
-  g.drawImage(picture, 0, -size, long, size * 2);
+  lance(g, picture, 0, long, size);
   g.setTransform(m, 0, 0, m, 0, 0);
 }
 
@@ -59,29 +43,21 @@ export function drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, color
   open += ((run.torn && run.breaking ? 1 : opens ? 0.3 + 0.6 * clamp(1 - (run.height - 300) / 2400) : 0) - open) * (1 - Math.exp(-dt * (opens ? 15 : 10)));
   if (opens) wellX = run.aim.x;
   const full = clamp(shown);
-  if (shown > 0.02) {
-    // As near to the surface as it can be, on every slope: a ball of light under the land.
-    const bx = sx(x) + w * 0.24, R = Math.max(w, h * 0.7) * 0.62, foot = (px) => sy(land.ground(x + (px - sx(x)) / k));
-    let top = -1e9;
-    for (let i = -4; i <= 4; i++) { const px = bx + (i / 4) * R * 0.9; if (px > -20 && px < w + 20) top = Math.max(top, foot(px) - (R - Math.sqrt(R * R - (px - bx) ** 2))); }
-    top += 34;
-    const beat = 1 + 0.012 * Math.sin(time * (4 + 3 * full)), up = h + 30 + (top - h - 30) * (0.18 + 0.82 * full ** 0.8), cy = up + R;
-    if (up < h) {
-      const hot = clamp((full - 0.75) * 4), more = clamp(shown - 1), m = g.getTransform().a, turn = time * (0.12 + 0.25 * hot), co = Math.cos(turn) * beat, si = Math.sin(turn) * beat;
-      g.globalAlpha = 0.45 + 0.35 * full + 0.2 * hot;
-      g.setTransform(m * co, m * si, -m * si, m * co, m * bx, m * cy);
-      const half = (R * 1.28);
-      g.drawImage(coreOf(lamp(light)), -half, -half, half * 2, half * 2);
-      if (more > 0.02) { g.globalAlpha = 0.5 * more; g.drawImage(coreOf(lamp(light)), -half * 1.02, -half * 1.02, half * 2.04, half * 2.04); }
-      g.setTransform(m, 0, 0, m, 0, 0);
-      const wave = ring < 0.6 ? ring / 0.6 : 0; // it got full: a ring of light runs out from it
-      if (wave) { g.strokeStyle = core; g.globalAlpha = 1 - wave; g.lineWidth = 7 * (1 - wave); g.beginPath(); g.arc(bx, cy, R * (1 + 0.5 * wave), -3, -0.1); g.stroke(); }
-      if (hot > 0) { // full: tongues of it reach for the surface
-        const p = beam(light);
-        for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.13 + 0.03 * Math.sin(time * 2 + i * 2); g.globalAlpha = hot * (0.35 + 0.35 * Math.sin(time * 6 + i * 2.4)); ray(g, p, bx + Math.cos(a) * R * 0.97, cy + Math.sin(a) * R * 0.97, a, R * (0.1 + 0.1 * hash(i)), 8); }
-      }
-      g.globalAlpha = 1;
+  if (shown > 0.02) { // the light in the ground stands as high as the charge, with one sharp edge that has the shape of the land
+    const bx = sx(x), hot = clamp((full - 0.94) * 17), deep = 12 + (1 - full ** 0.85) * h * 0.3, step = 20, beat = 0.5 + 0.5 * Math.sin(time * 9);
+    const at = (px) => sy(land.ground(x + (px - bx) / k)) + deep + sink(px) + (1 - full) * 5 * Math.sin(px / 70 + time * 1.5);
+    const surface = (from, to) => { g.beginPath(); for (let px = from; px < to + step; px += step) g.lineTo(px, at(px)); };
+    g.fillStyle = light; g.globalAlpha = 0.1 + 0.14 * full + hot * (0.1 + 0.05 * beat);
+    surface(0, w); g.lineTo(w + step, h); g.lineTo(0, h); g.fill();
+    g.strokeStyle = core; g.lineJoin = 'round'; g.lineWidth = 1.6 + 1.8 * full; g.globalAlpha = 0.45 + 0.55 * full;
+    surface(0, w); g.stroke();
+    if (ring < 0.6) { // it got full: light runs out along it from the ball
+      const far = (ring / 0.6) * w, long = w * 0.22;
+      g.strokeStyle = '#fff'; g.lineWidth = 6 * (1 - ring / 0.6); g.globalAlpha = 1;
+      surface(bx + far, bx + far + long); g.stroke();
+      surface(bx - far - long, bx - far); g.stroke();
     }
+    g.globalAlpha = 1;
   }
   pull.much = open > 0.02 ? open : 0;
   if (open > 0.02) well();

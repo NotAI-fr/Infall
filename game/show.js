@@ -75,14 +75,15 @@ export function pass(real, run, down) {
   }
   rest -= real;
   if (!focus && queue.length) {
-    const next = queue[0];
+    const next = queue[0], rising = rest <= 0 && run.vy > 250 && run.height > 200; // else, through the ground, only while the landing is far off
     next.age += real;
-    if (next.plain ? !crust || crust.age > 0.3 : !down && !run.held && (next.now ? !crust || crust.out > 0.12 : rest <= 0 && run.vy > 250 && run.height > 200)) { focus = queue.shift(); focus.t = 0; } else if (next.age > 8) queue.shift();
+    if (next.plain ? !crust || crust.age > 0.3 : !down && !run.held && (rising || (next.now && (!crust || crust.out > 0.12) && run.vy < 0 && run.height > -run.vy * 0.7))) { focus = queue.shift(); focus.t = 0; } else if (next.age > 8) queue.shift();
   }
   return k * (focus ? 1 - focus.slow * strength() : 1);
 }
 // What is behind the land goes out of focus: shrunk, and drawn back large.
 const small = document.createElement('canvas'), tiny = document.createElement('canvas');
+small.alone = true;
 const pen = small.getContext('2d', { alpha: false }), pen2 = tiny.getContext('2d', { alpha: false });
 function fit(canvas) {
   const W = Math.ceil(canvas.width / 6), H = Math.ceil(canvas.height / 6);
@@ -103,7 +104,8 @@ function shrink(canvas) {
 export const blurred = () => { const much = strength() * (focus?.slow ? 1 : 0); return much < 0.02 ? 0 : much; };
 // What is behind the land goes soft. paint draws it, straight at the small size: to
 // copy the big picture in the middle of drawing it costs more than all of the rest.
-export function soften(g, w, h, much, canvas, paint) {
+// foot: below this it is hidden by the land.
+export function soften(g, w, h, much, canvas, paint, foot = h) {
   if (!much) return;
   if (paint) {
     fit(g.canvas);
@@ -112,12 +114,16 @@ export function soften(g, w, h, much, canvas, paint) {
     pen.setTransform(1, 0, 0, 1, 0, 0);
     smear();
   } else shrink(canvas);
-  g.globalAlpha = much;
+  // Darkened at the small size, so the screen is covered once and not twice. The
+  // two shares give exactly what a layer of dark over the soft picture would.
+  const cover = 1 - (1 - much) * (1 - 0.5 * much), rows = Math.min(small.height, Math.ceil((foot / h) * small.height) + 1);
+  pen.globalAlpha = (0.5 * much) / cover;
+  pen.fillStyle = DARK;
+  pen.fillRect(0, 0, small.width, small.height);
+  pen.globalAlpha = 1;
+  g.globalAlpha = cover;
   g.imageSmoothingQuality = 'low'; // enlarging looks the same in every quality
-  g.drawImage(small, 0, 0, w, h);
-  g.globalAlpha = 0.5 * much;
-  g.fillStyle = DARK;
-  g.fillRect(0, 0, w, h);
+  if (rows > 0) g.drawImage(small, 0, 0, small.width, rows, 0, 0, w, (rows / small.height) * h);
   g.globalAlpha = 1;
 }
 export function drawFocus(g, { w, h, run, light }) {
@@ -247,6 +253,7 @@ export function finish(run, best, record) {
 export const ended = () => over && over.t > 0.5; // the picture behind it stands still from here on
 export function again() { over = null; leaving = frozen ? 1 : 0; }
 export const speaks = () => Boolean(focus || over);
+export const reach = (h) => (over ? h : Math.min(h, h * 0.3 + 90)); // how far down the words of a run go
 export const settled = () => !over || over.t > 2.4;
 export function drawEnd(g, ink, canvas, w, h, dt) { // ink: the sharp layer, for all that is written
   if (leaving > 0) { // the end is swept away by the next run

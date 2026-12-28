@@ -38,7 +38,7 @@ export function drawField(g, { run, x, y, k, left, right, dt, sx, sy, light, cor
     if (c.to + TAIL < left || c.from - lead > right) continue;
     const mine = c === here ? lit : 0;
     strands(c, lead, shown, mine);
-    filings(c, shown, mine);
+    if (!run.feel.space) filings(c, shown, mine);
   }
   g.globalAlpha = 1;
 
