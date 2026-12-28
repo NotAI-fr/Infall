@@ -14,7 +14,8 @@ trap 'code=$?; [ $code = 0 ] || tail -40 emulator.log; adb emu kill >/dev/null 2
 timeout 90 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 sleep 15
-adb root >/dev/null; sleep 3; adb wait-for-device
+for i in 1 2 3 4 5; do adb root >/dev/null && break; sleep 3; done # a new emulator sometimes drops the line once
+sleep 3; adb wait-for-device; [ "$(adb shell id -u | tr -d '\r')" = 0 ]
 app=fr.notai.swing
 
 # With READY set to an app, that one is played instead of one made here.
