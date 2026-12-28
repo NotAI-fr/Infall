@@ -3,6 +3,7 @@
 ## 0.58.0 - 2026-12-28
 
 - The game is drawn by the graphics chip now, with WebGL. It looks the same and plays the same. Measured on a Redmi A5 over 5.5 seconds of fast play each: 6 and 9 late pictures instead of 51 and 53. After breaking through a land, 4 and 5 instead of 88 and 89. In the opening, none.
+- Messages that slow time down, also the ones after breaking through, cost a weak phone much less to draw. That is where the last late pictures came from.
 - The earned looks are still drawn the old way, and so is everything on a device without a graphics chip the game can use.
 - `Close`, a version on its own page: the ball no longer hangs over land that falls away under it, so it touches when it looks like it will. A quick tap up to 0.32 seconds early skips instead of becoming an accidental swing, and at the first landing of a run or after breaking through up to half a second. A skip can no longer graze the ground as it leaves and count as a miss. The main game moves as before.
 - A focus message after breaking through never starts close to the landing any more, and a slightly slow tap while time is slow still counts as a tap. This is also in the main game.

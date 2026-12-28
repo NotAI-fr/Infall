@@ -109,8 +109,9 @@ The recordings are public domain (CC0): SFX Kit by Wyzowl (npm `@fastmotion/sfx`
 The game is drawn with WebGL, on a canvas over `#game`. The drawing code does not notice: `g` is a `Glass` with the calls of a canvas pen. The earned looks, and devices with no graphics chip to use, draw on `#game` itself as before.
 
 - `Glass` leaves out shadows, filters, radial fades and all ways of mixing but `source-over` and `lighter`. Paint such things once on a canvas of their own and copy it with `drawImage`
-- the chip keeps its own copy of every canvas it draws. After painting on one again, set `canvas.fresh = true`
+- the chip keeps its own copy of every canvas it draws. After painting on one again, set `canvas.fresh = true`. One that is painted again in most pictures also gets `canvas.alone = true`, before it is first drawn
 - pictures up to 440 pixels a side share one texture and cost the least
+- the layer for words (`#ink`) is only as tall as the words need, and every layer over the whole screen counts
 - before the game's canvas is copied, call `canvas.flush?.()`
 - on a processor that only imitates a chip it is not used. `GLASS=1 node test/browser.mjs` uses it all the same
 

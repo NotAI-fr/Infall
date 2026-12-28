@@ -50,7 +50,11 @@ let detail = FULL, kept = FULL; // kept: what this phone can play in
 // Words and signs have a layer of their own, always as sharp as the screen.
 const paper = document.getElementById('ink'), ink = paper.getContext('2d');
 let sharp = 1, inked = true;
-function clean(uses) { // before each picture. uses: whether something will be written
+// before each picture. uses: whether something will be written. deep: how far down,
+// as every part of this layer costs time, also an empty one
+function clean(uses, deep = h) {
+  const high = Math.round(deep * sharp);
+  if (uses && paper.height !== high) { paper.height = high; paper.style.height = `${deep}px`; }
   if (inked) { ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, paper.width, paper.height); }
   if (inked !== uses) paper.style.display = uses ? '' : 'none'; // even empty it would cost time in every picture
   inked = uses;
@@ -129,7 +133,7 @@ export function resize() {
   canvas.width = Math.round(w * detail);
   canvas.height = Math.round(h * detail);
   sharp = Math.min(3, window.devicePixelRatio || 1);
-  if (paper.width !== Math.round(w * sharp) || paper.height !== Math.round(h * sharp)) { paper.width = Math.round(w * sharp); paper.height = Math.round(h * sharp); }
+  if (paper.width !== Math.round(w * sharp) || paper.height !== Math.round(h * sharp)) { paper.width = Math.round(w * sharp); paper.height = Math.round(h * sharp); paper.style.height = ''; }
   lookKey = '';
 }
 
@@ -325,7 +329,7 @@ function paintDive(dt, best) {
 export function resetDive() { resetBall(); }
 
 function paint(run, x, y, dt, state, best) {
-  clean(show.speaks());
+  clean(show.speaks(), show.reach(h));
   if (show.ended()) { // the picture stands still behind the end
     g.setTransform(detail, 0, 0, detail, 0, 0);
     show.drawEnd(g, ink, canvas, w, h, dt);
@@ -414,7 +418,7 @@ function paint(run, x, y, dt, state, best) {
     }
     const back = { w, h, foot: lowest(course, left, right, sy), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined };
     if (blur < 1) drawBackdrop(g, back);
-    show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back));
+    show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back), back.foot);
   }
 
   if (state === 'play') show.pace(dt);
