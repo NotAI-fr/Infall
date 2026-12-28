@@ -399,5 +399,5 @@ function text(run, state, best) {
     if (run.feel.breaks) lines.push('Under the cracks, keep holding');
     if (run.feel.glide) lines.push('Tap near the ground to glide');
     lines.forEach((line, i) => g.fillText(line, w / 2, h * 0.88 - 12 + 24 * i));
-  } else g.fillText(state === 'dead' ? 'Tap to go again' : 'Hold to continue', w / 2, h * 0.88);
+  } else g.fillText(state === 'dead' ? 'Tap to go again' : 'Tap to go on', w / 2, h * 0.88);
 }

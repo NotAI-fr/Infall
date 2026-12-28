@@ -68,7 +68,7 @@ assert.ok(!existsSync(installed) && !existsSync(entry));
 execFileSync(game, ['install'], { env });
 assert.ok(same(installed, game) && existsSync(entry), 'installed');
 const old = readFileSync(installed);
-old[old.length - 1000] ^= 1;
+old[old.length >> 1] ^= 1; // far from the list of files at its end, by which the installer knows the game
 writeFileSync(installed, old);
 w = await open(installer);
 await w.until("document.querySelector('h1')?.textContent === 'Swing is installed'", 'it says so');

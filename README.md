@@ -130,7 +130,7 @@ On Windows, use `py` instead of `python3`. Then open `http://localhost:8000`. [P
 
 ## Make it yours
 
-**Tune**, at the top right between runs, has sliders for the feel and the volume. They work at once, and Reset takes you back.
+**The cog**, at the top right between runs and in a pause, has the volume, and under Advanced the sliders for the feel. They work at once, and Reset takes you back.
 
 To go further, every number behind the feel is in [`game/feel.js`](game/feel.js). `./install.sh`, or `install.exe` on Windows, then turns your version into an app for your phone or computer. Both are in the `folder.zip` of each release.
 

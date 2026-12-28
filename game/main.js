@@ -11,6 +11,7 @@ import * as scene from './draw.js';
 import * as plain from './plain.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
+import * as pausing from './pause.js';
 import { about } from './space.js';
 import * as sound from './sound.js';
 
@@ -30,8 +31,12 @@ let version = '';
 let best = 0;
 
 let run;
-let state = 'ready'; // ready, play, paused, dead
+let state = 'ready'; // ready, dive, play, paused, dead
+let was = ''; // what the pause interrupted: play or dive
 let thumb = null; // the pointer that is holding
+let since = 0; // when it came down, if that was in a run
+let second = null; // another finger beside it, and
+let rests = 0; // the timer that tells whether it stays there
 const clock = new Clock();
 let passed = 0; // seconds of play since the last picture
 let spare = 0; // time not yet simulated
@@ -75,7 +80,7 @@ function advance(dt) {
   if (run.dead || !dt) return;
   passed += dt;
   slow = Math.max(0, slow - dt);
-  spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1) * show.pass(dt, run, down);
+  spare += dt * feel.gameSpeed * (slow > 0 ? 0.4 : 1) * show.pass(dt, run, down) * pausing.pass(dt);
   beat -= dt;
   if (run.danger > 0.1 && beat <= 0) {
     sound.near(run.danger);
@@ -122,11 +127,16 @@ function tick(now) {
       if (view.lowerDetail()) store('swing.detail.1', view.detailNow?.() ?? '');
     }
   } else settle -= dt;
-  if (!feel.plain && (state === 'ready' || state === 'dive')) { // above the clouds
+  if (state === 'paused') {
+    if (pausing.step(dt, down)) goOn(now);
+    dt = 0; // the picture stands still
+  }
+  const scenery = state === 'paused' ? was : state;
+  if (!feel.plain && (scenery === 'ready' || scenery === 'dive')) { // above the clouds
     const through = state === 'dive' ? dive.step(dt, down) : null;
     if (through === null) {
       view.drawDive(dt, best);
-      frame = requestAnimationFrame(tick);
+      if (state !== 'paused' || pausing.counting() || !pausing.settled()) frame = requestAnimationFrame(tick);
       return;
     }
     begin(through);
@@ -134,8 +144,8 @@ function tick(now) {
 
   // Draw between the last two physics steps, so motion is even at any frame rate.
   const part = run.dead ? 1 : spare / STEP;
-  view.draw(run, oldX + (run.x - oldX) * part, oldY + (run.y - oldY) * part, dt, state, best);
-  if (state === 'play' || settle > 0 || (state === 'dead' && !feel.plain && !show.settled())) frame = requestAnimationFrame(tick);
+  view.draw(run, oldX + (run.x - oldX) * part, oldY + (run.y - oldY) * part, dt, view === scene ? scenery : state, best);
+  if (state === 'play' || (state === 'paused' && (pausing.counting() || !pausing.settled())) || settle > 0 || (state === 'dead' && !feel.plain && !show.settled())) frame = requestAnimationFrame(tick);
 }
 
 // What the run reports, turned into sound, vibration and pictures.
@@ -156,7 +166,7 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
     view[event]?.(run, strength);
     sound[(feel.space && { snap: 'drawn', smash: 'through' }[event]) || event](strength);
   }
-  if (event === 'smash' || event === 'deeper') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: event === 'smash', plain: feel.space }); });
+  if (event === 'smash') queueMicrotask(() => { const { name } = run.land, place = feel.space ? about(name) : { name: name[0].toUpperCase() + name.slice(1), line: LANDS[name] }; show.say({ id: `land ${name}`, title: place.name, over: `${feel.space ? 'World' : 'Land'} ${run.depth}`, line: place.line, icon: 'land', now: true, plain: feel.space }); });
   if (['skip', 'good', 'tumble', 'scrape', 'razor'].includes(event) && show.touched()) { // the first landing
     if (event === 'skip' && run.combo) { run.combo.sum += 1 + 2 * power; }
     if (event === 'tumble' || event === 'scrape') queueMicrotask(() => dive.mend(run));
@@ -213,24 +223,65 @@ function hand() {
   if (kept.up && show.since() > 1.5) kept = null;
 }
 
-function pause() {
-  if (state === 'dive') { thumb = null; down = false; }
-  if (state !== 'play') return;
+// own: the player asked for it. Otherwise something came in between.
+function pause(own = false) {
+  alone();
+  if (state === 'paused') {
+    if (pausing.counting()) { pausing.stop(); between(true); wakeLoop(); }
+    return;
+  }
+  if (state !== 'play' && state !== 'dive') return;
+  if (own) store('swing.paused.1', 'yes');
+  if (state === 'play') {
+    // Fingers that only came down to pause are not a move: they were a tap. A hold
+    // from before stays, and waits for your thumb.
+    if (letGo || (own && run.held && performance.now() - since < 260)) run.release();
+  }
+  was = state;
   state = 'paused';
-  between(true);
   thumb = kept = null;
+  letGo = 0;
   down = false;
-  run.release();
+  const hint = own || load('swing.paused.1') ? '' : matchMedia('(pointer: coarse)').matches ? 'Tap with two fingers to pause any time' : 'Esc pauses any time';
+  pausing.begin(was === 'play' ? run : null, hint);
+  between(true);
   sound.quiet();
   wakeLoop();
 }
+function comeBack() { // from a touch to the run
+  if (pausing.counting()) return;
+  pausing.count(was === 'play' ? run : null);
+  between(false);
+  wakeLoop();
+}
+function goOn(now) {
+  state = was;
+  pausing.end(state === 'play');
+  clock.start(now);
+  passed = 0;
+  if (state !== 'play') return;
+  if (run.held && !down) run.release();
+  else if (down && !run.held) run.press();
+}
+
+// Two fingers pause. A thumb that comes down just before the other lifts does not:
+// the second one has to come with the first, to stay beside it, or to leave before it.
+function beside(e) {
+  if (second !== null || !since || (state !== 'play' && state !== 'dive')) return;
+  if (e.timeStamp - since < 80) return pause(true);
+  second = e.pointerId;
+  rests = setTimeout(() => pause(true), 120);
+}
+function alone() { clearTimeout(rests); second = null; }
 
 function lift(when) {
+  if (state === 'paused') return; // the run waits as it was
   if (!reach(when)) return;
   if (kept) { if (kept.closing) kept = null; else kept.up = true; } else if (!letGo && (run.held || state === 'play')) run.release();
 }
 
 function press(when) {
+  if (state === 'paused') return comeBack();
   if (!reach(when)) return; // meant for the run that just ended
   const said = state === 'play' ? show.touch() : '';
   if (said === 'early') return;
@@ -255,7 +306,7 @@ function press(when) {
   wakeLoop();
 }
 
-const useTuning = setupPanel(feel, () => redraw(), () => adapt());
+const settings = setupPanel(feel, () => adapt());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 const update = setupUpdate(() => state === 'ready' || state === 'dead', () => state === 'ready');
 // A switch may have changed the view, or the land that is still to come.
@@ -276,7 +327,8 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   thumb = null;
   version = name;
   best = Number(load(`swing.best.13.${name}`)) || 0;
-  useTuning(name);
+  settings.use(name);
+  pausing.end(false);
   state = 'ready';
   fresh();
   show.wait();
@@ -286,20 +338,27 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   redraw();
   between(true);
 });
-function between(yes) { document.getElementById('tune').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain && !feel.space); update.show(yes && state === 'ready'); } // the bare view has no looks
+function between(yes) { document.getElementById('settings').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain && !feel.space); update.show(yes && state === 'ready'); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound.wake();
-  if (thumb !== null) return;
+  if (settings.close()) return; // a touch beside the settings only closes them
+  if (thumb !== null) return beside(e);
   thumb = e.pointerId;
+  since = state === 'play' || state === 'dive' ? e.timeStamp : 0;
   press(e.timeStamp);
   down = true;
 });
 for (const type of ['pointerup', 'pointercancel']) {
   window.addEventListener(type, (e) => {
     sound.wake();
+    if (e.pointerId === second) { // it was only a tap, but the thumb is still there
+      if (type === 'pointerup') pause(true); else alone();
+      return;
+    }
     if (e.pointerId !== thumb) return;
+    alone();
     thumb = null;
     lift(e.timeStamp);
     down = false;
@@ -307,6 +366,11 @@ for (const type of ['pointerup', 'pointercancel']) {
 }
 window.addEventListener('keydown', (e) => {
   // Not on a button chosen by keyboard, which Space presses.
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+    if (settings.close()) return;
+    if (state === 'paused' && !pausing.counting()) comeBack(); else pause(true);
+    return;
+  }
   if (e.code !== 'Space' || e.repeat || e.target.tagName === 'BUTTON') return;
   e.preventDefault();
   sound.wake();
@@ -315,6 +379,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { if (e.code === 'Space') { lift(e.timeStamp); down = false; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+window.addEventListener('blur', () => pause()); // another window, or Android's notification shade
 
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.59.0 - 2026-12-28
+
+- Tap with two fingers to pause, in a run and in the fall before it. On a keyboard, Esc or P.
+- The game pauses by itself when you switch apps, pull down the notifications or go to another window.
+- Going on takes a touch. A line of light shows where the ball is about to fly and draws back into it, and when it is gone the run goes on. If you were on the rope when it paused, the rope waits for your thumb.
+- A settings cog in place of Tune. The volume comes first, the feel sliders are under Advanced.
+- The name and description of the next world only show when you break through. They also showed when a world ended by itself.
+- The movement is the same as in 0.58.0.
 ## 0.58.1 - 2026-12-28
 
 - On lands with steps, a ball falling just past an edge no longer snaps down after the ground. It still comes down without hanging.

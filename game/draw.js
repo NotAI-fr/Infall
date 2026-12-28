@@ -11,6 +11,7 @@ import { drawMirror, isMirror, resetMirror, skimMirror } from './mirror.js';
 import { drawCore, drawVoid, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
+import * as pause from './pause.js';
 import { sunk, drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
@@ -328,17 +329,19 @@ function picture(paint) {
 }
 function paintDive(dt, best) {
   g.setTransform(detail, 0, 0, detail, 0, 0);
-  clean(dive.speaks());
+  clean(dive.speaks() || pause.speaks());
   const at = dive.paintBack(g, w, h, dt), [x, y] = dive.carry(dt), k = 0.2, r = Math.min(24, w * 0.05);
   wake(dive.ball, x, y, dt, true);
+  pause.dim(g, w, h);
   drawBall(g, { run: dive.ball, x, y, bx: at.x, by: at.y, r, dt, playing: true, sx: (wx) => (wx - x) * k + at.x, sy: (wy) => at.y - (wy - y) * k, flash: 0 });
   dive.paintFront(g, ink, w, h, best);
+  pause.draw(ink, { w, h, light: '#fff', line: [[at.x, at.y], [at.x + 0.1 * h, at.y + 0.24 * h]] });
   show.drawEnd(g, ink, canvas, w, h, dt);
 }
 export function resetDive() { resetBall(); }
 
 function paint(run, x, y, dt, state, best) {
-  clean(show.speaks(), show.reach(h));
+  clean(show.speaks() || pause.speaks(), pause.speaks() ? h : show.reach(h));
   if (show.ended()) { // the picture stands still behind the end
     g.setTransform(detail, 0, 0, detail, 0, 0);
     show.drawEnd(g, ink, canvas, w, h, dt);
@@ -470,7 +473,7 @@ function paint(run, x, y, dt, state, best) {
   if (!f.space) show.drawCrust(g, { run, x, y, w, h, k, left, right, dt, sx, sy, tone });
   if (!scene || look) show.drain(g, w, h);
   if (less) color = scene.color; // what follows keeps its colour
-  show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
+  if (!pause.speaks()) show.drawFocus(ink, { w, h, run, light: scene ? scene.light : color[7] });
   if (look) paintTrail(g, look);
   if (!f.space) drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
@@ -479,6 +482,7 @@ function paint(run, x, y, dt, state, best) {
   ballY = by;
   drawShatter(g, dt);
   if (fear > 0.01) drawChaser(run, bx);
+  pause.dim(g, w, h);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
   drawTear(g, dt, sx, sy);
   drawHit(bx, by, base - (level + course.hillAt(x)) * k, f.spot);
@@ -491,7 +495,7 @@ function paint(run, x, y, dt, state, best) {
   }
   if (f.spot && state !== 'dead' && state !== 'ready') drawShadow(run, x, y, dt, sx, sy); // over everything: it says when to tap
 
-  drawText(run, state, best);
+  pause.draw(ink, { w, h, light: scene ? scene.light : color[7], at: (wx, wy) => [sx(wx), sy(wy)] });
   dive.paintOut(g, w, h, dt);
   show.drawEnd(g, ink, canvas, w, h, dt);
 }
@@ -855,13 +859,4 @@ function drawBits(run, dt, state, k, sx, sy) {
     g.fillRect(sx(b.x) - s / 2, sy(b.y) - s / 2, s, s);
   }
   g.globalAlpha = 1;
-}
-
-function drawText(run, state, best) {
-  g.textAlign = 'center';
-  if (state === 'play') return; // nothing written over the game: it shows in the ball, land, light and sound
-  if (state !== 'paused') return; // show.js draws the start and the end
-  g.fillStyle = WHITE;
-  g.font = '600 18px system-ui, sans-serif';
-  g.fillText('Hold to continue', w / 2, h * 0.88);
 }
