@@ -6,7 +6,7 @@
 - The planets are black with one sharp lit edge, like the ball. Meteor is cracked by its hits.
 - Orbit is an eclipse, with arcs of light that race round it and grow with your combo.
 - The light of Singularity bends round the whole hole.
-- The title shows how deep you have been: a dawn, an eclipse once you have reached Orbit, and a black hole once you have reached Singularity.
+- The title is all black and white, and the ball takes on its colour as it falls. It shows how deep you have been: a dawn, an eclipse once you have reached Orbit, and a black hole once you have reached Singularity.
 - The fall ends at the edge of the first world. It sinks under the ball like cloth, lets go and whips past you.
 - The movement is the same as in 0.59.0.
 
