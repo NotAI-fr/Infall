@@ -83,6 +83,7 @@ export function age(run, dt) {
     thread(run, e);
   }
   if (!e.over && e.kind === 'wind') bends(run, e, dt);
+  if (e.on && !e.over && e.w?.keeps) run.bare = false; // nor do two misses in a row end the run in there
   if (e.on && !e.over && x > e.to) {
     e.over = true;
     land.only = null;
@@ -198,6 +199,13 @@ export function press(run) {
   e.missed = true;
 }
 
+// How much of your speed a miss leaves you: more in these tunnels than elsewhere. It takes from the boost instead.
+export function keeps(run) {
+  const e = run.land.event, w = winds(run);
+  if (e?.kind !== 'wind' || !e.on || e.over || !w.keeps || !run.combo) return null;
+  e.flow *= 0.5;
+  return w.keeps;
+}
 export function hear(run, event) {
   const e = run.land.event;
   if (run.combo && e?.leap && ['skip', 'tumble', 'scrape', 'razor'].includes(event) && gapAt(run, run.x)) e.leap.clean = false;
@@ -278,7 +286,7 @@ export function blow(run, dt) {
   const e = run.land.event;
   if (e?.kind !== 'wind' && !run.lofted && run.gust === 1) return;
   const w = winds(run), much = e?.kind === 'wind' && !e.over ? windAt(run, run.x, run.y) : 0;
-  let gust = 1;
+  let gust = 1, slow = 0;
   if (much) {
     gust = w.least + (w.most - w.least) * e.flow;
     if (!run.held && run.skid <= 0) {
@@ -287,8 +295,9 @@ export function blow(run, dt) {
     }
     gust = 1 + (gust - 1) * much;
   }
+  if (w.calm && e?.kind === 'wind' && !e.over && much) gust += (w.calm - gust) * (slow = nearBreak(run, e, w));
   if (w.lanes && e?.kind === 'wind' && !e.over && run.combo) gust += lanes(run, e, w);
-  run.gust += (gust - run.gust) * (1 - Math.exp(-dt * (gust > run.gust ? 7 : 3)));
+  run.gust += (gust - run.gust) * (1 - Math.exp(-dt * (gust > run.gust || slow ? 7 : 3)));
   run.lofted += (much - run.lofted) * (1 - Math.exp(-dt * 6));
   if (!much && run.lofted < 0.001 && Math.abs(run.gust - 1) < 0.001) { run.lofted = 0; run.gust = 1; }
   if (e?.kind === 'wind' && !e.over && run.combo) {
@@ -351,6 +360,16 @@ export function openOf(run, b) {
   for (let i = 0; i < 12; i++) { const m = (part + up) / 2; if (0.5 * smooth(m) + 0.5 * (1 - (1 - m) ** 2) < need) part = m; else up = m; }
   return { from: b.from + part * b.top * long, to: b.to - part * (1 - b.top) * long }; // the tunnel is between these
 }
+// The tunnel carries you as fast as ever, but it slows towards a place where it opens, so you come
+// down on the land there at a speed you can steer. 1: over the open land, 0: well inside.
+function nearBreak(run, e, w) {
+  const { x, dash } = run, b = bendAt(e, x), o = openOf(run, b), g = gapOf(run, b);
+  if (!o) return 0;
+  if (g && x < g.to) return x < o.from ? 1 : 0; // over a gap it lets go of you by itself
+  if (x < o.from) return 1;
+  const end = o.to;
+  return clamp(1 - (end - x) / (w.eases * dash));
+}
 function isOpen(run, x) {
   const o = openOf(run, bendAt(run.land.event, x));
   return o && (x < o.from || x > o.to);
@@ -374,14 +393,14 @@ export function laneAt(run, l, x) { // its lower and upper edge there
   const at = middle(run, x);
   return [Math.max(low + 20, at - w.wide), at + w.wide];
 }
-function lanes(run, e, w) {
+function lanes(run, e, w) { // the low ones drive you less: they lie where you come down
   let more = 0;
   for (const b of e.bends) {
     const l = b.lane;
     if (!l || l.done || run.x < laneOf(run, b).from) continue;
     if (!l.fixed) { l.fixed = true; l.got = 0; l.last = l.from; }
     const [low, high] = laneAt(run, l, run.x), inside = run.x <= l.to && run.y > low && run.y < high;
-    if (inside) { l.got += run.x - l.last; more = w.lanes.push; }
+    if (inside) { l.got += run.x - l.last; more = l.steep ? w.lanes.push : w.lanes.push / 2; }
     l.on = inside;
     l.last = run.x;
     if (run.x < l.to) continue;

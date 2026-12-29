@@ -716,7 +716,7 @@ export class Run {
     if (this.bare) return this.end();
     this.say('tumble', Math.min(1, this.pace / f.mostPace));
     this.skips = this.streak = this.skid = 0;
-    this.pace *= f.tumbleKeeps;
+    this.pace *= (f.events && events.keeps(this)) || f.tumbleKeeps;
     this.bare = this.pace < f.hitPace;
     this.land.stretch = 1 + (f.paceSpeed * this.pace) / f.topSpeed;
     const s = Math.max(2300, Math.min(3600, this.speed * f.hitSpeed)), up = land + 0.5;

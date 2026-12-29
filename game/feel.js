@@ -371,8 +371,8 @@ VERSIONS.Events = { ...VERSIONS.Loose, events: {
 } };
 for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
 // Other wind tunnels, for a page of their own. Each lays its numbers over those of the wind. clear: how far above the land they open. lowest: no bend is lower. steep: from lower than this none asks for a throw.
-// hooks: see footing in events.js.
-const OPEN = { clear: 90, lowest: 620, steep: 900, rise: [1.5, 1000, 0.5] };
+// calm: what the drive falls to where they open, eases: how many seconds before. keeps: what a miss leaves of your speed. hooks: see footing in events.js.
+const OPEN = { calm: 0.82, eases: 0.35, keeps: 0.85, clear: 90, lowest: 620, steep: 900, rise: [1.5, 1000, 0.5] };
 const TUNNELS = {
   open: { ...OPEN, round: ['fly', 'throw', 'fly', 'throw', 'fly'] },
   hooked: { ...OPEN, round: ['fly', 'throw', 'fly', 'throw', 'fly'], hooks: 300 },

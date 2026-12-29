@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.79.0 - 2026-12-29
+
+- The new wind tunnels, on their page, slow down before they open, so you come down on the land about as fast as anywhere else and can steer. Inside they are fast again.
+- A miss in one takes half the boost and only a little of your speed, and two in a row don't end the run.
+- The main game is the same as in 0.72.0.
+
 ## 0.78.0 - 2026-12-29
 
 - New wind tunnels, on a page of their own. None of them runs along the land any more: before a tunnel gets that low it opens, there is clear land to skip on, and the skip takes you up into the next part. The boost stays with you.
