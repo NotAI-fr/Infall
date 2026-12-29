@@ -2,8 +2,10 @@
 // which move is best. At most one per land, never the same twice in a row, and it
 // always shows ahead of the ball before it begins. None of them can end a run.
 //
-// roof: another world hangs low overhead. Stay under it: every clean move there
-//   kicks harder than the last. Touching it costs what a miss costs.
+// roof: another world hangs overhead in arches. Where two of them meet it hangs
+//   low, so be low there: a short arch fits one swing, a tall one a skip with a
+//   throw back down. Every low place you get under kicks harder than the last.
+//   Touching the roof costs what a miss costs.
 // wind: a stream of light high above. Rise into it and it throws you up and
 //   carries you on, faster than you could go up there. It never slows a fall, so
 //   the height is there to be thrown away again.
@@ -38,7 +40,12 @@ function plan(run) {
   // Where the land is not built yet, and after the last charged ground.
   const from = Math.max(land.from + land.level.length * GRID, land.charged.at(-1)?.to ?? 0, run.x + 1.6 * pace);
   run.lastEvent = kind;
-  land.event = { kind, from, to: from + f.lasts * pace, pace, told: false, on: 0, over: false, row: 0, hits: 0, front: -Infinity, holds: 0, touched: -9 };
+  land.event = { kind, from, to: from + f.lasts * pace, pace, told: false, on: 0, over: false, row: 0, hits: 0, front: -Infinity, holds: 0, necks: [], hangs: [], under: 1 };
+  if (kind === 'roof') {
+    land.event.to = Infinity; // it goes on arch by arch
+    land.event.necks = [from];
+    arches(run, land.event);
+  }
   land.only = SUITS[kind];
 }
 
@@ -62,6 +69,7 @@ export function age(run, dt) {
     run.say('omenOn', KINDS.indexOf(e.kind) / 2);
   }
   if (e.on && e.kind === 'collapse') chase(run, e, dt);
+  if (e.on && e.kind === 'roof') thread(run, e);
   if (e.on && !e.over && x > e.to) {
     e.over = true;
     land.only = null;
@@ -109,11 +117,46 @@ export const near = (run) => { // how close the breaking edge is: 0 far, 1 at th
 // The land, evened out, so the roof runs along with it.
 const even = (land, x) => (land.ground(x - 1200) + 2 * land.ground(x - 400) + 2 * land.ground(x + 400) + land.ground(x + 1200)) / 6;
 const mouth = (e) => 1.5 * e.pace, exit = (e) => 0.8 * e.pace;
+// How far it hangs over that at low place n: always the same room over the highest ground there, less and less as it goes on.
+function hang(run, e, n) {
+  if (e.hangs[n] !== undefined) return e.hangs[n]; // the land there never changes once it is built
+  const { land, feel: { events: { roof } } } = run, x = e.necks[n], part = Math.min(1, n / 10);
+  let ground = -Infinity;
+  for (let d = -600; d <= 600; d += 300) ground = Math.max(ground, land.ground(x + d));
+  return e.hangs[n] = ground + roof.low[0] + (roof.low[1] - roof.low[0]) * part - even(land, x);
+}
 export function roofAt(run, x) { // Infinity where there is none
   const { land, feel: { events } } = run, e = land.event;
   if (e?.kind !== 'roof') return Infinity;
+  const { roof } = events, last = e.necks.length - 1;
   const p = x < e.from ? (e.from - x) / mouth(e) : x > e.to ? (x - e.to) / exit(e) : 0;
-  return p >= 1 ? Infinity : even(land, x) + events.roof.gap + events.roof.tall * p * p;
+  if (p >= 1) return Infinity;
+  if (p > 0) return even(land, x) + hang(run, e, x < e.from ? 0 : last) + roof.tall * p * p;
+  let n = 0;
+  while (n < last - 1 && x > e.necks[n + 1]) n++;
+  const q = clamp((x - e.necks[n]) / (e.necks[n + 1] - e.necks[n])), a = hang(run, e, n), b = hang(run, e, n + 1);
+  return even(land, x) + a + (b - a) * q + (n % 3 === 2 ? roof.high : roof.arch) * Math.sin(Math.PI * q) ** roof.round;
+}
+// The low places come in a beat you can fly to, two short arches and a long one,
+// at the speed you have by then. Two arches ahead of you they no longer move.
+function arches(run, e) {
+  const { short, long } = run.feel.events.roof, pace = Math.max(run.feel.events.least, (run.lately + run.dash) / 2);
+  while (e.necks.length < e.under + 3) e.necks.push(e.necks.at(-1) + ((e.necks.length - 1) % 3 === 2 ? long : short) * pace);
+}
+function thread(run, e) { // past a low place: it pays if nothing went wrong since the last one
+  if (!(run.x > e.necks[e.under])) return;
+  e.under++;
+  const { lasts, roof: r } = run.feel.events;
+  if (e.to === Infinity) {
+    if (run.time - e.on < lasts - 2) arches(run, e);
+    else e.to = e.necks.at(-1);
+  }
+  if (e.missed) { e.missed = false; return; }
+  const n = Math.min(r.most, ++e.row);
+  run.burst += r.kick * n;
+  run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + r.pace * n));
+  run.say('squeeze', n / r.most);
+  run.light();
 }
 // After the ball has moved. It can only push the ball down.
 export function press(run) {
@@ -133,21 +176,11 @@ export function press(run) {
   run.hooked = run.diving = run.breaking = false;
   run.bending = 0;
   along(lean - 0.12, Math.max(2800, run.speed * f.hitSpeed));
-  if (run.combo) e.row = 0;
+  if (run.combo) { e.row = 0; e.missed = true; }
 }
 export function hear(run, event) {
   const e = run.land.event;
-  if (!run.combo || e?.kind !== 'roof' || !e.on || e.over) return;
-  if (event === 'tumble' || event === 'scrape') e.row = 0;
-  if (event !== 'skip' && !(event === 'good' && !run.skipped)) return;
-  const { roof: r } = run.feel.events;
-  if (run.time - e.touched < r.apart) return; // hammering is not a move
-  e.touched = run.time;
-  const n = Math.min(r.most, ++e.row);
-  run.burst += r.kick * n;
-  run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + r.pace * n));
-  run.say('squeeze', n / r.most);
-  run.light();
+  if (run.combo && e?.kind === 'roof' && e.on && !e.over && (event === 'tumble' || event === 'scrape')) { e.row = 0; e.missed = true; }
 }
 
 // ---- high wind

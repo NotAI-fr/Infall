@@ -65,7 +65,7 @@ dive.title.deepest = Number(load('swing.deepest')) || Math.max(1, ...known.filte
 show.remember(known, (list) => store('swing.known.1', JSON.stringify(list)));
 
 const LANDS = { shelves: 'Gentle climbs. Good for quick skips.', steps: 'Big drops. Good for throws.', basins: 'Deep bowls. Good for low swings.' };
-const EVENTS = { roof: ['Low roof', 'Stay under it. Hitting it is a miss.'], wind: ['High wind', 'Skip up into it. Then throw down.'], collapse: ['Collapse', 'Stay low and outrun it.'] };
+const EVENTS = { roof: ['Low roof', 'Fly in the arches. Be low between them.'], wind: ['High wind', 'Skip up into it. Then throw down.'], collapse: ['Collapse', 'Stay low and outrun it.'] };
 const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;
