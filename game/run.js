@@ -138,6 +138,7 @@ export class Run {
       this.bumpedAt = this.blownAt = -9;
       events.begin(this);
     }
+    this.flung = 0; // how far beyond the usual limit it may go for a moment, after an item let go of what it stored
     this.timed = 1; // what a skip gets of all a well-timed one does, which only an item changes
     if (feel.items) items.begin(this);
   }
@@ -280,8 +281,9 @@ export class Run {
       this.vx *= k;
       this.vy *= k;
     }
-    if (f.fastest && this.speed > f.fastest) { // faster than this nobody can see what comes
-      const k = 1 - (1 - f.fastest / this.speed) * Math.min(1, 8 * dt);
+    const fastest = f.fastest * (1 + this.flung); // faster than this nobody can see what comes
+    if (f.fastest && this.speed > fastest) {
+      const k = 1 - (1 - fastest / this.speed) * Math.min(1, 8 * dt);
       this.vx *= k;
       this.vy *= k;
     }
@@ -369,13 +371,12 @@ export class Run {
   press() {
     if (this.held) return;
     this.held = true;
-    if (this.low) { // between two low skips a press only books the next one, the ball flies on as it was
+    if (this.low && (this.skid > 0 || this.armed || this.climb <= 0)) { // coming down from a low skip every press is a skip, going up it is a swing, as ever
       this.heldAt = this.time;
       if (this.skid > 0) this.skip();
       else if (!this.armed) {
-        const { bending } = this;
+        if (!this.landing(this.window.early)) items.lose(this); // too early
         this.arm();
-        this.bending = bending; // still on its way up from the last one
       }
       return;
     }
@@ -405,14 +406,14 @@ export class Run {
     if (this.skid > 0) {
       if (rested) this.skip();
     } else {
-      const spot = (rested || (promised && this.feel.near)) && this.landing(this.soonest + (promised && this.feel.near ? 0.1 : 0));
+      const spot = !this.low && (rested || (promised && this.feel.near)) && this.landing(this.soonest + (promised && this.feel.near ? 0.1 : 0));
       // On steep land a rope that can still save you comes first.
       if (spot && !(spot.steep && this.late <= 1)) this.arm();
       else {
-        const tap = this.feel.near && rested && (!this.slung || this.feel.near.loose) && this.landing(this.feel.near.tap);
+        const tap = !this.low && this.feel.near && rested && (!this.slung || this.feel.near.loose) && this.landing(this.feel.near.tap);
         if (this.feel.near) this.armed = false;
-        const { vx, vy, slung, threw, first, freeAt } = this;
-        this.before = !tap && this.feel.near?.loose && this.height < this.feel.near.idle ? { at: this.time, vx, vy, slung, threw, first, freeAt } : null;
+        const { vx, vy, slung, threw, first, freeAt, low, bendTo, bending } = this;
+        this.before = !tap && this.feel.near?.loose && this.height < this.feel.near.idle ? { at: this.time, vx, vy, slung, threw, first, freeAt, low, bendTo, bending } : null;
         this.hook();
         if (tap) { // let go at once and it was a tap
           this.early = this.time;
@@ -508,7 +509,7 @@ export class Run {
   // Seconds before and after the touch in which a hold makes a skip.
   get window() {
     const f = this.feel, share = Math.max(f.skipLeast, f.skipTight ** this.skips);
-    return { early: f.skipEarly * share, late: f.skipLate * share };
+    return { early: (this.low ? f.flat.early : f.skipEarly) * share, late: f.skipLate * share };
   }
 
   // Where the ball will touch the land if nothing is done, within some seconds.
@@ -954,6 +955,7 @@ export class Run {
         if (f.near && this.skipped) up = Math.max(up, Math.atan(this.slope(this.x)) + f.throwAngle * (this.leap ? 2.5 : 1) / DEG); // never back into the land it just left
         if (f.items && this.skipped && !this.leap) up = items.leave(this, up);
         this.bend(up);
+        if (f.items && !this.skipped) items.cash(this);
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null, f.skipAngle && this.skipped && !thrown ? Math.max(this.pace, f.skipFull) : Infinity);
         this.say(low ? 'good' : 'cut', this.edge);
@@ -988,11 +990,12 @@ export class Run {
   // A quick tap close above the land, but too early for a skip: the ball goes on as
   // if nothing had happened. Taps in a hurry are no swings, and the next one counts.
   idle() {
-    const f = this.feel, { at, vx, vy, slung, threw, first, freeAt } = this.before, t = this.time - at;
+    const f = this.feel, { at, vx, vy, slung, threw, first, freeAt, low, bendTo, bending } = this.before, t = this.time - at;
     this.held = this.hooked = this.diving = this.breaking = false;
-    Object.assign(this, { slung, threw, first, freeAt, lowest: -1, hushed: 0 });
+    Object.assign(this, { slung, threw, first, freeAt, low: low && !!f.flat, lowest: -1, hushed: 0 });
     this.bendTo = Math.atan2(vy - this.pull * (vy < 0 ? f.fallWeight : 1) * t, vx);
     this.bending = f.near.turn;
+    if (this.low && bending) Object.assign(this, { bendTo, bending }); // it had only just left the land: the hop goes on
   }
 
   // Holding on to the end: the rope throws you up, higher the faster you are.
@@ -1103,6 +1106,7 @@ export class Run {
     this.bend(Math.min(this.angle, Math.asin(Math.min(1, most / this.speed))));
     if (f.glide) this.turning = this.bending = Math.max(9, this.bending);
     this.judge(good);
+    if (f.items) items.cash(this);
   }
 
   // Turns the path towards an angle, as smoothly as the rope did.
@@ -1133,7 +1137,7 @@ export class Run {
       if (f.glance) { // already on its way up: a late hold still makes a skip
         this.x += this.dash * dt;
         this.y = Math.max(this.y + this.vy * dt, this.land.ground(this.x) + BALL);
-        if (this.skid <= 0) (f.holds && this.held ? this.ride() : this.tumble());
+        if (this.skid <= 0) (this.low ? items.lapse(this) : f.holds && this.held ? this.ride() : this.tumble());
         return;
       }
       const s = this.speed, land = Math.atan(this.slope(this.x));

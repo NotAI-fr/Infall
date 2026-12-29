@@ -299,12 +299,13 @@ export function skim(run, strength) {
 }
 // Items: one closes around the ball. And a skip of the light one, stronger with each in a row.
 export function take(run) { flare(); punch = Math.max(punch, 0.8); shake = Math.max(shake, 8); if (run.feel.space) strike(0.7); }
-export function stone(run, strength) {
-  if (strength < 1) return; // the view stays calm between them
-  punch = 0.8;
+export function cash(run, strength) { // all of it at once
+  punch = 0.8 + 0.9 * strength;
+  shake = 5 + 7 * strength;
   flare();
-  shake = 6;
+  if (run.feel.space) strike(0.4 + 0.6 * strength);
 }
+export function fizzle(run) { douse(); }
 // Events. A clean move under the roof, into the wind, out ahead of the breaking land.
 export function squeeze(run, strength) {
   scenes.lit();
@@ -648,7 +649,7 @@ const WARMS = 2400; // from this high above the land
 let ready = 0; // 1 while a tap skips, eased so it pops
 let warmth = 0; // 0 to 1, eased
 function drawShadow(run, x, y, dt, sx, sy) {
-  const up = Math.max(0, y - run.land.ground(x) - BALL), falls = !run.hooked && run.vy < 0;
+  const up = Math.max(0, y - run.land.ground(x) - BALL), falls = !run.hooked && (run.low ? run.climb : run.vy) < 0;
   const now = run.skid > 0 || (falls && up < 1600 && run.landing(run.window.early));
   ready = now ? Math.min(1, ready + dt / 0.05) : 0;
   warmth += ((falls ? Math.max(0, 1 - up / WARMS) : 0) - warmth) * (1 - Math.exp(-dt * 12));

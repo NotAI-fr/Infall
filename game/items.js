@@ -1,21 +1,25 @@
 // Items: what the ball turns into, one at a time, a new one in place of the old.
-// Each changes one move and nothing else. None has a rule of its own for how the
-// ball moves: it leaves the land another way, and from there on it flies as always.
+// Each is a bet on one move: do it well again and again and the ball stores more,
+// which gets harder each time. A swing cashes it in, a mistake loses it, and only that.
+// None has a rule of its own for how the ball flies: it leaves the land another way,
+// and from there on it flies as always.
 //
-// heavy: a throw into a skip slams and bounces back up, the higher the deeper it
-//   fell, so the next throw can follow.
-// light: skips stay low, so the next one comes sooner. Each in a row pays more, in
-//   speed that stays, and the fifth leaves as high as any skip. A press between two
-//   of them books the next, and the closer to the land it comes the more it pays.
+// light: how long do you dare to stay low. Every skip is a low one and the next comes
+//   a little sooner, down to a fixed least. Going up a hold is a swing, coming down
+//   a press is a skip, and one too early or none at all ends the chain.
+// heavy: how high do you dare to climb. A throw into a well-timed skip bounces up
+//   again, higher each time, so the next falls further and hits harder, and has to be
+//   timed closer. A miss, or any other skip, ends the climb.
 //
-// Two tries at light went wrong by moving the ball themselves near the land, with a
-// path drawn from touch to touch and a pull down at every press. See the changelog.
+// Three tries at light went wrong: twice by moving the ball near the land by rules of
+// its own, and once by making every press a skip, which left nothing to miss.
 //
 // An item lies on the land where the flight you are on comes down. Touch it and you have it.
 // The numbers of a run are changed by laying a few new ones over them, so the
 // sliders and every version without items stay as they are.
 
 export const KINDS = ['heavy', 'light'];
+const STEP = 1 / 240; // as in run.js, which needs this file first
 const LOW = 90; // how high over the land one lies
 
 // Lays what the item changes over the numbers of the game, which are in feel.js.
@@ -31,9 +35,8 @@ export function begin(run) {
   const { first, start } = run.feel.items;
   run.item = ''; // the one you have,
   run.thing = null; // and the one that lies ahead: { kind, x, y }
-  run.row = 0; // skips of light in a row, 0 to 5,
-  run.low = false; // and whether it is between two of them
-  run.clean = 0; // how well they were timed, 0 to 1
+  run.row = 0; // how much is stored: low skips, or slams, in a row,
+  run.low = false; // whether it is between two low skips
   run.bounce = 0; // how high a slam sends it
   run.itemAt = first;
   run.tookAt = -9;
@@ -44,7 +47,8 @@ export function begin(run) {
 export function age(run) {
   if (!run.combo) return; // a run that only looks ahead
   if (run.hooked || (run.height > run.feel.items.far && !run.armed)) run.low = false; // the land fell away: there is room to swing again, unless a skip is booked
-  if (run.hooked && !run.skipped) { run.row = 0; run.timed = 1; }
+  if (run.hooked && !run.skipped) run.timed = 1;
+  run.flung = Math.max(0, run.flung - STEP * run.feel.items.fades);
   const { items: f } = run.feel, up = !run.hooked && !run.held && run.skid <= 0 && run.vy > 0 && !run.opening && !run.coming;
   const { thing } = run;
   if (thing && (thing.land !== run.land || run.x > thing.x + 900)) { // passed by, or left in the land above
@@ -64,6 +68,9 @@ function lay(run) {
 function take(run) {
   const { kind } = run.thing, had = run.item;
   run.thing = null;
+  if (had) cash(run); // the old one gives up what it stored
+  run.row = 0;
+  run.low = false;
   wear(run, kind);
   run.lost = had;
   run.tookAt = run.time;
@@ -71,33 +78,57 @@ function take(run) {
   run.say('take', KINDS.indexOf(kind));
 }
 
-// A miss, or a knock from an event, ends the row.
+// A miss, or a knock from an event, loses what was stored.
 export function hear(run, event) {
-  if (['tumble', 'scrape', 'dig', 'caught', 'bump'].includes(event)) { run.row = 0; run.low = false; }
+  if (['tumble', 'scrape', 'dig', 'caught', 'bump'].includes(event)) { lose(run); run.low = false; }
+}
+export function lose(run) {
+  if (run.row > 1) run.say('fizzle', Math.min(1, run.row / 5));
+  run.row = 0;
+}
+// No press at all on a low skip: the chain is over, but the ball bounces on with its speed.
+export function lapse(run) {
+  lose(run);
+  run.low = run.held = false;
+  run.skips = run.skid = 0;
+  run.freeAt = run.time;
+  run.sure = run.time + 0.12;
+  run.bendTo = Math.atan(run.slope(run.x)) + Math.asin(Math.min(0.5, Math.sqrt(2 * run.pull * run.feel.flat.lapse) / run.speed));
+  run.bending = 9;
+}
+// A swing is through its bottom: all that was stored goes into speed.
+export function cash(run) {
+  if (!run.row || !run.combo) return;
+  const { kick, pace, over } = (run.feel.flat || run.feel.slam).cash, n = run.row - 1; // a single one is not worth it yet
+  run.row = 0;
+  if (!n) return;
+  run.burst += kick * n;
+  run.flung = over * n;
+  run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + pace * n));
+  run.say('cash', Math.min(1, n / 5));
 }
 
 // A skip begins. blow: how hard it was thrown into the land, 0 to 1.
 export function touch(run, blow) {
-  const { flat, slam } = run.feel;
+  const { flat, slam, throwSharp: [all, none] } = run.feel, { event } = run.land;
   run.low = false;
   run.timed = 1;
   run.bounce = 0;
-  if (slam && blow) {
-    run.bounce = Math.min(slam.most, Math.max(slam.least, slam.keep * (run.peak - (run.y - run.land.levelAt(run.x)))));
-    run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + slam.pace * blow));
+  if (!run.combo || run.leap) return;
+  if (slam) {
+    const off = run.armed ? run.time - run.armedAt : run.skid > 0 ? run.window.late - run.skid : 0, sharp = (none - off) / (none - all), next = Math.min(run.row, slam.rises.length - 1);
+    if (!blow || sharp < slam.sharp[next]) return lose(run);
+    run.row = next + 1;
+    run.bounce = slam.rises[next];
+    run.say('stone', run.row / slam.rises.length);
   }
-  if (!flat || run.leap || !run.combo) return;
-  const { event } = run.land;
-  if (event?.kind === 'wind' && event.on && !event.over) { run.row = 0; return; } // the tunnel is higher up than that
-  const early = run.armed ? run.time - run.armedAt : 0, [all, least, much] = flat.early;
-  const timed = run.timed = 1 - (1 - much) * Math.min(1, Math.max(0, (early - all) / (least - all)));
-  run.row %= flat.pace.length;
-  run.clean = (run.row ? run.clean : 0) + timed / flat.pace.length;
-  run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + flat.pace[run.row++] * timed));
-  run.low = run.row < flat.pace.length;
-  if (run.low) run.kick = 0; // no bursts, which the view would lurch after
-  else run.burst += flat.last * run.clean ** 2; // but one at the end, for how well the whole row was timed
-  run.say('stone', run.row / flat.pace.length);
+  if (!flat) return;
+  run.row = Math.min(flat.most, run.row + 1);
+  run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + flat.pace * run.timed));
+  run.say('stone', Math.min(1, run.row / 5));
+  if (event?.kind === 'wind' && event.on && !event.over) return; // the tunnel is higher up than that
+  run.low = true;
+  run.kick = 0; // no bursts, which the view would lurch after
 }
 
 // The angle at which a skip leaves, instead of the usual one.
@@ -108,10 +139,10 @@ export function leave(run, up) {
   if (run.bounce) return Math.max(least, lean(run.bounce, Math.sqrt((2 * run.bounce) / g) * 1.75 * run.dash));
   if (!run.low) return up;
   // Down again after so many seconds: the lowest way up that lasts as long over the land ahead, as the ball will fly it.
-  const lasts = (angle) => {
-    const dt = flat.time / 24, { topSpeed } = run;
+  const time = Math.max(flat.time[1], flat.time[0] - flat.time[2] * (run.row - 1)), lasts = (angle) => {
+    const dt = time / 24, { topSpeed } = run;
     let u = Math.cos(angle) * all, v = Math.sin(angle) * all, h = y, at = x;
-    for (let t = dt; t < flat.time - dt / 2; t += dt) {
+    for (let t = dt; t < time - dt / 2; t += dt) {
       const k = 1 - Math.max(0, 1 - topSpeed / Math.hypot(u, v)) * fade * dt;
       u *= k;
       v = v * k - g * (v < 0 || v < u * run.slope(at) ? fallWeight : 1) * dt;
