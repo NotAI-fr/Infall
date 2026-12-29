@@ -216,8 +216,6 @@ export function good(edge) { // a low swing
   ripple();
   buzz(15);
 }
-export function take(which) { play('charged', { rate: which ? 1.35 : 0.8 }); play('throw', { rate: which ? 1.3 : 0.75, gain: 0.7 }); buzz(which ? [12, 30, 12] : [70, 30, 40]); } // an item closes around the ball: heavy, light
-export function stone(strength) { play(`skim${Math.max(1, Math.round(strength * 5))}`, { gain: 0.5 + 0.4 * strength }); buzz([10 + 25 * strength]); } // a skip of the light one, a step higher each
 export function razor(edge) { play('skip1', { rate: 0.8, gain: 0.5 }); buzz([20, 15, 25 + 35 * edge]); }
 export function hook() { climb = 0; play('hook', { gain: 0.8 }); buzz(12); }
 export function hurl(wound) { play('hurl', { rate: 0.95 + 0.12 * wound, gain: 0.6 + 0.6 * wound }); buzz(20 + 35 * wound); } // letting go of a wound-up throw
@@ -257,8 +255,6 @@ export function through(hard) {
   buzz([110, 20, 60, 25, 40, 30, 25]);
 }
 export function deeper() { play('deeper'); buzz(35); }
-export function cash(strength) { play('level', { gain: 0.5 + 0.5 * strength }); buzz([30 + 50 * strength]); } // what an item stored, let go
-export function fizzle(strength) { play('miss', { rate: 1.3, gain: 0.3 + 0.3 * strength }); } // or lost
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }
 export function tumble(lost) { drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
 export function scrape() { drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }

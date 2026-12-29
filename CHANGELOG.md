@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.77.0 - 2026-12-29
+
+- Items are paused, and Heavy, Light and all their code are out of the game: they changed how it moves too much. The last version with them is commit 56dfb0e.
+- The game's code is exactly that of 0.72.0 again.
+
 ## 0.76.0 - 2026-12-29
 
 - Both items, on the items page, are now bets: do their move well again and again and the ball stores more, swing to cash it in, make a mistake and it is gone.
