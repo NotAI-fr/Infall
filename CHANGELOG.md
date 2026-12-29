@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.71.0 - 2026-12-29
+
+- Three events: once in a land at most, something happens to the world around you. A few words tell you just before, and none of them ends a run by itself.
+- Low roof: another world hangs close overhead, in arches. Be low between them. Every gap you clear kicks harder than the last, and touching the roof only costs a little speed.
+- High wind: a tunnel weaves ahead of you. Skip up into it and throw where it drops. The longer you stay in, the faster it drives you.
+- Collapse: the ground behind you falls away. Outrun it and it throws you on. If it catches you, you lose a stage of speed.
+- Your best score and settings carry over.
+
 ## 0.70.0 - 2026-12-29
 
 - On the events page, the wind tunnel looks and sounds as fast as it is. Its streaks used to drift along with you and so seemed slow. Now they tear past, faster than the land.

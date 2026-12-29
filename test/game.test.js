@@ -2,7 +2,7 @@ import { smash } from '../game/depth.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { FEEL, VERSIONS, SLIDERS, SWITCHES, numbers, tune } from '../game/feel.js';
+import { FEEL, VERSIONS, SLIDERS, SWITCHES, SHOWN, numbers, tune } from '../game/feel.js';
 import { SWING as SAVED } from '../versions/0.35.0-swing.js';
 import { COMBO as SAVED_TOO } from '../versions/0.40.0-combo.js';
 import { PLACES as SAVED_LAND } from '../versions/0.41.0-places.js';
@@ -15,6 +15,7 @@ import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { ROOF as SAVED_ROOF } from '../versions/0.66.0-roof.js';
 import { WIND as SAVED_WIND } from '../versions/0.69.0-wind.js';
+import { EVENTS as SAVED_EVENTS } from '../versions/0.71.0-events.js';
 import { middle, roofAt, room, windAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
@@ -1161,6 +1162,7 @@ for (const [name, over, seconds, print, version = 'Swing'] of [
   ['0.52.0, Endless', {}, 415, '1f619a84f42ab9c5', 'Endless'],
   ['0.58.0, Close', {}, 442, 'dd4ec4a80600cc9d', 'Close'],
   ['0.62.0, Loose', {}, 413, 'c81e06df153659c8', 'Loose'],
+  ['0.71.0, with events', {}, 384, '158831b802a6dd18', 'Events'],
   ['0.52.0, Steps', {}, 442, 'fb39bb0bf0ca15a0', 'Steps'],
   ['0.52.0, Basins', {}, 442, '252141510bd13fa7', 'Basins'],
   ['0.52.0, Deep', {}, 410, '29307a5020f3e996', 'Deep'],
@@ -1940,6 +1942,13 @@ test('loose: never letting go still costs, and drumming on the screen does not p
 
 // Events, on a page of their own
 const during = (name, seed, thumb, watch, options) => play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 30, ...options, watch: (r) => { const e = r.land.event; if (e?.on && !e.over) watch(r, e); } });
+
+test('events: the main game is the version David likes with the three events, and nothing else', () => {
+  assert.deepEqual(SHOWN, ['Events']);
+  const { events, ...rest } = numbers('Events'), { events: none, ...loose } = numbers('Loose');
+  assert.deepEqual(rest, loose);
+  assert.deepEqual(events, SAVED_EVENTS);
+});
 
 test('events: at most one in a land, never the same twice in a row, and none lands on charged ground', () => {
   for (let seed = 1; seed <= 6; seed++) {

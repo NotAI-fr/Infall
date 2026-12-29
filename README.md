@@ -78,6 +78,36 @@ Clean links also charge the ball, and light rises in the ground beneath you. Onc
 
 <br>
 
+## Then the world turns on you
+
+At most once in a land, something happens to it. A few words tell you just before.
+
+<br>
+
+### Low roof
+
+**Another world hangs close overhead.** Fly in its arches and be low between them. Every gap you clear kicks harder than the last.
+
+<img src="docs/images/event-roof.avif" width="100%" alt="A black world with a glowing edge hangs down from above, and the ball flies through the arches between it and the ground">
+
+<br>
+
+### High wind
+
+**A tunnel of wind weaves ahead.** Skip up into it, throw where it drops, and stay in. The longer you ride, the faster it drives you.
+
+<img src="docs/images/event-wind.avif" width="100%" alt="The ball races through a weaving tunnel of light with rings rushing past, from violet to blue until all colour is gone">
+
+<br>
+
+### Collapse
+
+**The ground behind you falls away.** Stay low and outrun it.
+
+<img src="docs/images/event-collapse.avif" width="100%" alt="The land cracks and drops away in pieces right behind the ball, until it reaches solid ground">
+
+<br>
+
 ## Five worlds
 
 Each one is built for a different way of moving. The lands are generated as you go, and they never run out.
