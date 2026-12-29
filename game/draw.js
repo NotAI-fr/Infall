@@ -414,12 +414,6 @@ function paint(run, x, y, dt, state, best) {
   ripple += dt;
   over += (run.over - over) * ease(run.over > over ? 6 : 3);
   burn += (run.stage - burn) * ease(run.stage > burn ? 14 : 5);
-  if (run.skims) { // a row of low skips comes far quicker than the view can jump and settle
-    hit = Math.min(hit, 0.25);
-    kick = Math.min(kick, 0.25);
-    punch = Math.min(punch, 0.25);
-    shake = Math.min(shake, 2);
-  }
   hit *= Math.exp(-dt * 5);
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);

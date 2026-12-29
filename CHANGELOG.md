@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.75.0 - 2026-12-29
+
+- Light, on the items page, is written again and much simpler. The ball flies as in the normal game, its skips just stay lower, about three quarters of a second each. A press between two of them books the next skip and never moves the ball.
+- The closer to the ground you press, the more a skip pays. Speed builds steadily instead of in bursts, and a row of five timed well ends with a big push.
+- In the wind tunnel Light's skips are as high as in the normal game, so you stay in it.
+- Heavy changes one thing only: a throw into a skip slams and bounces you back up. Everything else is as in the normal game.
+- Gone: the path drawn from touch to touch, the pull down at a press, the special end of a row, the aim into the tunnel, the held view, and the "No items" try-out with its snap.
+- The main game is the same as in 0.72.0.
+
 ## 0.74.0 - 2026-12-29
 
 - Light, on the items page, is rebuilt underneath. Low skips in a row stay, but during a row one rule alone moves the ball: clean small hops, each lower, quicker and harder than the last, and every press is the next skip. A press close to the touch pays the most.

@@ -68,7 +68,7 @@ show.remember(known, (list) => store('swing.known.1', JSON.stringify(list)));
 
 const LANDS = { shelves: 'Gentle climbs. Good for quick skips.', steps: 'Big drops. Good for throws.', basins: 'Deep bowls. Good for low swings.' };
 const EVENTS = { roof: ['Low roof', 'Fly in the arches. Be low between them.'], wind: ['High wind', 'Skip up into it. Throw where it drops.'], collapse: ['Collapse', 'Stay low and outrun it.'] };
-const ITEMS = { heavy: ['Heavy', 'Throws slam and bounce. Skips stay flat.'], light: ['Light', 'Skip five in a row. Then throw to start again.'] };
+const ITEMS = { heavy: ['Heavy', 'Throw into a skip to bounce back up.'], light: ['Light', 'Skip low, five in a row. Timing pays.'] };
 const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;

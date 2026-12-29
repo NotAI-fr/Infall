@@ -210,7 +210,7 @@ export function wake(run, x, y, dt, playing) {
   burn += (stage - burn) * ease(stage > burn ? 14 : 3);
   gust *= Math.exp(-dt * 2.6);
   sputter *= Math.exp(-dt * 1.6);
-  heading = Math.atan2((run.sink || 0) - run.vy, run.dash);
+  heading = Math.atan2(-run.vy, run.dash);
   tilt += (heading * 0.6 - tilt) * ease(6);
   if (!playing) return;
   turned += dt * (7 + 8 * clamp(run.pace) + 7 * burn);
