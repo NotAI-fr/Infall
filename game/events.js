@@ -247,6 +247,17 @@ function settle(run, e, w) {
   Object.assign(next.goal, { from: x, to: x + long, tall, top });
   for (const b of all.slice(n + 2)) { b.goal.from += moved; b.goal.to += moved; }
 }
+// How high a skip here has to rise to fly up into the tunnel, seen from the land. 0 where there is none.
+export function climbTo(run) {
+  const { land, x, feel: { events: f } } = run, e = land.event;
+  if (e?.kind !== 'wind' || !e.on || e.over) return 0;
+  for (let rise = 200; rise < f.wind.tallest; rise += 100) { // the first one whose top is well inside
+    const top = x + Math.sqrt((2 * rise) / run.pull) * run.dash;
+    if (top > e.to) return 0;
+    if (land.levelAt(top) + rise > middle(run, top) - 0.35 * f.wind.wide) return rise;
+  }
+  return f.wind.tallest;
+}
 export const bendAt = (e, x) => { let n = e.bends.length - 1; while (n > 0 && x < e.bends[n].from) n--; return e.bends[n]; };
 export function middle(run, x) { // the height of its middle
   const { land, feel: { events: { wind: w } } } = run, b = bendAt(land.event, x), q = clamp((x - b.from) / (b.to - b.from)), low = even(land, x) + w.low;

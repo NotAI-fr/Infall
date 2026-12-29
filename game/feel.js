@@ -216,6 +216,7 @@ export const FEEL = {
   items: null, // items.js: kinds: which ones there are. first, every, missed: seconds until one lies ahead, at first, after you took one, and after you passed one by. ahead: seconds before you get there, at least. reach: how near counts as touching it
   slam: null, // what an item changes. slam: a throw into a skip bounces up again, by this share of its fall. skim: every skip in a row rises less and pays more, up to the last
   skim: null,
+  snap: null, // a press on a low flight brings the ball down to the land at once, for a skip. below: how high such a flight may go. rest, fall: it takes this many seconds, and one more for so much height. turn: degrees its path turns in a step, at most. full, none: pressed this many seconds before the touch it pays all of what a skip in a row does, or only least of it
   dull: false, // quick skips are nothing special for the combo
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
   spot: false, // plain.js: the shadow of the ball lies where it will land
@@ -374,11 +375,14 @@ VERSIONS.Events = { ...VERSIONS.Loose, events: {
   collapse: { lag: 0.27, slow: 0.82, fast: 1, holds: 1.1, kick: 1800, pace: 0.3 },
 } };
 for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
-// Events with items. heavy and light: the numbers each lays over those of the game; gravity is a multiple.
-VERSIONS.Items = { ...VERSIONS.Events, items: {
+// Events where a press low over the land always skips, for the page of the items.
+VERSIONS.Snap = { ...VERSIONS.Events, snap: { below: 350, rest: 0.05, fall: 5000, turn: 3, full: 0.2, none: 0.5, least: 0.2 } };
+// Snap with items. heavy and light: the numbers each lays over those of the game; gravity is a multiple.
+VERSIONS.Items = { ...VERSIONS.Snap, items: {
   kinds: ['heavy', 'light'], first: 3.5, every: 16, missed: 1.5, ahead: 0.8, reach: 420,
   heavy: { gravity: 1.3, cutAngle: 24, rises: [1000, 300], skipKick: 200, skipSurge: 100, skipPace: 0.03, dull: true, throwFall: [500, 1500], throwKick: 2100, throwBoost: 0.3, slam: { keep: 0.8, least: 450, most: 1000, pace: 0.13 } },
-  light: { throwFall: [1e9, 2e9], throwKick: 0, skipKick: 300, skim: { rise: [460, 330, 230, 160, 900], kick: [200, 400, 650, 950, 1700], pace: [0.02, 0.04, 0.07, 0.1, 0.18] } },
+  light: { snap: { ...VERSIONS.Snap.snap, below: 750 }, // its rows fly higher than that, and it swings after the last skip of one
+    throwFall: [1e9, 2e9], throwKick: 0, skipKick: 300, skim: { rise: [460, 330, 230, 160, 900], kick: [200, 400, 650, 950, 1700], pace: [0.02, 0.04, 0.07, 0.1, 0.18] } },
 } };
 for (const [name, start] of [['Heavy', 'heavy'], ['Light', 'light']]) VERSIONS[name] = { ...VERSIONS.Items, items: { ...VERSIONS.Items.items, kinds: [start], first: 1 } }; // only that one, from the first seconds on
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
@@ -390,7 +394,7 @@ for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singula
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Events']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Items: 'Both', Heavy: 'Heavy', Light: 'Light', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Items: 'Both', Heavy: 'Heavy', Light: 'Light', Snap: 'No items', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

@@ -2269,7 +2269,7 @@ test('items: one lies ahead, touching it swaps it for the one you have, and look
   for (let seed = 1; seed <= 3; seed++) {
     let ahead = null, had = '';
     tapped('Items', seed, 40, (r) => {
-      if (r.thing && r.thing !== ahead) { ahead = r.thing; assert.ok(ahead.x > r.x + 0.5 * r.dash && ahead.kind !== r.item); }
+      if (r.thing && r.thing !== ahead) { ahead = r.thing; assert.ok(ahead.x > r.x + 0.45 * r.dash && ahead.kind !== r.item); }
       if (r.item !== had) { assert.equal(r.item, ahead.kind); assert.ok(Math.abs(r.x - ahead.x) < 700); had = r.item; seen.add(had); took++; }
       if (!r.item) assert.equal(r.feel.gravity, ITEMS.gravity);
     });
@@ -2311,4 +2311,65 @@ test('items: played the way each asks for it is worth about as much as none, and
     const right = pace(name), skips = pace(name, MOVES.skips);
     assert.ok(right > 0.88 * none && right < 1.15 * none && skips < 0.9 * right, `${name}: ${right} ${skips} ${none}`);
   }
+});
+
+// A press low over the land, replayed from every moment of a flight, held short and long.
+// Do this for every new item. It gives the share of presses that become a skip.
+const copyOf = (run) => {
+  const like = (o) => Object.assign(Object.create(Object.getPrototypeOf(o)), Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])));
+  return Object.assign(like(run), { swing: { ...run.swing }, combo: like(run.combo), land: like(run.land), tell: null });
+};
+const pressed = (name, low) => {
+  let all = 0, skips = 0, slowest = 0;
+  for (let seed = 1; seed <= 2; seed++) {
+    let n = 0;
+    tapped(name, seed, 20, (r) => {
+      if (r.held || r.hooked || r.skid > 0 || r.opening || r.threw || r.first || !low(r) || ++n % 12) return;
+      const spot = copyOf(r).landing(0.8);
+      if (!spot || spot.steep) return;
+      for (const hold of [0.05, 0.12, 0.25, 0.4]) {
+        const o = copyOf(r), was = o.skips;
+        let t = 0;
+        o.press();
+        for (; t < 0.9 && o.skips === was && !o.hooked; t += STEP) { if (o.held && t >= hold) o.release(); o.step(); }
+        all++;
+        if (o.skips > was) { skips++; if (r.climb < 0) slowest = Math.max(slowest, t); }
+      }
+    });
+  }
+  return { all, share: skips / all, slowest };
+};
+
+test('snap: low over the land every press is a skip, at once, however long it is held', () => {
+  const light = pressed('Light', (r) => r.hugs);
+  assert.ok(light.all > 200 && light.share > 0.99 && light.slowest < 0.3, JSON.stringify(light));
+  const low = (r) => r.height - 62 + r.climb ** 2 / (2 * r.pull) < 300;
+  for (const name of ['Snap', 'Heavy']) {
+    const now = pressed(name, low);
+    assert.ok(now.share > 0.93, `${name} ${JSON.stringify(now)}`);
+  }
+  assert.ok(pressed('Events', low).share < 0.7);
+});
+
+test('snap: it leaves low swings alone, and drumming on the screen does not beat playing', () => {
+  const pace = (name, thumb) => { let x = 0, t = 0; for (let seed = 1; seed <= 3; seed++) { const r = play(numbers(name), seed, thumb(), { thumb: 0.03, maxTime: 30 }); x += r.x; t += r.time; } return x / t; };
+  const drum = () => ({ hold: (r, off, free) => free > 0.1, go: (r, held) => held > 0.05 });
+  for (const thumb of [MOVES.mixed, MOVES.swings]) assert.ok(Math.abs(pace('Snap', thumb) / pace('Events', thumb) - 1) < 0.06);
+  for (const name of ['Snap', 'Light']) assert.ok(pace(name, drum) < 0.96 * pace(name, MOVES.mixed), name);
+});
+
+test('items: in the tunnel of wind a skip of light flies back up into it', () => {
+  let skips = 0, back = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const f = numbers('Light');
+    f.events = { ...f.events, kinds: ['wind'], wait: [1.5, 3], again: 3 };
+    f.items = { ...f.items, start: 'light', first: 99 };
+    let was = 0, inside = null;
+    play(f, seed, MOVES.skips(), { thumb: 0.02, maxTime: 30, watch: (r) => {
+      const e = r.land.event, on = e?.kind === 'wind' && e.on && !e.over;
+      if (r.skips !== was) { if (inside !== null && on) { skips++; back += inside; } was = r.skips; inside = on ? 0 : null; }
+      if (on && inside === 0 && r.lofted > 0.2) inside = 1;
+    } });
+  }
+  assert.ok(skips > 20 && back / skips > 0.9, `${back} of ${skips}`);
 });

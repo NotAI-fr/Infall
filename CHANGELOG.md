@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.74.0 - 2026-12-29
+
+- On the items page, a press low over the ground is always a skip. The ball snaps straight down to the land and skips, where a rope used to make it hang and turn into a swing. Swings and throws take a higher flight, as before.
+- With Light that holds for a whole row of skips. A press close to the touch pays the most, a very early one still skips but pays little.
+- In the wind tunnel, a skip with an item takes you back up into the tunnel.
+- The same page has the normal game with and without the snap, to compare.
+- The main game is the same as in 0.72.0.
+
 ## 0.73.0 - 2026-12-29
 
 - Items, on a page of their own: Heavy and Light. One lies on the land where you are about to come down. Touch it and the ball becomes it, until you take the other one.
