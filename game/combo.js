@@ -11,7 +11,7 @@ const AGAIN = { swing: 0.3, skip: 0.1, throw: 0.5 }; // the same move once more,
 const BACK = 0.5; // going back and forth between two moves
 const QUICK = [0.7, 1.15]; // seconds between two touches that count as quickest, and as not quick at all
 
-const MISSES = ['tumble', 'scrape', 'crash', 'bump'];
+const MISSES = ['tumble', 'scrape', 'crash'];
 const share = (v) => Math.min(1, Math.max(0, v));
 
 // hard: how well a throw or swing was done. Every hit counts for something, and speed adds a little.

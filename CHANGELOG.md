@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.66.0 - 2026-12-29
+
+- On the events page, hitting the low roof is no miss any more. You slide on along it and keep your speed, your combo and your colour. It costs a little pace and the growing kick, once per arch at most.
+- Nothing ends a run under the low roof. Missing the ground there costs speed as always.
+- The first low places have more room and get tighter from there. What they pay is a little smaller, now that a hit costs so little.
+- High wind, Collapse and the main game are the same as in 0.64.0.
+
 ## 0.65.0 - 2026-12-29
 
 - On the events page, the low roof hangs in arches now. A short arch fits a swing, a tall one a skip with a throw back down. Every low place you get under without a miss kicks harder than the last, and they hang a little lower as it goes on. Hitting the roof is still a miss.

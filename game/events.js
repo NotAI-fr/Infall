@@ -5,7 +5,8 @@
 // roof: another world hangs overhead in arches. Where two of them meet it hangs
 //   low, so be low there: a short arch fits one swing, a tall one a skip with a
 //   throw back down. Every low place you get under kicks harder than the last.
-//   Touching the roof costs what a miss costs.
+//   Touching the roof ends that row and costs a little pace, never a stage: it is
+//   no miss, you slide along under it and play on.
 // wind: a stream of light high above. Rise into it and it throws you up and
 //   carries you on, faster than you could go up there. It never slows a fall, so
 //   the height is there to be thrown away again.
@@ -69,7 +70,10 @@ export function age(run, dt) {
     run.say('omenOn', KINDS.indexOf(e.kind) / 2);
   }
   if (e.on && e.kind === 'collapse') chase(run, e, dt);
-  if (e.on && e.kind === 'roof') thread(run, e);
+  if (e.on && !e.over && e.kind === 'roof') {
+    run.bare = false; // a miss costs what it always costs, but two in a row in here do not end the run
+    thread(run, e);
+  }
   if (e.on && !e.over && x > e.to) {
     e.over = true;
     land.only = null;
@@ -167,17 +171,19 @@ export function press(run) {
   const along = (angle, s) => { run.vx = Math.cos(angle) * s; run.vy = Math.sin(angle) * s; run.swing.angle = angle; };
   if (now <= lean) return;
   run.sure = run.time + 0.02; // it turns at once, as at any touch
-  // The way in only leads you down, and so does the roof right after a hit.
-  if (x < e.from || x > e.to || run.time - run.bumpedAt < 0.5) return along(lean - 0.02, run.speed);
+  // It slides on along the roof and keeps its speed, and so does a swing. The way in only leads
+  // you down, and one arch charges you once, however long you lean on it.
+  along(lean - 0.03, run.speed);
+  if (!run.combo || x < e.from || x > e.to || e.bumped === e.under) return;
+  e.bumped = e.under;
   run.bumpedAt = run.time;
   run.say('bump', Math.min(1, run.pace / f.mostPace));
-  run.pace *= f.tumbleKeeps;
-  run.bare = false; // the land right below must not end the run for it
-  run.hooked = run.diving = run.breaking = false;
-  run.bending = 0;
-  along(lean - 0.12, Math.max(2800, run.speed * f.hitSpeed));
-  if (run.combo) { e.row = 0; e.missed = true; }
+  run.pace = Math.max(run.pace - f.events.roof.cost, Math.min(run.pace, run.stage ? run.lights(run.stage - 1) - f.fireHold + 0.02 : 0));
+  run.first = true; // it comes down sooner than you meant: a tap may be as early as on land you have not seen yet
+  e.row = 0;
+  e.missed = true;
 }
+
 export function hear(run, event) {
   const e = run.land.event;
   if (run.combo && e?.kind === 'roof' && e.on && !e.over && (event === 'tumble' || event === 'scrape')) { e.row = 0; e.missed = true; }

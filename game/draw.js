@@ -303,11 +303,9 @@ export function gust(run, much) { punch = Math.max(punch, 1 + 0.6 * much); shake
 function solid(run) { punch = 1.8; shake = 12; flare(); strike(1); }
 export { solid as clear };
 export function bump(run, lost) { // against the roof: light sprays down off it
-  shake = 15;
-  punch = 0;
+  shake = 9;
   scenes.lit();
   for (let i = 0; i < 24; i++) throwBit(run.x, run.y + BALL, run.vx * (0.4 + 0.9 * Math.random()), -500 - 1800 * Math.random(), i % 4 > 0);
-  goOut(0.5 + 0.5 * lost);
 }
 export function caught(run) {
   shake = 18;
