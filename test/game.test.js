@@ -13,6 +13,7 @@ import { CHARGED as SAVED_CHARGED } from '../versions/0.49.2-charged.js';
 import { CLOSE as SAVED_CLOSE } from '../versions/0.58.0-close.js';
 import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
+import { ROOF as SAVED_ROOF } from '../versions/0.66.0-roof.js';
 import { roofAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
@@ -1998,22 +1999,56 @@ test('low roof: there is always room at the low places, arches between them, and
   assert.ok(paid(MOVES.mixed) > 1.15 * paid(MOVES.skips));
 });
 
-test('high wind: it lifts a ball that rises and carries it on, and never holds up one that falls', () => {
-  const at = (vy) => { // one second from the same place, with the wind and without
+test('low roof: David likes it, so it keeps its numbers and plays as it did', () => {
+  assert.deepEqual(numbers('Roof').events.roof, SAVED_ROOF);
+  const paths = [1, 2, 3].map((seed) => Math.round(play(numbers('Roof'), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 25 }).x));
+  assert.deepEqual(paths, [217209, 194812, 213320]);
+});
+
+test('high wind: it lifts a ball that rises and carries it on, never holds up one that falls, and nothing in it jerks', () => {
+  const at = (vy) => { // the same flight, with the wind and without
     const go = (on) => {
       const r = new Run(numbers('Wind'), 3), x = 40000;
       Object.assign(r, { opening: false, x, y: r.land.levelAt(x) + 1300, vx: 5000, vy, eventAt: Infinity });
       if (on) r.land.event = { kind: 'wind', from: x - 20000, to: x + 60000, pace: 6000, told: true, on: 1 };
       r.combo = null;
-      const y = [r.y, r.y];
-      for (let i = 0; i < 0.25 / STEP; i++) { r.step(); y[0] = Math.max(y[0], r.y); }
-      return { top: y[0], fell: r.vy, x: r.x };
+      let top = r.y, jumps = 0, last = null;
+      for (let i = 0; i < 0.5 / STEP; i++) {
+        const was = r.vy;
+        r.step();
+        const pull = (r.vy - was) / STEP;
+        if (last !== null && Math.abs(pull - last) > 400) jumps++;
+        last = pull;
+        top = Math.max(top, r.y);
+      }
+      return { top, fell: r.vy, x: r.x, jumps };
     };
     return [go(true), go(false)];
   };
   const [up, still] = at(1400), [down, plain] = at(-800);
-  assert.ok(up.top > still.top + 100 && up.x > still.x + 200);
-  assert.ok(down.fell < 0.9 * plain.fell, 'a fall is about as heavy as ever');
+  assert.ok(up.top > still.top + 100 && up.x > still.x + 200, `${up.top - still.top} ${up.x - still.x}`);
+  assert.ok(down.fell < 0.85 * plain.fell, `a fall is about as heavy as ever: ${down.fell} ${plain.fell}`);
+  assert.ok(up.jumps <= 1, `gravity changes once, at the top: ${up.jumps}`);
+});
+
+test('high wind: a ride stores speed, a throw spends it, and too long a ride loses it until the next touch', () => {
+  const ride = (after) => { // up in the stream, with a throw after so many seconds of it
+    const r = new Run(numbers('Wind'), 3), x = 40000, told = [];
+    r.land.build(x + 60000);
+    Object.assign(r, { opening: false, x, y: r.land.levelAt(x) + 1500, vx: 5000, vy: 1800, eventAt: Infinity });
+    const e = r.land.event = { kind: 'wind', from: x - 20000, to: x + 90000, pace: 6000, told: true, on: 1 };
+    r.tell = (event, v) => told.push([event, v]);
+    let fastest = 0;
+    until(r, () => (e.ride || 0) >= after || e.spent);
+    r.press();
+    until(r, () => { fastest = Math.max(fastest, r.speed); return !r.diving; });
+    return { fastest, cash: told.find((v) => v[0] === 'cash')?.[1] || 0, spilt: told.some((v) => v[0] === 'spill'), e };
+  };
+  const { winds, holds } = numbers('Wind').events.wind, short = ride(0.4 * winds), full = ride(winds + 0.05), late = ride(winds + holds + 0.1);
+  assert.ok(full.cash > 0.99 && short.cash > 0 && short.cash < 0.3, `${short.cash} ${full.cash}`);
+  assert.ok(late.spilt && !late.cash && !late.e.wound && !full.spilt);
+  assert.ok(full.fastest > 1.2 * late.fastest, `${full.fastest} ${late.fastest}`);
+  for (let seed = 1; seed <= 4; seed++) during('Wind', seed, MOVES.mixed(), (r, e) => { if (r.height < 100) assert.ok(!e.wound, 'nothing is stored on the ground'); });
 });
 
 test('collapse: a miss lets it catch you, which costs a stage and not the run, and reaching solid land pays', () => {

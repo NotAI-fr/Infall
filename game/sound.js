@@ -268,7 +268,10 @@ export function ignite(level) { // speed breaks through to the next stage
 export function omen(which) { play('charged', { rate: which ? 0.8 : 0.67, gain: 0.7 }); buzz([15, 60, 25]); } // one is on its way
 export function omenOn(which) { if (which === 1) { play('smash', { rate: 0.5, gain: 0.7 }); buzz([60, 30, 40, 30, 25]); } }
 export function squeeze(strength) { play(`skim${Math.min(5, Math.max(1, Math.round(strength * 5)))}`, { gain: 0.7 + 0.4 * strength }); buzz([15, 20, 15 + 20 * strength]); }
-export function gust(much) { play('pass3', { rate: 0.7, gain: 1.1 * much }); play('hurl', { rate: 0.7, gain: 0.6 * much }); buzz([10, 10, 20, 10, 30]); }
+export function gust() { play('pass3', { rate: 0.7, gain: 0.8 }); buzz([10, 10, 20]); }
+export function gather(much) { play(`skim${[1, 3, 5][Math.round(much * 3) - 1] ?? 1}`, { rate: 0.8, gain: 0.45 + 0.35 * much }); buzz([10 + 25 * much]); } // the wind winds itself round the ball, a step higher each time
+export function spill() { play('loss', { gain: 0.5 }); buzz([30]); } // and is gone
+export function cash(much) { play('hurl', { rate: 1.15, gain: 0.6 + 0.6 * much }); play('throw', { gain: 0.9 * much }); buzz([20, 10, 40 + 60 * much]); }
 export function bump(lost) { play('miss', { rate: 1.7, gain: 0.35 + 0.15 * lost }); buzz([35]); } // a knock, no miss
 export function caught() { drain(0.6); play('smash', { rate: 0.8, gain: 0.8 }); buzz([100, 20, 60, 20, 40]); }
 export function clear() { play('level', { gain: 0.9 }); play('throw', { gain: 0.8 }); ripple(); buzz([40, 20, 100]); }

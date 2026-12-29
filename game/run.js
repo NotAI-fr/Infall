@@ -150,7 +150,8 @@ export class Run {
   strideAt(x, y) {
     const [most, least, fall] = this.feel.swoop;
     const stride = least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
-    return this.feel.events ? stride + this.feel.events.wind.carry * events.windAt(this, x, y) : stride;
+    if (!this.feel.events) return stride;
+    return stride + events.windAt(this, x, y) * Math.max(0, this.feel.events.wind.carry - stride); // the wind carries you over as much land as down low
   }
   // How close the chaser is: 0 out of sight, 1 at your heels.
   get danger() { return this.feel.events ? events.near(this) : this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }

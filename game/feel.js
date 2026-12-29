@@ -366,7 +366,7 @@ VERSIONS.Loose = { ...VERSIONS.Close, near: { ...VERSIONS.Close.near, loose: 0.1
 VERSIONS.Events = { ...VERSIONS.Loose, events: {
   kinds: ['roof', 'wind', 'collapse'], wait: [5, 11], latest: 28, lasts: 13, least: 4500, shows: 2.2,
   roof: { low: [1250, 700], arch: 1000, high: 2000, round: 1.4, short: 1.05, long: 1.5, tall: 4500, kick: 180, pace: 0.03, most: 5, cost: 0.06 },
-  wind: { from: 700, soft: 300, top: 2700, lift: 7000, push: 2000, most: 8200, carry: 0.35 },
+  wind: { from: 650, soft: 600, top: 2700, lift: 6500, flow: 1.2, push: 3, most: 8200, carry: 1.25, winds: 0.9, holds: 0.6, kick: 5000, pays: 0.5 },
   collapse: { lag: 0.27, slow: 0.82, fast: 1, holds: 1.1, kick: 1800, pace: 0.3 },
 } };
 for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
