@@ -167,7 +167,7 @@ export function live(r) { // every frame of a run
   const low = share(1 - r.height / 450), stage = (r.stage || 0) / 3, w = gainOf('wind') * (t < late ? 0.12 : 1);
   const pull = r.held && r.hooked ? 0.4 + 0.6 * quick : 0, soon = r.vy < 0 ? r.height / -r.vy : 9, fall = pull ? 0 : share((-r.vy - 1400) / 2800);
   // In the tunnel the wind is all around you, louder and higher the longer you ride. Out of it, it is gone at once.
-  const e = r.land.event, ride = e?.kind === 'wind' && !e.over ? r.lofted * (0.35 + 0.65 * e.flow) : 0;
+  const e = r.land?.event, ride = e?.kind === 'wind' && !e.over ? r.lofted * (0.35 + 0.65 * e.flow) : 0;
   set('air', w * (0.4 + 0.8 * quick + 0.25 * fall + 0.5 * ride), 1500 + 5500 * quick ** 1.3 + 3000 * fall + 4000 * ride, 0.75 + 0.5 * quick + 0.3 * fall + 0.35 * ride, 0.07);
   set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage + 2 * strain + 0.5 * ride), 2500 + 9000 * quick + 5000 * strain + 3000 * ride, 0.8 + 0.45 * quick + 0.7 * strain + 0.3 * ride, 0.05);
   if (t < late || t < gone) { next = Math.max(late, gone); return; } // only air
