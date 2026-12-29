@@ -54,7 +54,7 @@ export class Combo {
     }
     if (event === 'skip') {
       const blow = share(run.kick - 1), move = blow > 0 ? 'throw' : 'skip';
-      const quick = run.feel?.dull ? 0 : share((QUICK[1] - (run.time - this.touched)) / (QUICK[1] - QUICK[0]));
+      const quick = share((QUICK[1] - (run.time - this.touched)) / (QUICK[1] - QUICK[0]));
       this.quick = quick > 0 ? this.quick + quick : 0;
       this.touched = run.time;
       this.force = force(run, blow);
