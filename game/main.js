@@ -68,6 +68,7 @@ show.remember(known, (list) => store('swing.known.1', JSON.stringify(list)));
 
 const LANDS = { shelves: 'Gentle climbs. Good for quick skips.', steps: 'Big drops. Good for throws.', basins: 'Deep bowls. Good for low swings.' };
 const EVENTS = { roof: ['Low roof', 'Fly in the arches. Be low between them.'], wind: ['High wind', 'Skip up into it. Throw where it drops.'], collapse: ['Collapse', 'Stay low and outrun it.'] };
+const ITEMS = { heavy: ['Heavy', 'Throws slam and bounce. Skips stay flat.'], light: ['Light', 'Skip five in a row. Then throw to start again.'] };
 const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));
   run.tell = heard;
@@ -167,6 +168,7 @@ function heard(event, strength, heardOf) { // heardOf: what it did to the combo
   if (event === 'smash' && !feel.space) slow = 0.12; // in space show.js says how time runs
   const { combo } = run;
   if (event === 'omen') { const { kind } = run.land.event, [title, line] = EVENTS[kind]; show.say({ id: kind === 'wind' ? 'event ride' : `event ${kind}`, title, line, icon: kind }); }
+  if (event === 'take') { const [title, line] = ITEMS[run.item]; show.say({ id: `item ${run.item}`, once: true, title, line, icon: run.item }); }
   if (event === 'charged') show.say({ id: 'charged', once: true, title: 'Break through', line: 'Hold from high up. Don’t let go.', icon: 'through' });
   if (event === 'ignite' && run.stage === 4) show.say({ id: 'awake', once: true, title: 'Awake', line: 'The fastest you can be. A miss ends it.', icon: 'awake' });
   if (event === 'good') {
