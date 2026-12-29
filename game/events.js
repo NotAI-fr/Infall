@@ -116,6 +116,8 @@ function chase(run, e, dt) {
   run.pace = run.stage ? run.lights(run.stage - 1) - run.feel.fireHold - 0.01 : run.pace / 2;
   run.hooked = run.diving = run.breaking = run.armed = run.bare = false;
   run.skid = 0;
+  run.hop = null;
+  run.skims = false;
   const now = Math.atan2(run.vy, run.vx), s = Math.max(run.speed, 0.6 * run.topSpeed);
   run.vx = Math.cos(now) * s;
   run.vy = Math.sin(now) * s;
@@ -180,6 +182,8 @@ export function press(run) {
   if (run.y + BALL <= roof) return;
   const e = run.land.event, f = run.feel, { x } = run, lean = Math.atan((roofAt(run, x + 60) - roof) / 60 * run.stride), now = Math.atan2(run.vy, run.vx);
   run.y = roof - BALL;
+  run.hop = null;
+  run.skims = false;
   const along = (angle, s) => { run.vx = Math.cos(angle) * s; run.vy = Math.sin(angle) * s; run.swing.angle = angle; };
   if (now <= lean) return;
   run.sure = run.time + 0.02; // it turns at once, as at any touch
@@ -246,6 +250,17 @@ function settle(run, e, w) {
   all[n].goal.to = x;
   Object.assign(next.goal, { from: x, to: x + long, tall, top });
   for (const b of all.slice(n + 2)) { b.goal.from += moved; b.goal.to += moved; }
+}
+// How high a skip here has to rise to fly up into the tunnel, seen from the land. 0 where there is none.
+export function climbTo(run) {
+  const { land, x, feel: { events: f } } = run, e = land.event;
+  if (e?.kind !== 'wind' || !e.on || e.over) return 0;
+  for (let rise = 200; rise < f.wind.tallest; rise += 100) { // the first one whose top is well inside
+    const top = x + Math.sqrt((2 * rise) / run.pull) * run.dash;
+    if (top > e.to) return 0;
+    if (land.levelAt(top) + rise > middle(run, top) - 0.35 * f.wind.wide) return rise;
+  }
+  return f.wind.tallest;
 }
 export const bendAt = (e, x) => { let n = e.bends.length - 1; while (n > 0 && x < e.bends[n].from) n--; return e.bends[n]; };
 export function middle(run, x) { // the height of its middle

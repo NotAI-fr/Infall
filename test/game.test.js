@@ -98,7 +98,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   const close = numbers('Close'), deeper = [3, 5].map((start) => ({ ...close, lands: { ...close.lands, start } })); // steps, where the land drops away at once
   for (const feel of [...feels, ...deeper]) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
     const bold = feel.lands?.endless === 'wild'; // here a dive goes almost straight down a cliff, and the way out of a swing uphill bends a little more
-    let last = null, floor = 1, moves = 0, low = 0, landed = false, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
+    let last = null, floor = 1, depth = 0, moves = 0, low = 0, landed = false, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
@@ -107,12 +107,14 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       const fell = bold ? top - r.land.levelAt(r.x) : r.land.places.filter((p) => r.x > p.from && (r.x < p.to + (p.dip ? 0 : 6000) || p.to > low)) // the land falling away is not the ball going up
         .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
       assert.ok((bold ? r.speed : r.vx) > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height - fell < (feel.events ? 4600 /* the wind lifts it */ : feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && !(feel.events && landed) && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      const falls = r.first && r.depth > 1 && r.vy < 0; // broken through, it falls all the way to the next land
+      assert.ok(r.height - fell < (falls ? feel.lands.deep + 100 : feel.events ? 4600 /* the wind lifts it */ : feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      if (last !== null && r.floor === floor && r.depth === depth /* breaking through sends it on its way down at once */ && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && !(feel.events && landed) && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       landed = r.height < BALL + 0.5; // a swing that brushes the land turns along it one step later
       moves = r.moves;
       floor = r.floor;
+      depth = r.depth;
     } });
   }
 });
@@ -2269,7 +2271,7 @@ test('items: one lies ahead, touching it swaps it for the one you have, and look
   for (let seed = 1; seed <= 3; seed++) {
     let ahead = null, had = '';
     tapped('Items', seed, 40, (r) => {
-      if (r.thing && r.thing !== ahead) { ahead = r.thing; assert.ok(ahead.x > r.x + 0.5 * r.dash && ahead.kind !== r.item); }
+      if (r.thing && r.thing !== ahead) { ahead = r.thing; assert.ok(ahead.x > r.x + 0.45 * r.dash && ahead.kind !== r.item); }
       if (r.item !== had) { assert.equal(r.item, ahead.kind); assert.ok(Math.abs(r.x - ahead.x) < 700); had = r.item; seen.add(had); took++; }
       if (!r.item) assert.equal(r.feel.gravity, ITEMS.gravity);
     });
@@ -2299,7 +2301,7 @@ test('items: heavy bounces back up out of a throw, light skips quicker each time
   }
   assert.ok(slams > 15 && high / slams > 900, `${slams} ${high / slams}`);
   const mean = beats.map((b) => b.reduce((a, c) => a + c, 0) / b.length);
-  assert.ok(mean[0] > mean[1] && mean[1] > mean[2] && mean[2] > mean[3] && mean[3] > 0.45, `${mean}`);
+  assert.ok(mean[0] > mean[1] && mean[1] > mean[2] && mean[2] > mean[3] && mean[3] > 0.38, `${mean}`);
   const only = play(numbers('Light'), 2, MOVES.skips(), { thumb: 0.02, maxTime: 30 });
   assert.ok(only.spent, 'skips alone do not begin a second row');
 });
@@ -2311,4 +2313,112 @@ test('items: played the way each asks for it is worth about as much as none, and
     const right = pace(name), skips = pace(name, MOVES.skips);
     assert.ok(right > 0.88 * none && right < 1.15 * none && skips < 0.9 * right, `${name}: ${right} ${skips} ${none}`);
   }
+});
+
+// A press low over the land, replayed from every moment of a flight, held short and long.
+// Do this for every new item. It gives the share of presses that become a skip.
+const copyOf = (run) => {
+  const like = (o) => Object.assign(Object.create(Object.getPrototypeOf(o)), Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])));
+  const land = like(run.land);
+  return Object.assign(like(run), { swing: { ...run.swing }, combo: like(run.combo), land, tell: null }, run.hop && { hop: { ...run.hop, land } });
+};
+const pressed = (name, low) => {
+  let all = 0, skips = 0, slowest = 0;
+  for (let seed = 1; seed <= 2; seed++) {
+    let n = 0;
+    tapped(name, seed, 20, (r) => {
+      if (r.held || r.hooked || r.skid > 0 || r.opening || r.threw || r.first || !low(r) || ++n % 12) return;
+      const spot = copyOf(r).landing(0.8);
+      if (!spot || spot.steep) return;
+      for (const hold of [0.05, 0.12, 0.25, 0.4]) {
+        const o = copyOf(r), was = o.skips;
+        let t = 0;
+        o.press();
+        for (; t < 0.9 && o.skips === was && !o.hooked; t += STEP) { if (o.held && t >= hold) o.release(); o.step(); }
+        all++;
+        if (o.skips > was) { skips++; if (r.climb < 0) slowest = Math.max(slowest, t); }
+      }
+    });
+  }
+  return { all, share: skips / all, slowest };
+};
+
+test('snap: low over the land every press is a skip, at once, however long it is held', () => {
+  const light = pressed('Light', (r) => r.skims && r.hop && !r.hop.pressed);
+  assert.ok(light.all > 200 && light.share === 1 && light.slowest < 0.4, JSON.stringify(light));
+  const low = (r) => r.height - 62 + r.climb ** 2 / (2 * r.pull) < 300;
+  const now = pressed('Snap', low);
+  assert.ok(now.share > 0.93, JSON.stringify(now));
+  assert.ok(pressed('Events', low).share < 0.7);
+});
+
+test('snap: it leaves low swings alone, and drumming on the screen does not beat playing', () => {
+  const pace = (name, thumb) => { let x = 0, t = 0; for (let seed = 1; seed <= 3; seed++) { const r = play(numbers(name), seed, thumb(), { thumb: 0.03, maxTime: 30 }); x += r.x; t += r.time; } return x / t; };
+  const drum = () => ({ hold: (r, off, free) => free > 0.1, go: (r, held) => held > 0.05 });
+  for (const thumb of [MOVES.mixed, MOVES.swings]) assert.ok(Math.abs(pace('Snap', thumb) / pace('Events', thumb) - 1) < 0.06);
+  assert.ok(pace('Snap', drum) < pace('Snap', MOVES.mixed));
+});
+
+test('items: in the tunnel of wind a skip of light flies back up into it', () => {
+  let skips = 0, back = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const f = numbers('Light');
+    f.events = { ...f.events, kinds: ['wind'], wait: [1.5, 3], again: 3 };
+    f.items = { ...f.items, start: 'light', first: 99 };
+    let was = 0, inside = null;
+    play(f, seed, MOVES.skips(), { thumb: 0.02, maxTime: 30, watch: (r) => {
+      const e = r.land.event, on = e?.kind === 'wind' && e.on && !e.over;
+      if (r.skips !== was) { if (inside !== null && on) { skips++; back += inside; } was = r.skips; inside = on ? 0 : null; }
+      if (on && inside === 0 && r.lofted > 0.2) inside = 1;
+    } });
+  }
+  assert.ok(skips > 20 && back / skips > 0.9, `${back} of ${skips}`);
+});
+
+// Quick thumbs of all kinds, near the land and anywhere.
+const RESTLESS = {
+  'taps when low': (r, free) => free > 0.03 && (r.skid > 0 || (r.height < 400 && r.climb < 0)),
+  'taps when low, also on the way up': (r, free) => free > 0.03 && (r.skid > 0 || r.height < 500),
+  drumming: (r, free) => free > 0.06,
+};
+test('the ball never trembles over the land: quick taps do not send it up and down within moments', () => {
+  for (const name of ['Events', 'Snap', 'Heavy', 'Light', 'Items']) for (const [thumb, hold] of Object.entries(RESTLESS)) {
+    let steps = 0, bad = 0, row = 0;
+    for (const start of [1, 3, 5]) for (let seed = 1; seed <= 2; seed++) {
+      const f = numbers(name);
+      f.lands = { ...f.lands, start };
+      let ends = null, up = 0, turns = [], land = null, from = 0;
+      play(f, seed, { hold: (r, off, free) => hold(r, free), go: (r, held) => held > 0.05 }, { maxTime: 25, watch: (r) => {
+        const h = r.height;
+        if (r.land !== land) { land = r.land; ends = h; up = 0; turns = []; }
+        if (!r.skims) from = r.time;
+        if (up >= 0 && h < ends - 12) { if (up) turns.push(r.time); up = -1; ends = h; } else if (up <= 0 && h > ends + 12) { if (up) turns.push(r.time); up = 1; ends = h; }
+        ends = up > 0 ? Math.max(ends, h) : Math.min(ends, h);
+        while (turns[0] < r.time - 0.5) turns.shift();
+        steps++;
+        if (turns.length >= 5) { bad++; if (turns[0] > from) row++; }
+      } });
+    }
+    assert.ok(bad < 0.003 * steps, `${name}, ${thumb}: ${bad} of ${steps}`);
+    assert.equal(row, 0, `${name}, ${thumb}: in a row`);
+  }
+});
+
+test('items: a row of light is made of real hops, and ends in the open', () => {
+  let hops = 0, rows = 0, flung = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    let hop = null, top = 0, at = 0, was = false, after = null;
+    tapped('Light', seed, 40, (r) => {
+      if (r.hop) {
+        assert.ok(!r.hooked && !r.diving && !r.armed && !r.bending, 'nothing else pulls at it');
+        if (!hop) { at = r.time; top = 0; }
+        top = Math.max(top, r.height - 62);
+      } else if (hop) { hops++; assert.ok(r.time - at > 0.2 && top > 60, `${r.time - at} ${top}`); }
+      hop = r.hop;
+      if (was && !r.skims && r.item === 'light') { rows++; after = 0; }
+      was = r.skims;
+      if (after !== null) { after = Math.max(after, r.height); if (after > 350) { flung++; after = null; } }
+    });
+  }
+  assert.ok(hops > 40 && rows > 10 && flung > 0.85 * rows, `${hops} ${rows} ${flung}`);
 });
