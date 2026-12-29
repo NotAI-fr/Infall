@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.70.0 - 2026-12-29
+
+- On the events page, the wind tunnel looks and sounds as fast as it is. Its streaks used to drift along with you and so seemed slow. Now they tear past, faster than the land.
+- The tunnel is made of rings that rush by, and light runs along its edges. All of it grows with the boost and stops when you fall out.
+- The wind takes hold of you with a jolt, the view stays closer, and it never quite holds still in there.
+- The wind gets louder and higher the longer you ride, and is gone when you leave.
+- How the tunnel plays is saved as it is. The low roof, Collapse and the main game are the same as before.
+
 ## 0.69.0 - 2026-12-29
 
 - On the events page, the wind no longer lifts you. In the tunnel, skips, swings and throws rise and fall as they do everywhere else. Before, a skip in there hung in the air almost twice as long.
