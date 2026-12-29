@@ -4,6 +4,7 @@ import * as charged from './charged.js';
 import * as mirror from './skim.js';
 import * as deeper from './depth.js';
 import * as events from './events.js';
+import * as items from './items.js';
 import { Land, KINDS, planOf } from './land.js';
 import { fly } from './fly.js';
 import { Combo } from './combo.js';
@@ -137,6 +138,9 @@ export class Run {
       this.bumpedAt = this.blownAt = -9;
       events.begin(this);
     }
+    this.drop = 0; // how far it had fallen at the last skip,
+    this.dropped = false; // and whether that came out of a throw
+    if (feel.items) items.begin(this);
   }
 
   get score() { return Math.floor(this.miles + this.skyPoints + this.bonus); }
@@ -188,6 +192,7 @@ export class Run {
     if (this.feel.charged) charged.hear(this, event);
     if (this.feel.mirror) mirror.hear(this, event, strength);
     if (this.feel.events) events.hear(this, event);
+    if (this.feel.items) items.hear(this, event, strength);
     if (pays) this.light();
   }
 
@@ -289,6 +294,7 @@ export class Run {
     if (f.throwFall) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
     if (f.lands) deeper.age(this);
     if (f.events) { events.age(this, dt); events.blow(this, dt); }
+    if (f.items) { items.age(this); items.hug(this, dt); }
     if (f.drops || f.places) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     if (f.breaks) this.watchBowl();
     if (this.thrown && !this.bending && this.vy < 0) this.fallShort();
@@ -578,8 +584,10 @@ export class Run {
         blow = sharp * Math.min(1, Math.max(0, (this.peak - (this.y - this.land.levelAt(this.x)) - least) / (most - least)));
       } else blow = sharp * (0.3 + 0.7 * Math.min(1, Math.max(0, (hit - soft) / (hard - soft))));
     }
+    this.dropped = this.slung || this.threw;
     this.slung = this.threw = false;
     const f = this.feel;
+    this.drop = this.peak - (this.y - this.land.levelAt(this.x));
     if (f.steep) {
       if (this.tooSteep(this.into)) return this.dig();
       this.soft = false;
@@ -932,6 +940,7 @@ export class Run {
         const low = this.lowest < f.close && !this.scraped;
         this.judge(low ? true : null, f.skipAngle && this.skipped && !thrown ? Math.max(this.pace, f.skipFull) : Infinity);
         this.say(low ? 'good' : 'cut', this.edge);
+        if (f.items && this.skipped && !this.leap) items.leave(this, thrown); // now that all it pays is in its speed
         if (low && !this.skipped && this.fell > 0.25) this.say('plunge', this.fell);
       } else if (this.inBowl) this.throwUp();
       else if (f.ceiling) this.launch();
@@ -1201,7 +1210,7 @@ export class Run {
   // It only turns, never sharply, so it gives no speed, and it never acts while the ball rises.
   follow(dt) {
     const { from, full, hang } = this.feel.near, share = Math.min(1, (from - (this.height - BALL)) / (from - full));
-    if (share <= 0 || this.vy >= 0) return;
+    if (share <= 0 || this.vy >= 0 || this.hugs) return;
     const { speed, climb } = this;
     let away = Math.atan(this.slope(this.x)) - Math.atan(this.slope(this.x + this.dash * dt));
     if (climb >= 0) away -= (1 - hang) * this.pull * this.feel.fallWeight * dt / speed;

@@ -4,6 +4,7 @@
 import { write, widthOf, glow } from './type.js';
 import { HEAT, CORE } from './heat.js';
 import { about, overEnd } from './space.js';
+import { SHAPES } from './draw-items.js';
 import { drag, letGo, DRAG, OPENS_AT } from './depth.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -167,6 +168,8 @@ const ICONS = {
     for (let i = 0; i <= n * come; i++) g.lineTo((i / n - 0.5) * wide, -(flat[i] - low) * up);
     glow(g, light, 2.5);
   },
+  heavy(g, s, come, { light }) { SHAPES.heavy(g, 0, -s * 0.5, s * 0.27 * (0.6 + 0.4 * come), { light, core: PAPER }); },
+  light(g, s, come, { light }) { SHAPES.light(g, 0, -s * 0.5, s * 0.27 * (0.6 + 0.4 * come), { row: Math.round(3 * come), light, core: PAPER }); },
   awake(g, s, come) { // every stage around the last, which is the one that glows
     for (let i = 3; i >= 0; i--) {
       const t = outward(come * 2.4 - (3 - i) * 0.4);

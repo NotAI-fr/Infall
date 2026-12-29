@@ -2245,3 +2245,70 @@ test('the space look changes nothing but the picture', () => {
   assert.ok(!none);
   assert.deepEqual(numbers, main);
 });
+
+// Items
+
+const ITEMS = numbers('Items');
+const tapped = (name, seed, seconds, see) => { // skips at every touch, and throws whenever that starts something
+  let throwing = false;
+  const touch = (r, off) => (r.skid > 0 ? r.window.late - r.skid >= off - 0.01 : (r.landing(0.2)?.time ?? 1) <= 0.01 - off);
+  return play(numbers(name), seed, {
+    hold: (r, off) => {
+      if (!throwing && r.vy < 0 && r.height > 700 && (r.item !== 'light' || r.spent || r.row === 5)) return (throwing = true);
+      if (!touch(r, off)) return false;
+      throwing = false;
+      return true;
+    },
+    go: (r, held) => (throwing && r.hooked && r.lowest < 0 ? held > 0.14 : r.skipped ? held > 0.07 : r.lowest >= 0 && r.angle > 0.12),
+  }, { thumb: 0.02, maxTime: seconds, watch: see });
+};
+
+test('items: one lies ahead, touching it swaps it for the one you have, and looking ahead takes none', () => {
+  let took = 0;
+  const seen = new Set();
+  for (let seed = 1; seed <= 3; seed++) {
+    let ahead = null, had = '';
+    tapped('Items', seed, 40, (r) => {
+      if (r.thing && r.thing !== ahead) { ahead = r.thing; assert.ok(ahead.x > r.x + 0.5 * r.dash && ahead.kind !== r.item); }
+      if (r.item !== had) { assert.equal(r.item, ahead.kind); assert.ok(Math.abs(r.x - ahead.x) < 700); had = r.item; seen.add(had); took++; }
+      if (!r.item) assert.equal(r.feel.gravity, ITEMS.gravity);
+    });
+  }
+  assert.ok(took >= 6 && seen.size === 2, `${took}`);
+  const run = new Run(ITEMS, 1);
+  run.thing = { kind: 'heavy', x: run.x, y: run.y, land: run.land };
+  run.opening = false;
+  run.landing(1);
+  assert.equal(run.item, '');
+});
+
+test('items: heavy bounces back up out of a throw, light skips quicker each time and then needs another move', () => {
+  const beats = [[], [], [], [], []];
+  let slams = 0, high = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    let last = null, peak = 0, from = false;
+    tapped('Heavy', seed, 30, (r) => {
+      if (r.skips !== last) { if (from) { slams++; high += peak; } last = r.skips; peak = 0; from = r.item === 'heavy' && r.kick > 1.3; }
+      peak = Math.max(peak, r.height);
+    });
+    let row = 0, at = 0, was = null;
+    tapped('Light', seed, 40, (r) => {
+      if (r.skips !== was) { was = r.skips; if (row && r.row === row % 5 + 1) beats[row - 1].push(r.time - at); row = r.row; at = r.time; }
+      assert.ok(r.row <= 5);
+    });
+  }
+  assert.ok(slams > 15 && high / slams > 900, `${slams} ${high / slams}`);
+  const mean = beats.map((b) => b.reduce((a, c) => a + c, 0) / b.length);
+  assert.ok(mean[0] > mean[1] && mean[1] > mean[2] && mean[2] > mean[3] && mean[3] > 0.45, `${mean}`);
+  const only = play(numbers('Light'), 2, MOVES.skips(), { thumb: 0.02, maxTime: 30 });
+  assert.ok(only.spent, 'skips alone do not begin a second row');
+});
+
+test('items: played the way each asks for it is worth about as much as none, and skips alone are not', () => {
+  const pace = (name, thumb) => { let x = 0, t = 0; for (let seed = 1; seed <= 3; seed++) { const r = thumb ? play(numbers(name), seed, thumb(), { thumb: 0.02, maxTime: 40 }) : tapped(name, seed, 40); x += r.x; t += r.time; } return x / t; };
+  const none = pace('Events', MOVES.mixed);
+  for (const name of ['Heavy', 'Light']) {
+    const right = pace(name), skips = pace(name, MOVES.skips);
+    assert.ok(right > 0.88 * none && right < 1.15 * none && skips < 0.9 * right, `${name}: ${right} ${skips} ${none}`);
+  }
+});

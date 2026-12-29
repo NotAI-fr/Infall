@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.73.0 - 2026-12-29
+
+- Items, on a page of their own: Heavy and Light. One lies on the land where you are about to come down. Touch it and the ball becomes it, until you take the other one.
+- Heavy: a throw into a skip slams, pays more and bounces you back up for the next one. Low swings carry you higher. Plain skips stay flat and hardly pay.
+- Light: every skip in a row is lower, quicker and harder than the last, and the fifth flings you up. Then it takes a throw or a low swing to start a new row. Throws pay nothing extra.
+- The main game is the same as in 0.72.0.
+
 ## 0.72.0 - 2026-12-29
 
 - An online leaderboard. Turn it on in the settings, pick a name, and your best run goes on the board. A new best goes up by itself, and later if you were offline.

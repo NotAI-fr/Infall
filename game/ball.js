@@ -19,6 +19,7 @@
 // drawBall at the end, so every view and every look can use it.
 import { BALL } from './run.js';
 import { HEAT, CORE } from './heat.js';
+import { body } from './draw-items.js';
 
 const TAU = Math.PI * 2;
 const HAIRS = 21;
@@ -224,7 +225,7 @@ export function wake(run, x, y, dt, playing) {
 
 // A soft round light in the colour of a stage, painted once and then only copied.
 const lights = new Map();
-function light(color) {
+export function light(color) {
   let canvas = lights.get(color);
   if (canvas) return canvas;
   lights.set(color, canvas = document.createElement('canvas'));
@@ -321,9 +322,10 @@ export function drawBall(g, { run, x, y, bx, by, r, dt, playing, sx, sy, flash }
   dust(false);
   // The disc. Its rim is thickest where it flies to, and flickers when the next hit ends the run.
   const rim = r * (0.12 + 0.02 * burn + 0.16 * gust);
+  const white = clamp(burn - 3); // beyond blue the dark opens from the middle
+  if (body(g, { run, bx, by, r, dt: playing ? dt : 0, angle, white, colors: run.bare && playing && Math.sin(time * 45) > 0 ? [DARK, DARK, DARK] : c })) return;
   g.fillStyle = run.bare && playing && Math.sin(time * 45) > 0 ? DARK : c[2];
   g.beginPath(); g.arc(bx, by, r + rim, 0, TAU); g.fill();
-  const white = clamp(burn - 3); // beyond blue the dark opens from the middle
   g.fillStyle = DARK;
   g.beginPath(); g.arc(bx - Math.cos(angle) * rim * 0.45, by - Math.sin(angle) * rim * 0.45, r, 0, TAU); g.fill();
   if (white > 0) { g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, by, r * 0.8 * white, 0, TAU); g.fill(); }

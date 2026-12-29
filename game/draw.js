@@ -2,7 +2,7 @@
 import { BALL } from './run.js';
 import { HEAT } from './heat.js';
 import { Glass } from './glass.js';
-import { drawBall, drawDim, drawGlow, resetBall, flare, wake, douse, crack } from './ball.js';
+import { drawBall, drawDim, drawGlow, resetBall, flare, wake, light as soft, douse, crack } from './ball.js';
 import { drawBackdrop, resetBackdrop, sag, link as shock, broke as calm } from './backdrop.js';
 import { ZONES, GRID, BLEND } from './land.js';
 import { mood, pale, resetMood, drain } from './mood.js';
@@ -13,6 +13,7 @@ import * as show from './show.js';
 import * as dive from './dive.js';
 import * as pause from './pause.js';
 import * as scenes from './draw-events.js';
+import * as items from './draw-items.js';
 import { sunk, drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
@@ -176,6 +177,7 @@ export function resetView(run, stage = 0) {
   resetMood(stage);
   resetField();
   scenes.reset();
+  items.reset();
   resetMirror();
   leaning = 0;
   near = hit = kick = 0;
@@ -294,6 +296,14 @@ export function skim(run, strength) {
   skimMirror(run.x, strength);
   punch = Math.max(punch, 0.5 + 0.8 * strength);
   if (strength > 0.5) flare();
+}
+// Items: one closes around the ball. And a skip of the light one, stronger with each in a row.
+export function take(run) { flare(); punch = Math.max(punch, 0.8); shake = Math.max(shake, 8); if (run.feel.space) strike(0.7); }
+export function stone(run, strength) {
+  punch = Math.max(punch, 0.5 + 1.1 * strength);
+  if (strength < 1) return;
+  flare();
+  shake = Math.max(shake, 12);
 }
 // Events. A clean move under the roof, into the wind, out ahead of the breaking land.
 export function squeeze(run, strength) {
@@ -518,6 +528,7 @@ function paint(run, x, y, dt, state, best) {
   if (look) paintTrail(g, look);
   if (!f.space) drawFall(g, { run, w, h, k, left, dt, sx, sy });
   drawBits(run, dt, state, k, sx, sy);
+  if (f.items) items.things(g, { run, r: Math.max(7, BALL * 1.3 * k), w, soft, dt, sx, sy, light: scene ? scene.light : color[7], core: scene ? scene.core : WHITE });
 
   ballX = bx;
   ballY = by;
