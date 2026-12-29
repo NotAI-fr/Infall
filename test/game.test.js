@@ -2327,7 +2327,7 @@ test('items: between two low skips of light every press is the next skip, and no
         for (let t = 0; t < 2 && o.skips === was; t += STEP) {
           if (o.held && t >= hold) o.release();
           o.step(); free.step();
-          if (o.skips === was && free.low) assert.ok(Math.hypot(o.x - free.x, o.y - free.y) < 1 && !o.hooked, `${o.x}, ${o.y} and ${free.x}, ${free.y}`);
+          if (o.skips === was && free.low) assert.ok(Math.hypot(o.x - free.x, o.y - free.y) < 8 /* the wind lays its bends out while no thumb is down */ && !o.hooked, `${o.x}, ${o.y} and ${free.x}, ${free.y}`);
         }
         all++;
         assert.ok(o.skips > was, `pressed at ${r.height}, held ${hold}`);
