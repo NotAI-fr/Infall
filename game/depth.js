@@ -2,6 +2,7 @@
 // up that is not let go tears the rope and goes through the ground, into the
 // next land far below. A land also ends by itself, at an edge.
 import { Land, planOf } from './land.js';
+import { begin } from './events.js';
 
 // It takes more of them in every land deeper, up to a limit.
 const full = ({ depth, feel: { lands: f } }) => f.full + (f.more ? Math.min(f.more[1], f.more[0] * (depth - 1)) : 0);
@@ -54,6 +55,7 @@ export function smash(run) {
   run.first = true;
   run.threw = run.slung = true; // the whole fall is a throw: a tap at the landing pays
   run.bonus += Math.round(300 * run.depth * size);
+  if (f.events) begin(run);
 }
 
 // A land that has lasted long enough ends at an edge, built far ahead of the ball.
@@ -66,6 +68,7 @@ export function age(run) {
     run.depth++;
     run.landedAt = run.time;
     run.threw = true;
+    if (f.events) begin(run);
     run.say('deeper', 0.3);
   }
 }

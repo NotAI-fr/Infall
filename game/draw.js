@@ -12,6 +12,7 @@ import { drawCore, drawVoid, leaveWorld, fullCore, resetCore } from './core.js';
 import * as show from './show.js';
 import * as dive from './dive.js';
 import * as pause from './pause.js';
+import * as scenes from './draw-events.js';
 import { sunk, drawGround, drawRush, drawPuff, resetSpace, strike } from './space.js';
 import { drawField, resetField, zapField } from './field.js';
 import { shatter, clear, drawShatter } from './shatter.js';
@@ -95,6 +96,7 @@ let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
+let chased = 0; // 1 while the land falls away behind, eased: the ball moves over to show it
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0, right: 0, low: 0, tall: 2500 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
 let clock = 0;
@@ -163,7 +165,7 @@ export function resetView(run, stage = 0) {
   resetSpace();
   resetCore();
   for (const b of bits) b.life = 0;
-  shake = lift = dip = brink = fear = 0;
+  shake = lift = dip = brink = fear = chased = 0;
   clear();
   zoom = 2400;
   falls = 1;
@@ -171,6 +173,7 @@ export function resetView(run, stage = 0) {
   resetCharge();
   resetMood(stage);
   resetField();
+  scenes.reset();
   resetMirror();
   leaning = 0;
   near = hit = kick = 0;
@@ -290,6 +293,28 @@ export function skim(run, strength) {
   punch = Math.max(punch, 0.5 + 0.8 * strength);
   if (strength > 0.5) flare();
 }
+// Events. A clean move under the roof, into the wind, out ahead of the breaking land.
+export function squeeze(run, strength) {
+  scenes.lit();
+  punch = Math.max(punch, 0.6 + 0.7 * strength);
+  shake = Math.max(shake, 6 + 6 * strength);
+}
+export function gust(run, much) { punch = Math.max(punch, 1 + 0.6 * much); shake = Math.max(shake, 5); }
+function solid(run) { punch = 1.8; shake = 12; flare(); strike(1); }
+export { solid as clear };
+export function bump(run, lost) { // against the roof: light sprays down off it
+  shake = 15;
+  punch = 0;
+  scenes.lit();
+  for (let i = 0; i < 24; i++) throwBit(run.x, run.y + BALL, run.vx * (0.4 + 0.9 * Math.random()), -500 - 1800 * Math.random(), i % 4 > 0);
+  goOut(0.5 + 0.5 * lost);
+}
+export function caught(run) {
+  shake = 18;
+  punch = 1.2;
+  goOut(0.6);
+  for (let i = 0; i < 30; i++) throwBit(run.x, run.y - BALL, run.vx * (0.5 + 0.7 * Math.random()), 700 + 2800 * Math.random(), i % 3 > 0);
+}
 // A tap on steep land: the ball digs in, and earth flies up in front of it.
 export function dig(run) {
   shake = 11;
@@ -394,16 +419,18 @@ function paint(run, x, y, dt, state, best) {
 
   beyond = Math.max(0, Math.min(1, beyond + (run.stage > 3 ? dt : -dt) / 0.6));
   const open = beyond * beyond * (3 - 2 * beyond); // exactly 0 in every other stage
+  const event = f.events ? course.event : null, breaks = f.events ? scenes.edgeOf(run) : -Infinity; // where the land has broken off
+  chased += ((event?.kind === 'collapse' && event.on && !event.over ? 1 : 0) - chased) * ease(2);
   const seat = show.intro(), settle = seat * seat * (3 - 2 * seat);
-  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500 / (1 + (f.near?.open?.view ?? 0) * falls)) / (1 + 0.07 * open) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
+  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500 / (1 + (f.near?.open?.view ?? 0) * falls)) / (1 + 0.07 * open + 0.12 * chased) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
   fear += (run.danger - fear) * ease(4);
   if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
   // The ball moves over a little to show what is behind it.
   // A burst throws the ball forward on screen, away from the camera. Once the rope
   // lets go, the camera gets in front again, so the next touch is never a surprise.
-  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + ahead * (1 - 0.5 * near);
+  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + 0.2 * chased + ahead * (1 - 0.5 * near);
   const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
-  catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) - catchUp) * ease(10);
+  catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) * (1 - 0.75 * chased) - catchUp) * ease(10);
   const left = x - (w / k) * ((lunge - catchUp) * (1 - settle) + 0.5 * settle);
   const right = left + w / k;
   seen.wide = w / k;
@@ -424,6 +451,7 @@ function paint(run, x, y, dt, state, best) {
   if (scene) tint(light, core); else tint();
   const dim = (on) => drawDim(on, w, h, sx(x), sy(y));
   const blur = show.blurred();
+  if (f.events) scenes.cover({ run, w, k, left, sy });
   if (look) {
     paintBack(g, look, { run, x, y, dt, playing: state === 'play', w, h, k, left, right, lift: lift * k, sx, sy }, color);
     if (!look.dims) dim(g);
@@ -437,14 +465,14 @@ function paint(run, x, y, dt, state, best) {
       stars = scene.night;
       leaning += (Math.max(-0.3, Math.min(0.3, (course.levelAt(x + 1800) - course.levelAt(x - 300)) / 2100)) - leaning) * ease(1.5);
     }
-    const back = { w, h, foot: lowest(course, left, right, sy) + (f.space ? sunk() : 0), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
+    const back = { w, h, foot: (breaks > left ? h : lowest(course, left, right, sy)) + (f.space ? sunk() : 0), bx: sx(x), left, lift: lift * k, dt, combo: run.combo, color, sun: settle ? sun.map((v, i) => v + ([0.24, 0.2, 0.1][i] - v) * settle) : sun, hills, stars, dim, mood: Boolean(scene), tilt: leaning, swell: scene ? 0.15 * Math.min(1.6, run.pace) : 0, land: scene ? course.name : undefined, space: f.space ? { by: sy(y), star: scene.star, k, dash: run.dash, vy: run.vy, glow: scene.light, depth: run.depth ?? 1, grey: less } : null };
     if (blur < 1) drawBackdrop(g, back);
     show.soften(g, w, h, blur, null, (small) => drawBackdrop(small, blur < 1 ? { ...back, dt: 0 } : back), back.foot);
   }
 
   if (state === 'play') show.pace(dt);
   // High line, following the land.
-  if (!course.ceiling && seat < 1) {
+  if (!course.ceiling && seat < 1 && (!event || event.kind === 'collapse')) { // the roof and the wind have an edge of their own up there
     g.strokeStyle = WHITE;
     g.globalAlpha = 0.55;
     g.lineWidth = 1.5;
@@ -455,16 +483,17 @@ function paint(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
 
-  if (f.space) drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light, dt, combo: run.combo ? run.combo.level + run.combo.fill : 0 });
+  if (f.space) { if (!scenes.streams(run)) drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light, dt, combo: run.combo ? run.combo.level + run.combo.fill : 0 }); }
   else if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
-  else if (f.space) drawGround(g, { course, dash: run.dash, left, right, k, w, h, bx: sx(x), sx, sy, color, light: scene.light, star: scene.star, dt });
+  else if (f.space) drawGround(g, { course, cut: breaks, dash: run.dash, left, right, k, w, h, bx: sx(x), sx, sy, color, light: scene.light, star: scene.star, dt });
   else drawLand(course, run.speed, left, right, k, sx, sy);
   if (f.charged) drawField(g, { run, x, y, k, left, right, dt, sx, sy, light: scene ? light : color[7], core: scene ? core : WHITE });
   if (f.posts && !f.space) drawMarks(run, left, right, k, sx, sy);
   if (course.mirrors?.length) drawMirror(g, { run, x, y, bx: sx(x), r: Math.max(7, BALL * 1.3 * k), k, left, right, dt, sx, sy, sun: look ? null : [w * sun[0], Math.min(w, h) * sun[2]], sky: color[3], light: scene ? light : color[7], core: scene ? core : WHITE });
   if (f.space) drawCore(g, { run, x, y, w, h, k, dt, sx, sy, light, core, drag });
   else drawCharge(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color });
+  if (event) scenes.draw(g, { run, x, y, w, h, k, left, right, dt, sx, sy, color, light, core, star: scene.star });
   drawGlow(g, { w, k, left, dt, sharp: Boolean(scene), tone, sx, sy, ground: (wx) => course.ground(wx) });
   if (course.ceiling) drawCeiling(run, course, left, right, k, sx, sy);
   // Where the ball comes down next. In Core that also picks the sign: grass
@@ -487,7 +516,7 @@ function paint(run, x, y, dt, state, best) {
   ballX = bx;
   ballY = by;
   drawShatter(g, dt);
-  if (fear > 0.01) drawChaser(run, bx);
+  if (fear > 0.01 && f.chase) drawChaser(run, bx);
   pause.dim(g, w, h);
   drawRope(run, bx, by, state, k, sx, sy, pull, f.steep > 0 && !spot?.steep);
   drawTear(g, dt, sx, sy);
@@ -675,10 +704,11 @@ function drawRope(run, bx, by, state, k, sx, sy, pull, calm) {
     const ty = sy(run.cy);
     g.beginPath();
     g.moveTo(bx, by);
-    g.quadraticCurveTo((bx + tx) / 2 + slack * 40, (by + ty) / 2 + slack * 50, tx, ty);
+    const at = f.events ? scenes.grip(run, bx, by, tx, ty, sx, sy) : 1; // under a roof the rope holds on to that
+    g.quadraticCurveTo(bx + (tx - bx) * at / 2 + slack * 40, by + (ty - by) * at / 2 + slack * 50, bx + (tx - bx) * at, by + (ty - by) * at);
     g.stroke();
     g.fillStyle = color[7];
-    dot(sx(run.cx), sy(run.cy), 5);
+    dot(bx + (tx - bx) * at, by + (ty - by) * at, 5);
   } else if (state === 'play' && run.vy < 0 && !calm) {
     // The swing a hold would give right now. Thin dots: safe. Solid, and
     // thicker the closer to too late: on the edge.
