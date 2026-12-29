@@ -2313,21 +2313,21 @@ test('items: played the way each asks for it is worth about as much as none, and
 // Do this for every new item.
 const copyOf = (run) => {
   const like = (o) => Object.assign(Object.create(Object.getPrototypeOf(o)), Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])));
-  return Object.assign(like(run), { swing: { ...run.swing }, combo: like(run.combo), land: like(run.land), tell: null });
+  return Object.assign(like(run), { swing: { ...run.swing }, combo: like(run.combo), land: Object.assign(like(run.land), run.land.event && { event: structuredClone(run.land.event) }), tell: null });
 };
 test('items: between two low skips of light every press is the next skip, and none moves the ball', () => {
   let all = 0;
   for (let seed = 1; seed <= 3; seed++) {
     let n = 0;
     tapped('Light', seed, 20, (r) => {
-      if (!r.low || r.held || r.armed || r.skid > 0 || ++n % 15) return;
+      if (!r.low || r.held || r.armed || r.skid > 0 || ++n % 12) return;
       for (const hold of [0.05, 0.12, 0.25, 0.4, 2]) {
         const o = copyOf(r), free = copyOf(r), was = o.skips;
         o.press();
         for (let t = 0; t < 2 && o.skips === was; t += STEP) {
           if (o.held && t >= hold) o.release();
           o.step(); free.step();
-          if (o.skips === was && free.low) assert.ok(Math.hypot(o.x - free.x, o.y - free.y) < 5 && !o.hooked, `${o.x}, ${o.y} and ${free.x}, ${free.y}`);
+          if (o.skips === was && free.low) assert.ok(Math.hypot(o.x - free.x, o.y - free.y) < 1 && !o.hooked, `${o.x}, ${o.y} and ${free.x}, ${free.y}`);
         }
         all++;
         assert.ok(o.skips > was, `pressed at ${r.height}, held ${hold}`);
