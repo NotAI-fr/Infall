@@ -6,8 +6,8 @@ import { beam, lance, drawOver, hide, part } from './space.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 74.7) * 43758.5453; return v - Math.floor(v); };
 
-let time = 0, flash = 0, row = 0;
-export function reset() { flash = row = 0; }
+let time = 0, flash = 0, row = 0, inside = 0, wound = 0, lost = 0;
+export function reset() { flash = row = inside = wound = lost = 0; }
 export function lit() { flash = 1; } // something touched the roof, or used it well
 
 export function draw(g, o) {
@@ -46,11 +46,12 @@ function roof(g, { run, w, h, k, left, sy, color, light, star }, e) {
 
 // Light that streams past overhead, faster than you. It starts where the lines run,
 // and it bends down to them, so you see how high you have to get.
-export const streams = (run) => run.land.event?.kind === 'wind' && Boolean(run.land.event.on) && !run.land.event.over; // its own streaks take the place of the usual ones
+export const streams = (run) => run.land.event?.kind === 'wind' && run.x > run.land.event.from + 0.2 * run.land.event.pace && run.x < run.land.event.to - 0.2 * run.land.event.pace; // once they are there, its own streaks take the place of the usual ones
 function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   if (right < e.from || left > e.to) return;
   const { from, top } = run.feel.events.wind, { land } = run, m = g.getTransform().a, p = beam(light), white = beam('#ffffff');
-  const shown = (wx) => clamp(Math.min(wx - e.from, e.to - wx) / (0.25 * e.pace)), inside = windAt(run, run.x, run.y);
+  const shown = (wx) => clamp(Math.min(wx - e.from, e.to - wx) / (0.25 * e.pace)), full = clamp(e.ride / run.feel.events.wind.winds || 0);
+  inside += (windAt(run, run.x, run.y) * (e.spent ? 0.4 : 1) - inside) * (1 - Math.exp(-dt * 7)); // eased: nothing in the picture jumps as you cross the line
   const many = Math.round(22 * Math.min(1.8, Math.sqrt(w / 412))), wide = w / k + 2600, go = 5200; // it overtakes you by this much
   drift += (run.dash * 0.12 + go) * dt;
   for (let i = 0; i < many; i++) {
@@ -66,7 +67,7 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   g.setTransform(m, 0, 0, m, 0, 0);
   // It has a surface like water, seen from below: a clear line, and a thin light over it.
   const under = (px) => { const wx = left + px / k; return sy(land.levelAt(wx) + from + 60 + 34 * Math.sin((wx - drift * 0.6) / 640) + 3200 * (1 - shown(wx)) ** 2); };
-  const line = under(w * 0.5), high = 340 + 120 * inside, air = g.createLinearGradient(0, line, 0, line - high);
+  const line = under(w * 0.5), high = 340 + 120 * inside + 200 * full * inside, air = g.createLinearGradient(0, line, 0, line - high);
   air.addColorStop(0, part(light, 0.26 + 0.1 * inside)); air.addColorStop(1, part(light, 0));
   g.fillStyle = air; g.globalAlpha = 1;
   g.beginPath(); g.moveTo(w + 20, line - high); g.lineTo(-20, line - high); for (let px = -20; px <= w + 20; px += 14) g.lineTo(px, Math.max(-5, under(px))); g.fill();
@@ -90,6 +91,32 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   g.lineCap = 'butt';
 }
 let drift = 0;
+
+// The ride: the wind piles up in front of the ball, one shell of it after another,
+// until it glows. At the end of a ride they flicker, and then they fly apart.
+// A throw takes them down with it, like something falling through air.
+export function spill() { lost = 1; }
+export function coil(g, { run, bx, by, r, dt, light, core }) {
+  const e = run.land.event, { winds, holds } = run.feel.events.wind, goal = e.wound || (e.cash ? Math.sqrt(e.cash) : 0);
+  if (goal > 0) lost = 0;
+  if (!lost) wound += (goal - wound) * (1 - Math.exp(-dt * (goal > wound ? 14 : 7)));
+  else { lost = Math.max(0, lost - 2.6 * dt); if (!lost) wound = 0; }
+  if (wound < 0.04) return;
+  const late = e.wound ? clamp((e.ride - winds) / holds) : 0, dim = late > 0.35 && Math.sin(time * 60) > 0 ? 0.3 : 1, off = lost ? 1 - lost : 0;
+  const angle = Math.atan2(-run.vy, run.vx), c = Math.cos(angle), s = Math.sin(angle), to = (a, b) => g.lineTo(bx + a * c - b * s, by + a * s + b * c);
+  for (let n = 0; n < 3; n++) {
+    const much = clamp(wound * 3 - n);
+    if (much <= 0) continue;
+    const nose = r * (2.3 + 1.25 * n + 0.12 * Math.sin(time * 31 + n * 2) + 5 * off), wide = r * (2.7 + 1.25 * n + 4 * off), long = r * (4.6 + 2 * n), thick = r * (0.75 - 0.08 * n) * (0.5 + 0.5 * wound);
+    g.globalAlpha = much * dim * (lost || 1) * (1 - 0.1 * n);
+    g.fillStyle = n < 2 || wound > 0.97 ? core : light;
+    g.beginPath(); // thick at the nose, and running out to nothing on both sides
+    for (let i = -10; i <= 10; i++) { const t = i / 10; to(nose - long * t * t, wide * t); }
+    for (let i = 10; i >= -10; i--) { const t = i / 10; to(nose - long * t * t - thick * (1 - t * t) * 1.6, wide * t * (1 - 0.06 * (1 - t * t))); }
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
 
 // ---- collapse
 const SLAB = 760; // how wide the pieces are

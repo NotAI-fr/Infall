@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.67.0 - 2026-12-29
+
+- On the events page, High wind is something to ride now. The longer you stay in the stream, the more of it piles up in front of the ball, in up to three shells of light. A throw takes all of that down with it, and a clean skip or swing at the bottom keeps it as pace. Ride too long and it flickers and is gone, until you touch the ground again.
+- The wind lifts and pushes smoothly. Before, it switched on and off many times a second near the top, your pace jumped as you crossed the line, and you got slower the longer you stayed in it.
+- The low roof is saved as it is. Collapse and the main game are the same as before.
+
 ## 0.66.0 - 2026-12-29
 
 - On the events page, hitting the low roof is no miss any more. You slide on along it and keep your speed, your combo and your colour. It costs a little pace and the growing kick, once per arch at most.

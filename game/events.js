@@ -7,9 +7,11 @@
 //   throw back down. Every low place you get under kicks harder than the last.
 //   Touching the roof ends that row and costs a little pace, never a stage: it is
 //   no miss, you slide along under it and play on.
-// wind: a stream of light high above. Rise into it and it throws you up and
-//   carries you on, faster than you could go up there. It never slows a fall, so
-//   the height is there to be thrown away again.
+// wind: a stream of light high above. Rise into it and it carries you, up and on.
+//   The longer you ride it the more it winds itself round the ball, and a throw
+//   out of it spends all of that on the dive. A clean skip or swing at the
+//   bottom keeps it as pace. Ride too long and it is gone, until you have
+//   touched down again.
 // collapse: the land behind falls away, as fast as you have been going. If it
 //   catches you, you lose a stage. Get to solid land first and it throws you on.
 //
@@ -39,7 +41,7 @@ function plan(run) {
   const { land, feel: { events: f } } = run, pick = f.kinds.length > 1 ? f.kinds.filter((k) => k !== run.lastEvent) : f.kinds;
   const kind = pick[Math.floor(random(run) * pick.length)], pace = usual(run);
   // Where the land is not built yet, and after the last charged ground.
-  const from = Math.max(land.from + land.level.length * GRID, land.charged.at(-1)?.to ?? 0, run.x + 1.6 * pace);
+  const from = Math.max(land.from + land.level.length * GRID, land.charged.at(-1)?.to ?? 0, run.x + 1.6 * Math.max(pace, run.dash)); // a dive can be far faster than you usually are
   run.lastEvent = kind;
   land.event = { kind, from, to: from + f.lasts * pace, pace, told: false, on: 0, over: false, row: 0, hits: 0, front: -Infinity, holds: 0, necks: [], hangs: [], under: 1 };
   if (kind === 'roof') {
@@ -186,6 +188,14 @@ export function press(run) {
 
 export function hear(run, event) {
   const e = run.land.event;
+  if (run.combo && e?.cash) {
+    const { pays } = run.feel.events.wind;
+    if (event === 'skip' || event === 'good') {
+      run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + pays * e.cash));
+      run.light();
+    }
+    if (['skip', 'good', 'tumble', 'scrape', 'smash'].includes(event)) e.cash = e.left = 0;
+  }
   if (run.combo && e?.kind === 'roof' && e.on && !e.over && (event === 'tumble' || event === 'scrape')) { e.row = 0; e.missed = true; }
 }
 
@@ -197,15 +207,44 @@ export function windAt(run, x, y) { // 0 to 1
   return ends && ends * smooth((y - run.land.levelAt(x) - from) / soft);
 }
 export function blow(run, dt) {
-  if (run.hooked || run.skid > 0) return;
-  const much = windAt(run, run.x, run.y);
-  if (!much) return;
-  const { top, lift, push, most } = run.feel.events.wind;
-  const high = run.y - run.land.levelAt(run.x);
-  if (run.vy > 0 && high + run.vy ** 2 / (2 * run.pull) < top) run.vy += much * lift * dt; // only on the way up: a fall stays as heavy as ever
-  if (run.speed < most) run.vx += much * push * dt;
-  if (run.combo && !(run.time - run.blownAt < 1.2) && run.vy > 0) {
-    run.blownAt = run.time;
-    run.say('gust', much);
+  const e = run.land.event;
+  if (e?.kind !== 'wind') return;
+  const w = run.feel.events.wind, much = windAt(run, run.x, run.y), free = !run.hooked && run.skid <= 0;
+  if (run.combo) ride(run, e, w, much, free, dt);
+  if (!free || !much) return;
+  // Every push eases in and out, by how deep you are in it, how fast you rise and how
+  // much room is left above. A fall stays as heavy as ever.
+  const high = run.y - run.land.levelAt(run.x), left = w.top - high - Math.max(0, run.vy) ** 2 / (2 * run.pull);
+  run.vy += much * w.lift * smooth(run.vy / 900) * smooth(left / 900) * dt;
+  run.vx += much * Math.max(0, Math.min(w.most, w.flow * run.topSpeed) - run.vx) * w.push * dt;
+}
+// What a ride stores, and the throw that spends it.
+function ride(run, e, w, much, free, dt) {
+  if (run.skid > 0 || run.height < 160) { e.ride = e.wound = 0; e.spent = false; } // touched down: the next ride starts from nothing
+  if (run.diving && !run.breaking && e.wound > 0.1) {
+    e.cash = e.wound ** 2; // so the last moment of a ride is worth the most
+    e.left = w.kick * e.cash;
+    e.wound = 0;
+    e.spent = true;
+    run.say('cash', e.cash);
+  }
+  if (e.left > 1 && run.vy < 0) { // all of it goes the way you dive
+    const part = e.left * Math.min(1, 9 * dt), k = 1 + part / run.speed;
+    e.left -= part;
+    run.vx *= k;
+    run.vy *= k;
+  }
+  if (!free || e.spent) return;
+  if (much < 0.3) { e.wound = Math.max(0, (e.wound || 0) - 2 * dt); return; }
+  if (!e.ride) run.say('gust', 1);
+  const was = Math.floor(3 * (e.wound || 0) + 1e-6);
+  e.ride = (e.ride || 0) + dt;
+  e.wound = clamp(e.ride / w.winds);
+  const now = Math.floor(3 * e.wound + 1e-6);
+  if (now > was) run.say('gather', now / 3);
+  if (e.ride > w.winds + w.holds) {
+    e.wound = 0;
+    e.spent = true;
+    run.say('spill', 1);
   }
 }

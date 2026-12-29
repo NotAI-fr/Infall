@@ -299,7 +299,9 @@ export function squeeze(run, strength) {
   punch = Math.max(punch, 0.6 + 0.7 * strength);
   shake = Math.max(shake, 6 + 6 * strength);
 }
-export function gust(run, much) { punch = Math.max(punch, 1 + 0.6 * much); shake = Math.max(shake, 5); }
+export function gather(run, much) { if (much > 0.9) { flare(); punch = Math.max(punch, 0.8); } }
+export function spill(run) { scenes.spill(); }
+export function cash(run, much) { punch = Math.max(punch, 1 + much); shake = Math.max(shake, 5 + 8 * much); flare(); }
 function solid(run) { punch = 1.8; shake = 12; flare(); strike(1); }
 export { solid as clear };
 export function bump(run, lost) { // against the roof: light sprays down off it
@@ -522,6 +524,7 @@ function paint(run, x, y, dt, state, best) {
 
   if (dive.paintThrough(g, w, h, dt, bx, by, Math.max(7, BALL * 1.3 * k))) { punch = 1.6; shake = 10; }
   drawBall(g, { run, x, y, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, playing: state === 'play', sx, sy, flash: kick });
+  if (event?.kind === 'wind') scenes.coil(g, { run, bx, by, r: Math.max(7, BALL * 1.3 * k), dt, light, core });
   if (f.space) {
     const fast = Math.hypot(run.dash, run.vy) || 1;
     if (drawVoid(g, { w, h, bx, by, dx: run.dash / fast, dy: -run.vy / fast, r: Math.max(7, BALL * 1.3 * k), dt, light, core })) { punch = 2.6; shake = 16; strike(1); }
