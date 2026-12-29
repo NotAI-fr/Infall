@@ -362,7 +362,7 @@ VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endl
 // Endless without the hover: the ball always comes down on land close below it, and a tap a little early skips instead of swinging.
 VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 }, space: true }; // drawn in the space look
 VERSIONS.Loose = { ...VERSIONS.Close, near: { ...VERSIONS.Close.near, loose: 0.12, idle: 600, open: { from: 5600, most: 5200, view: 0.7 } } }; // Close, where a skip stays one however slow the thumb, and an early tap counts right after a throw or another skip too
-// Loose with events, on a page of their own. wait: seconds into a land until one is on its way. shows: how many seconds ahead it is told.
+// Loose with events, the main game since 0.71.0. wait: seconds into a land until one is on its way. shows: how many seconds ahead it is told.
 VERSIONS.Events = { ...VERSIONS.Loose, events: {
   kinds: ['roof', 'wind', 'collapse'], wait: [5, 11], latest: 28, lasts: 13, least: 4500, shows: 2.2,
   roof: { low: [1250, 700], arch: 1000, high: 2000, round: 1.4, short: 1.05, long: 1.5, tall: 4500, kick: 180, pace: 0.03, most: 5, cost: 0.06 },
@@ -377,7 +377,7 @@ for (const [name, start] of [['Cliffs', 5], ['Ridges', 6], ['Chutes', 7], ['Mixe
 VERSIONS.Space = { ...VERSIONS.Endless, space: true }; // for looking at each world: Endless in the space look, from the start of each
 for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singularity', 5]]) VERSIONS[name] = { ...VERSIONS.Space, lands: { ...VERSIONS.Space.lands, start } };
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
-export const SHOWN = ['Loose']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Events']; // the buttons between runs, the first one on at the start
 
 export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 

@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../', import.meta.url);
 const shots = process.argv[2];
 const look = process.env.LOOK || 'dusk'; // which look to measure,
-const version = process.env.VERSION || 'Loose'; // and which version
+const version = process.env.VERSION || 'Events'; // and which version
 const bare = !['Main', 'Swing', 'Reel', 'Fire', 'Slingshot', 'Lands', 'Before', 'Charged', 'Endless', 'Close', 'Loose', 'Events', 'Roof', 'Wind', 'Collapse', 'Steps', 'Basins', 'Deep', 'Wild', 'Cliffs', 'Ridges', 'Chutes', 'Mixed'].includes(version); // no looks, and a view that never changes scale
 const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
