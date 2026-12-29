@@ -337,12 +337,12 @@ export class Run {
 
   // Follows a swing that starts now. Returns its lowest gap to the land, and
   // hands every point of it to see(x, y).
-  trace(rope, see) {
+  trace(rope, see, over = (x) => this.land.ground(x)) {
     const o = this.begin(rope), rate = this.feel.traceRate;
     let gap = Infinity;
     for (let i = 0; i < 2 * rate && o.angle < 0.6; i++) {
       this.turn(o, rope, 1 / rate);
-      gap = Math.min(gap, o.y - this.land.ground(o.x));
+      gap = Math.min(gap, o.y - over(o.x));
       if (o.angle < 0.35) see?.(o.x, o.y);
     }
     return gap - BALL;
@@ -753,7 +753,7 @@ export class Run {
     this.taut = this.room();
     this.rope = this.reach;
     this.swing = this.begin(this.rope);
-    if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope) > this.feel.diveTo) {
+    if (!this.opening && !(this.tapping && this.falling) && !(this.feel.glide && this.gentle) && this.trace(this.rope, null, this.feel.events ? events.footing(this) : undefined) > this.feel.diveTo) {
       this.diving = true;
       this.breaking = Boolean(this.feel.lands) && deeper.canBreak(this);
       if (this.winds && this.feel.sling.reel) this.reachDown();

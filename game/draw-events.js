@@ -1,6 +1,6 @@
 // Draws the events in the space look. All of it is made of what the look already
 // has: the sharp edge of a world, streaks of light, and black land.
-import { middle, roofAt, room, windAt } from './events.js';
+import { gapOf, laneAt, laneOf, middle, openOf, roofAt, room, windAt } from './events.js';
 import { beam, lance, drawOver, hide, part } from './space.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -56,16 +56,29 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   inside += (goal - inside) * (1 - Math.exp(-dt * (goal > inside ? 9 : 5))); // eased: nothing in the picture jumps as you cross the edge
   const { land } = run, m = g.getTransform().a, p = beam(light), white = beam('#ffffff'), flow = e.over ? 0 : e.flow, step = 14, go = inside * (0.45 + 0.55 * flow);
   rush += run.dash * k * dt;
-  const a = Math.max(-step, Math.floor(sx(start) / step) * step), b = Math.min(w + step, sx(e.to)), up = [], down = [];
+  const a = Math.max(-step, Math.floor(sx(start) / step) * step), b = Math.min(w + step, sx(e.to)), parts = []; // more than one where it is broken
+  let up = null, down;
+  const put = (px, wx, wide) => { const at = middle(run, wx); up.push([px, Math.max(-9, sy(at + wide))]); down.push([px, sy(Math.max(at - wide, land.ground(wx) + 6))]); };
+  const breaks = e.w?.clear ? holes(run, e) : []; // from, to: where there is nothing of it
   for (let px = a; px <= b; px += step) {
-    const wx = left + px / k, at = middle(run, wx), wide = room(run, wx);
-    if (!wide) continue;
-    up.push([px, Math.max(-9, sy(at + wide))]);
-    down.push([px, sy(Math.max(at - wide, land.ground(wx) + 6))]);
+    const wx = left + px / k, wide = room(run, wx), gap = breaks.find((n) => wx > n.from && wx < n.to);
+    if (!wide) {
+      if (up && gap) put(sx(gap.from - 1), gap.from - 1, room(run, gap.from - 1));
+      up = null;
+      continue;
+    }
+    if (!up) {
+      parts.push([up = [], down = []]);
+      const last = breaks.find((n) => wx >= n.to && wx - n.to < step / k);
+      if (last) put(sx(last.to + 1), last.to + 1, room(run, last.to + 1));
+    }
+    put(px, wx, wide);
   }
-  if (up.length < 2) return;
+  if (!parts.length) return;
   g.fillStyle = light; g.globalAlpha = 0.13 + 0.1 * inside + 0.14 * flow;
-  g.beginPath(); for (const q of up) g.lineTo(q[0], q[1]); for (let i = down.length - 1; i >= 0; i--) g.lineTo(down[i][0], down[i][1]); g.fill();
+  const line = (l) => { g.beginPath(); for (const q of l) g.lineTo(q[0], q[1]); g.stroke(); };
+  for (const [top, foot] of parts) { g.beginPath(); for (const q of top) g.lineTo(q[0], q[1]); for (let i = foot.length - 1; i >= 0; i--) g.lineTo(foot[i][0], foot[i][1]); g.fill(); }
+  if (e.w?.lanes) for (const b of e.bends) lane(g, { run, light, left, right, sx, sy, go }, b);
   // Its rings, standing in the world, so they show how fast you go.
   const apart = 1500;
   g.strokeStyle = core; g.lineWidth = 2 + 4 * go;
@@ -84,9 +97,9 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
     if (some < 0.05) continue;
     const px = (((hash(i) * 3 * span - rush * near) % span) + span) % span - most - 40, wx = left + px / k;
     if (wx < start || wx > e.to) continue;
-    const part = 1.7 * hash(i + 0.3) - 0.85, line = (x) => middle(run, x) + part * room(run, x), y = sy(line(wx));
-    if (y < -20 || line(wx) < land.ground(wx)) continue;
-    const slope = Math.atan2(sy(line(wx + 0.5 * long / k)) - y, 0.5 * long), c = Math.cos(slope), s = Math.sin(slope);
+    const part = 1.7 * hash(i + 0.3) - 0.85, at = (x) => middle(run, x) + part * room(run, x), y = sy(at(wx));
+    if (y < -20 || !room(run, wx) || at(wx) < land.ground(wx)) continue;
+    const slope = Math.atan2(sy(at(wx + 0.5 * long / k)) - y, 0.5 * long), c = Math.cos(slope), s = Math.sin(slope);
     g.globalAlpha = some * Math.min(1, 0.4 + 0.3 * hash(i + 0.5) + 0.3 * go);
     g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * y);
     lance(g, i % 3 ? p : white, 0, long, 3 + 4 * hash(i + 0.9) + 2.5 * go);
@@ -101,14 +114,59 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
     g.stroke();
   }
   g.lineJoin = 'round'; g.strokeStyle = core; g.globalAlpha = 0.95; g.lineWidth = 2.2 + 1.2 * inside + 1.4 * flow;
-  for (const edge of [up, down]) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
+  for (const [top, foot] of parts) { line(top); line(foot); }
+  for (const hole of breaks) lips(g, { run, w, core, sx, sy }, hole);
   if (go > 0.05) { // light that runs along them
     g.strokeStyle = '#ffffff'; g.globalAlpha = 0.35 + 0.6 * go; g.lineWidth = 3 + 4 * go;
     g.setLineDash([50 + 110 * go, 230 - 110 * go]); g.lineDashOffset = (rush * 1.2) % 280;
-    for (const edge of [up, down]) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
+    for (const [top, foot] of parts) { line(top); line(foot); }
     g.setLineDash([]);
   }
   g.lineJoin = 'miter';
+}
+
+// A fast stretch: solid light between two hard edges, with arrows that run along it.
+function lane(g, { run, light, left, right, sx, sy, go }, b) {
+  const l = laneOf(run, b);
+  if (!l || l.to < left || l.from > right) return;
+  const y = [[], []], long = l.to - l.from, bright = l.on || l.won ? 1 : l.done ? 0.25 : 0.7;
+  for (let i = 0; i <= 14; i++) { const wx = l.from + (long * i) / 14, [low, high] = laneAt(run, l, wx); y[0].push([sx(wx), sy(high)]); y[1].push([sx(wx), sy(low)]); }
+  g.fillStyle = light; g.globalAlpha = 0.75 * bright;
+  g.beginPath(); for (const q of y[0]) g.lineTo(q[0], q[1]); for (const q of y[1].slice().reverse()) g.lineTo(q[0], q[1]); g.fill();
+  g.strokeStyle = '#ffffff'; g.globalAlpha = bright; g.lineWidth = 4 + 2 * go; g.lineJoin = 'round';
+  for (const edge of y) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
+  g.lineWidth = 5;
+  const at = (part, up) => { const wx = l.from + long * part, [low, high] = laneAt(run, l, wx); return [sx(wx), sy(low + (high - low) * up)]; };
+  const many = 5, moved = (time * 1.6) % 1;
+  for (let i = 0; i < many; i++) {
+    const p = (i + moved) / many, tip = at(Math.min(1, p + 0.06), 0.5), a = at(p, 0.85), c = at(p, 0.15);
+    g.globalAlpha = bright * Math.sin(Math.PI * p);
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(tip[0], tip[1]); g.lineTo(c[0], c[1]); g.stroke();
+  }
+}
+
+// Where it breaks off and where it goes on: an open mouth on each side of the gap.
+function holes(run, e) {
+  const all = [], { bends } = e;
+  for (let i = 0; i < bends.length; i++) {
+    const b = bends[i], o = openOf(run, b), next = bends[i + 1], n = next && openOf(run, next), gap = e.w.gaps && gapOf(run, b);
+    if (gap && gap.to < (o?.to ?? b.to)) all.push({ ...gap, won: b.won });
+    const from = Math.min(o?.to ?? b.to, gap?.from ?? Infinity);
+    if (n && !(gap && gap.to < (o?.to ?? b.to))) all.push({ from, to: n.from, won: false });
+    else if (n) all.push({ from: o?.to ?? b.to, to: n.from, won: false });
+  }
+  return all;
+}
+function lips(g, { run, w, core, sx, sy }, gap) {
+  if (sx(gap.to) < -60 || sx(gap.from) > w + 60) return;
+  g.strokeStyle = gap.won ? '#ffffff' : core; g.globalAlpha = 1; g.lineWidth = 6;
+  for (const wx of [gap.from - 4, gap.to + 4]) {
+    const at = middle(run, wx), wide = room(run, wx);
+    if (!wide) continue;
+    g.beginPath();
+    for (let i = -8; i <= 8; i++) { const t = i / 8, y = Math.max(run.land.ground(wx) + 6, at + wide * t); g.lineTo(sx(wx - 0.35 * wide * (1 - t * t)), sy(y)); }
+    g.stroke();
+  }
 }
 
 // The ride: the wind piles up in front of the ball, one shell of it after another,
