@@ -2141,6 +2141,43 @@ test('tunnels: none runs along the land, and where one opens the boost stays wit
   }
 });
 
+test('tunnels: you come down in one about as fast as anywhere, and are fast inside', () => {
+  const speeds = (name) => {
+    const touch = { in: [], out: [] }, high = [], mid = (l) => l.sort((a, b) => a - b)[l.length >> 1];
+    for (let seed = 1; seed <= 6; seed++) {
+      let was = false;
+      play(numbers(name), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+        const e = r.land.event, inside = e?.on && !e.over;
+        const low = r.height < 80;
+        if (low && !was && !r.opening) touch[inside ? 'in' : 'out'].push(r.dash);
+        was = low;
+        if (inside && r.height > 700 && windAt(r, r.x, r.y) > 0.9) high.push(r.dash);
+      } });
+    }
+    return { more: mid(touch.in) / mid(touch.out), high: mid(high) };
+  };
+  const now = speeds('Open'), was = speeds('Wind');
+  assert.ok(now.more < was.more - 0.08, `${now.more} ${was.more}`);
+  assert.ok(now.high > 0.85 * was.high, `${now.high} ${was.high}`);
+});
+
+test('tunnels: a miss in one takes from the boost, hardly from your speed, and never ends the run', () => {
+  const after = (name) => {
+    let kept = null;
+    during(name, 2, MOVES.mixed(), (r, e) => {
+      if (kept || !(e.flow > 0.5) || r.hooked) return;
+      const o = Object.assign(Object.create(Object.getPrototypeOf(r)), r, { tell: null }), pace = o.pace, flow = e.flow;
+      o.bare = name === 'Open' ? false : o.bare;
+      o.tumble();
+      kept = [o.pace / pace, e.flow / flow, o.dead];
+      e.flow = flow;
+    });
+    return kept;
+  };
+  assert.deepEqual(after('Open').map((v) => (typeof v === 'number' ? Math.round(v * 100) : v)), [85, 50, false]);
+  assert.equal(Math.round(after('Wind')[0] * 100), 50); // the main game's stays as it is
+});
+
 test('boost: the low stretches are for swings, a skip only clips them', () => {
   const low = (move) => {
     let won = 0, all = 0;
