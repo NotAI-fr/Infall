@@ -69,3 +69,9 @@ test('runs that the game could not have made do not count', () => {
   assert.equal(runFault(run(100, { time: 600 })), 'impossible', 'the line must be as long as the run');
   for (const bad of [null, {}, run(1.5), run(-1), run(NaN), run(1, { fast: '9' }), { ...run(5), trace: [[0, 0, 0, 1], ['x', 0, 0, 1]] }]) assert.equal(runFault(bad), 'unreadable');
 });
+
+test('the game and the Android app name the same server', () => {
+  const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  const [, at] = read('game/online.js').match(/SERVER = '([^']+)'/);
+  assert.ok(read('wrap/android/Game.java').includes(`BOARD = "${at}/"`));
+});

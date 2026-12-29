@@ -63,6 +63,46 @@ body,button{font-family:Outfit,system-ui,sans-serif}
 @media(max-height:480px){#update{top:14px}}
 #settings[inert]{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
 #panel,#looks{z-index:2}
+/* the leaderboard */
+#panel .switch{grid-template-columns:1fr auto;align-items:center;min-height:56px;padding:0;border-top:1px solid #fff2}
+#panel .switch small{display:block;color:#fffa;font-size:14px}
+#panel .switch input{appearance:none;-webkit-appearance:none;grid-column:auto;width:46px;height:28px;border-radius:14px;background:#fff4;position:relative;touch-action:manipulation;transition:background .15s}
+#panel .switch input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s,background .15s}
+#panel .switch input:checked{background:#fff}
+#panel .switch input:checked::after{transform:translateX(18px);background:#000}
+#ranks{position:fixed;top:max(14px,env(safe-area-inset-top));left:16px;display:flex;align-items:center;gap:8px;min-width:48px;height:48px;padding:12px;border:0;border-radius:24px;background:#0006;color:#fff;font-weight:600;font-size:15px;touch-action:manipulation}
+#ranks svg,.round svg{display:block;width:24px;height:24px}
+#rank:not(:empty){padding-right:6px}
+#board{position:fixed;inset:0;z-index:3;overflow-y:auto;overscroll-behavior:contain;background:#050507;color:#fff;opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}
+#board.open{opacity:1;visibility:visible;transition:opacity .16s}
+#board>div{display:flex;flex-direction:column;max-width:560px;min-height:100%;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)) 26px}
+#board h2{margin:0;font-size:30px;font-weight:300;line-height:48px;letter-spacing:.02em}
+#board .round{position:fixed;z-index:1;top:max(14px,env(safe-area-inset-top));width:48px;height:48px;padding:12px;border:0;border-radius:50%;background:#050507c0;color:#fff;touch-action:manipulation}
+#shut{right:16px}#back{left:16px}
+#board [hidden],#ranks[hidden]{display:none!important}
+#naming{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:14px 10px 10px 0}
+#naming p{grid-column:1/-1;margin:0;color:#fffa;font-size:15px}
+#naming #fault{color:#fff;min-height:21px}
+#name{-webkit-user-select:text;user-select:text;min-width:0;height:48px;padding:0 16px;border:1.5px solid #fff6;border-radius:24px;background:none;color:#fff;font:500 18px Outfit,system-ui,sans-serif;outline:0}
+#name:focus{border-color:#fff}
+#join,#retry{min-width:84px;padding:4px 22px;border:0;border-radius:24px;background:#fff;color:#000;font-weight:600}
+#join:disabled{opacity:.5}
+#list{flex:1;margin:10px 0 0;padding:0;list-style:none}
+#list button{display:grid;grid-template-columns:1.5em 14px 1fr auto;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 10px 0 0;border:0;border-radius:0;text-align:left;font-size:18px;font-weight:300;touch-action:manipulation}
+#list li+li{border-top:1px solid #fff1}
+#list i{width:14px;height:14px;border:2px solid var(--hot);border-radius:50%;background:#000;box-shadow:0 0 9px var(--hot)}
+#list .place{color:#fffa}
+#list .place,#list .score{font-variant-numeric:tabular-nums}
+#list .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .own .name,#list .own .score{font-weight:600}
+#list .own .place{color:#fff}
+#note{margin:14px 10px 0 0;color:#fffa;font-size:15px}
+#note:empty{display:none}
+#retry{align-self:start;margin-top:12px}
+#foot{display:flex;gap:24px;margin-top:18px}
+#foot button{min-height:44px;padding:0;border:0;color:#fffa;font-size:15px}
+#run{z-index:0;touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){#board,#board.open{transition:none}}
 </style>
 </head>
 <body>
@@ -76,6 +116,7 @@ body,button{font-family:Outfit,system-ui,sans-serif}
 <section id="panel" aria-label="Settings" inert>
   <header><h2>Settings</h2><button id="done">Done</button></header>
   <div id="volumes"></div>
+  <label class="switch"><span>Online leaderboard<small>Off, the game sends nothing</small></span><input type="checkbox" role="switch" id="online"></label>
   <p>To pause, tap with two fingers. On a keyboard, press Esc.</p>
   <details id="advanced">
     <summary>Advanced</summary>
@@ -83,6 +124,25 @@ body,button{font-family:Outfit,system-ui,sans-serif}
     <div id="sliders"></div>
     <div><button id="reset">Reset</button><button id="copy">Copy</button></div>
   </details>
+</section>
+<button id="ranks" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 20V13H9V20ZM9 20V5H15V20ZM15 20V10H21V20Z"/></svg><span id="rank"></span></button>
+<section id="board" aria-label="Leaderboard" inert>
+  <div>
+    <h2>Leaderboard</h2>
+    <form id="naming" hidden>
+      <p id="why"></p>
+      <input id="name" aria-label="Your name" placeholder="Your name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      <button id="join">Join</button>
+      <p id="fault" role="alert"></p>
+    </form>
+    <p id="note" role="status"></p>
+    <button id="retry" hidden>Try again</button>
+    <ol id="list"></ol>
+    <div id="foot" hidden><button id="rename">Change name</button><button id="leave">Delete my entry</button></div>
+  </div>
+  <canvas id="run" role="img" hidden></canvas>
+  <button id="back" class="round" aria-label="Back to the board" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12L14.5 18.5"/></svg></button>
+  <button id="shut" class="round" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button>
 </section>
 <script type="module" src="game/main.js"></script>
 </body>

@@ -53,6 +53,18 @@ The rules in full, the versions behind them, and the tools to change them.
 
 The movement of 0.35.0 is locked: two tests fail if it changes. The combo pays on top of it.
 
+## Leaderboard
+
+One board with the best run of each player, off until a player turns it on in the settings and picks a name. `game/online.js` talks to the server, `game/board.js` draws the list and a tapped run, the latter with the end screen's own `drawCard()`. The game never waits for the server: the best run that counts is kept on the device and sent when there is a connection. A run counts in the main game with no slider moved from its fall to its end.
+
+The server is in `server/`: a Cloudflare Worker (`board.js`) with a D1 database, both on the free plan. `rules.js` says which names and runs it takes. There are no passwords: joining gives the device a random key, and the server keeps only its hash. Whoever loses the key, by removing the game for example, cannot get the entry back. Its address is in `game/online.js` and `wrap/android/Game.java`.
+
+With Node.js and a sign-in by `npx wrangler login`, in `server/`:
+
+- Try it on your computer: `npx wrangler d1 migrations apply infall --local`, then `npx wrangler dev`
+- Put a change online: `npx wrangler d1 migrations apply infall --remote`, then `npx wrangler deploy`
+- Delete an entry: `npx wrangler d1 execute infall --remote --command "DELETE FROM players WHERE name = 'the name'"`
+
 ## Where the feel comes from
 
 - Speed that falls and climbs with the arc, and paths that never stop dead: Jamie Fristrom on the swinging of [Spider-Man 2 and Energy Hook](https://code.tutsplus.com/swinging-physics-fur-spielerbewegungen-wie-in-spider-man-2-und-energy-hook--gamedev-8782t), and Ryan Smith of Insomniac on [carrying momentum from one move into the next](https://www.gamesradar.com/it-took-three-whole-years-for-insomniac-to-get-marvels-spider-mans-web-swinging-just-right)
@@ -83,6 +95,7 @@ Saved numbers of versions David liked are in `versions/`. Saved earlier ideas: s
 - `sound/`: makes `game/sounds.json`
 - `game/dive.js`: the start, from space to the land
 - `game/pause.js`: the pause, and the line of light that counts down to going on
+- `game/board.js`, `game/online.js`: the leaderboard, and the way to its server
 - `game/show.js`: focus moments, the way through the ground, and the end screen
 - `game/type.js`, `game/font.js`: all writing, in the Outfit font (SIL Open Font License, `game/Outfit-LICENSE.txt`)
 - `game/shatter.js`: a ceiling or the ground breaking
