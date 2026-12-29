@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.65.0 - 2026-12-29
+
+- On the events page, the low roof hangs in arches now. A short arch fits a swing, a tall one a skip with a throw back down. Every low place you get under without a miss kicks harder than the last, and they hang a little lower as it goes on. Hitting the roof is still a miss.
+- High wind, Collapse and the main game are the same as in 0.64.0.
+
 ## 0.64.0 - 2026-12-29
 
 - Events, to try on a page of their own: about ten seconds in which a land changes which move is best. At most one per land, never the same twice in a row, announced ahead of the ball. None of them can end a run by itself.

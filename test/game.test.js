@@ -1974,6 +1974,28 @@ test('low roof: the ball stays under it, a hit costs pace and the combo, and nev
   assert.ok(bumps > 5 && squeezes > 5, `${bumps} ${squeezes}`);
 });
 
+test('low roof: there is always room at the low places, arches between them, and flying with it pays more than skipping on', () => {
+  const paid = (thumb) => {
+    let low = 0, squeezes = 0;
+    for (let seed = 1; seed <= 5; seed++) {
+      let told = false, been = 0;
+      during('Roof', seed, thumb(), (r, e) => {
+        if (!told) { told = true; const { tell } = r; r.tell = (event, v) => { tell?.(event, v); if (event === 'squeeze') squeezes++; }; }
+        if (e.under === been) return;
+        been = e.under;
+        const at = e.necks[been - 1], next = e.necks[been], hangs = (x) => roofAt(r, x) - r.land.ground(x);
+        if (next === undefined) return;
+        low++;
+        assert.ok(hangs(at) >= 649, `${hangs(at)}`);
+        assert.ok(roofAt(r, (at + next) / 2) - (roofAt(r, at) + roofAt(r, next)) / 2 > 500, 'an arch');
+        assert.ok(next - at > 0.9 * numbers('Roof').events.least, 'never a beat too quick to fly');
+      });
+    }
+    return squeezes / low;
+  };
+  assert.ok(paid(MOVES.mixed) > 1.15 * paid(MOVES.skips));
+});
+
 test('high wind: it lifts a ball that rises and carries it on, and never holds up one that falls', () => {
   const at = (vy) => { // one second from the same place, with the wind and without
     const go = (on) => {
