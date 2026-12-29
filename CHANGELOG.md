@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.69.0 - 2026-12-29
+
+- On the events page, the wind no longer lifts you. In the tunnel, skips, swings and throws rise and fall as they do everywhere else. Before, a skip in there hung in the air almost twice as long.
+- The tunnel is the fastest part of a run now, where it used to be slower than the land outside. It pushes forward only, from the moment you are in it, and harder the longer you stay.
+- When you leave the land inside it, the bend ahead settles on the flight you just began. Some bends you fly, some fall away at the top of your flight and ask for a throw, some stay low. Each one comes down to the land, which lights up there.
+- The view opens for as long as the tunnel lasts, so you see as far ahead in time as you are used to.
+- The low roof, Collapse and the main game are the same as before.
+
 ## 0.68.0 - 2026-12-29
 
 - On the events page, High wind is a tunnel now. It weaves ahead of you in bends that each follow one move: a low swing, a skip, or a skip with a throw back down. The longer you stay in it, the harder it drives you on, and at its end it rises high for one big throw.

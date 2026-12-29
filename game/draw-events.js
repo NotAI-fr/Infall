@@ -77,6 +77,14 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
     lance(g, i % 3 ? p : white, 0, w * (0.13 + 0.17 * hash(i + 0.8)) * (1 + 0.5 * flow), 3 + 4 * hash(i + 0.9) + 2 * flow);
   }
   g.setTransform(m, 0, 0, m, 0, 0);
+  // Where it comes down the land lights up: there you skip or swing on into the next bend.
+  for (const b of e.bends) {
+    const half = 0.16 * (b.to - b.from), px = sx(b.to);
+    if (b.to < start || px < -half * k || px > w + half * k) continue;
+    g.strokeStyle = core; g.globalAlpha = 0.9; g.lineWidth = 5; g.beginPath();
+    for (let i = -8; i <= 8; i++) { const wx = b.to + (i / 8) * half; g.lineTo(sx(wx), sy(land.ground(wx)) - 1); }
+    g.stroke();
+  }
   g.lineJoin = 'round'; g.strokeStyle = core; g.globalAlpha = 0.95; g.lineWidth = 2.2 + 1.2 * inside + 1.4 * flow;
   for (const edge of [up, down]) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
   g.lineJoin = 'miter';
