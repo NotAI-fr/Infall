@@ -95,7 +95,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   const close = numbers('Close'), deeper = [3, 5].map((start) => ({ ...close, lands: { ...close.lands, start } })); // steps, where the land drops away at once
   for (const feel of [...feels, ...deeper]) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
     const bold = feel.lands?.endless === 'wild'; // here a dive goes almost straight down a cliff, and the way out of a swing uphill bends a little more
-    let last = null, floor = 1, moves = 0, low = 0, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
+    let last = null, floor = 1, moves = 0, low = 0, landed = false, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
@@ -105,8 +105,9 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
         .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
       assert.ok((bold ? r.speed : r.vx) > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
       assert.ok(r.height - fell < (feel.events ? 4600 /* the wind lifts it */ : feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && !(feel.events && landed) && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
+      landed = r.height < BALL + 0.5; // a swing that brushes the land turns along it one step later
       moves = r.moves;
       floor = r.floor;
     } });
@@ -1955,23 +1956,24 @@ test('events: at most one in a land, never the same twice in a row, and none lan
   }
 });
 
-test('low roof: the ball stays under it, a hit costs pace and the combo, and never the run', () => {
+test('low roof: the ball stays under it, and a hit is no miss: a little pace, never a stage, the combo or the run', () => {
   let bumps = 0, squeezes = 0;
-  for (let seed = 1; seed <= 5; seed++) {
-    let pace = 0, told = false;
+  for (const thumb of [0.03, 0.08]) for (let seed = 1; seed <= 5; seed++) {
+    let told = false, was = null, hit = null;
     during('Roof', seed, MOVES.skips(), (r) => {
-      if (!told) { told = true; r.tell = (event) => {
-        if (event === 'squeeze') squeezes++;
-        if (event !== 'bump') return;
-        bumps++;
-        assert.equal(r.combo.sum, 0);
-        pace = r.pace;
-      }; }
+      if (!told) { told = true; const { tell } = r; r.tell = (event, v) => { tell?.(event, v); if (event === 'squeeze') squeezes++; if (event === 'bump') hit = r.time; }; }
       assert.ok(r.y + BALL <= roofAt(r, r.x) + 1);
-      if (pace) { assert.ok(r.pace <= 0.51 * pace + 1e-9 && !r.dead && !r.bare); pace = 0; }
-    });
+      assert.ok(!r.dead, 'nothing in here ends a run');
+      if (hit && was) {
+        bumps++;
+        assert.ok(r.pace >= was.pace - 0.07 && r.stage >= was.stage, `${was.pace} ${r.pace}`);
+        assert.ok(r.combo.sum >= was.sum && r.speed > 0.9 * was.speed);
+      }
+      hit = null;
+      was = { pace: r.pace, stage: r.stage, sum: r.combo.sum, speed: r.speed };
+    }, { thumb });
   }
-  assert.ok(bumps > 5 && squeezes > 5, `${bumps} ${squeezes}`);
+  assert.ok(bumps > 10 && squeezes > 10, `${bumps} ${squeezes}`);
 });
 
 test('low roof: there is always room at the low places, arches between them, and flying with it pays more than skipping on', () => {
@@ -1986,7 +1988,7 @@ test('low roof: there is always room at the low places, arches between them, and
         const at = e.necks[been - 1], next = e.necks[been], hangs = (x) => roofAt(r, x) - r.land.ground(x);
         if (next === undefined) return;
         low++;
-        assert.ok(hangs(at) >= 649, `${hangs(at)}`);
+        assert.ok(hangs(at) >= 699, `${hangs(at)}`);
         assert.ok(roofAt(r, (at + next) / 2) - (roofAt(r, at) + roofAt(r, next)) / 2 > 500, 'an arch');
         assert.ok(next - at > 0.9 * numbers('Roof').events.least, 'never a beat too quick to fly');
       });
