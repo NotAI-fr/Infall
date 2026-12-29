@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.68.0 - 2026-12-29
+
+- On the events page, High wind is a tunnel now. It weaves ahead of you in bends that each follow one move: a low swing, a skip, or a skip with a throw back down. The longer you stay in it, the harder it drives you on, and at its end it rises high for one big throw.
+- On a way down you can throw, then catch it with a swing or skip off the land and bounce back in. A short trip outside costs nothing. Stay out and the boost fades, and that is all it costs.
+- The wind lifts you where the tunnel rises, never where it falls. The stream overhead and the speed it stored are gone.
+- The low roof, Collapse and the main game are the same as before.
+
 ## 0.67.0 - 2026-12-29
 
 - On the events page, High wind is something to ride now. The longer you stay in the stream, the more of it piles up in front of the ball, in up to three shells of light. A throw takes all of that down with it, and a clean skip or swing at the bottom keeps it as pace. Ride too long and it flickers and is gone, until you touch the ground again.

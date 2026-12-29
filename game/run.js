@@ -149,9 +149,7 @@ export class Run {
   // way forward changes. How high and how long it flies stays as it is.
   strideAt(x, y) {
     const [most, least, fall] = this.feel.swoop;
-    const stride = least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
-    if (!this.feel.events) return stride;
-    return stride + events.windAt(this, x, y) * Math.max(0, this.feel.events.wind.carry - stride); // the wind carries you over as much land as down low
+    return least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
   }
   // How close the chaser is: 0 out of sight, 1 at your heels.
   get danger() { return this.feel.events ? events.near(this) : this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }

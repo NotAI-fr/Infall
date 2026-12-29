@@ -7,11 +7,11 @@
 //   throw back down. Every low place you get under kicks harder than the last.
 //   Touching the roof ends that row and costs a little pace, never a stage: it is
 //   no miss, you slide along under it and play on.
-// wind: a stream of light high above. Rise into it and it carries you, up and on.
-//   The longer you ride it the more it winds itself round the ball, and a throw
-//   out of it spends all of that on the dive. A clean skip or swing at the
-//   bottom keeps it as pace. Ride too long and it is gone, until you have
-//   touched down again.
+// wind: a tunnel of wind that weaves ahead of you, from the land up and back down,
+//   in bends that each follow the flight of one move: a low swing, a skip, or a
+//   skip with a throw back down. The longer you stay in it the more it drives
+//   you on. Out of it that fades, and costs nothing else. It lifts you where it
+//   rises, but the way down is yours. At its end it rises high, for one big throw.
 // collapse: the land behind falls away, as fast as you have been going. If it
 //   catches you, you lose a stage. Get to solid land first and it throws you on.
 //
@@ -49,6 +49,10 @@ function plan(run) {
     land.event.necks = [from];
     arches(run, land.event);
   }
+  if (kind === 'wind') {
+    Object.assign(land.event, { to: Infinity, flow: 0, inside: 0, steps: 0, bends: [{ kind: 'mouth', from: from - 0.8 * pace, to: from }] });
+    bends(run, land.event);
+  }
   land.only = SUITS[kind];
 }
 
@@ -76,9 +80,15 @@ export function age(run, dt) {
     run.bare = false; // a miss costs what it always costs, but two in a row in here do not end the run
     thread(run, e);
   }
+  if (e.on && !e.over && e.kind === 'wind') bends(run, e);
   if (e.on && !e.over && x > e.to) {
     e.over = true;
     land.only = null;
+    if (e.kind === 'wind' && e.flow > 0.6) { // out at the far end: up you go
+      run.burst += f.wind.last * e.flow;
+      run.say('clear', 1);
+      run.light();
+    }
     if (e.kind === 'collapse' && !e.hits) {
       run.burst += f.collapse.kick;
       run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + f.collapse.pace));
@@ -188,63 +198,65 @@ export function press(run) {
 
 export function hear(run, event) {
   const e = run.land.event;
-  if (run.combo && e?.cash) {
-    const { pays } = run.feel.events.wind;
-    if (event === 'skip' || event === 'good') {
-      run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + pays * e.cash));
-      run.light();
-    }
-    if (['skip', 'good', 'tumble', 'scrape', 'smash'].includes(event)) e.cash = e.left = 0;
-  }
   if (run.combo && e?.kind === 'roof' && e.on && !e.over && (event === 'tumble' || event === 'scrape')) { e.row = 0; e.missed = true; }
 }
 
 // ---- high wind
-export function windAt(run, x, y) { // 0 to 1
-  const e = run.land.event;
-  if (e?.kind !== 'wind') return 0;
-  const { from, soft } = run.feel.events.wind, ends = smooth(Math.min(x - e.from, e.to - x) / (0.25 * e.pace));
-  return ends && ends * smooth((y - run.land.levelAt(x) - from) / soft);
+// The bends come as you go, at the speed you have by then. Two ahead of you they no longer move.
+const ROUND = ['skip', 'swing', 'throw', 'swing', 'swing', 'throw', 'skip'];
+function bends(run, e) {
+  if (e.to < Infinity) return;
+  const w = run.feel.events.wind, all = e.bends, pace = Math.max(run.feel.events.least, (run.lately + run.dash) / 2);
+  const add = (kind) => { const { to } = all.at(-1); all.push({ kind, from: to, to: to + w[kind][0] * pace }); };
+  if (e.on && run.time - e.on > run.feel.events.lasts - 3) {
+    add('rise');
+    e.to = all.at(-1).to;
+    return;
+  }
+  while (all.at(-3)?.from === undefined || run.x > all.at(-3).from) add(ROUND[(all.length - 1) % ROUND.length]);
+}
+const bendAt = (e, x) => { let n = e.bends.length - 1; while (n > 0 && x < e.bends[n].from) n--; return e.bends[n]; };
+export function middle(run, x) { // the height of its middle
+  const { land, feel: { events: { wind: w } } } = run, b = bendAt(land.event, x), q = clamp((x - b.from) / (b.to - b.from)), low = even(land, x) + w.low;
+  if (b.kind === 'mouth') return low;
+  const [, tall, top] = w[b.kind]; // round at the foot, so a throw can turn into a swing there, or go on through and skip back in
+  return low + tall * smooth(q < top ? q / top : (1 - q) / (1 - top));
+}
+export function room(run, x) { // from there to its edges. It opens like a funnel, and the end of it frays
+  const { bends: all, to } = run.land.event, { wide } = run.feel.events.wind, [{ from, to: neck }] = all;
+  if (x < from || x > to) return 0;
+  return wide * (1 + 0.8 * (1 - smooth((x - from) / (neck - from))));
+}
+export function windAt(run, x, y) { // 0 outside, 1 well inside
+  if (run.land.event?.kind !== 'wind') return 0;
+  const wide = room(run, x);
+  return wide && smooth((wide - Math.abs(y - middle(run, x))) / 140);
 }
 export function blow(run, dt) {
   const e = run.land.event;
-  if (e?.kind !== 'wind') return;
-  const w = run.feel.events.wind, much = windAt(run, run.x, run.y), free = !run.hooked && run.skid <= 0;
-  if (run.combo) ride(run, e, w, much, free, dt);
-  if (!free || !much) return;
-  // Every push eases in and out, by how deep you are in it, how fast you rise and how
-  // much room is left above. A fall stays as heavy as ever.
-  const high = run.y - run.land.levelAt(run.x), left = w.top - high - Math.max(0, run.vy) ** 2 / (2 * run.pull);
-  run.vy += much * w.lift * smooth(run.vy / 900) * smooth(left / 900) * dt;
-  run.vx += much * Math.max(0, Math.min(w.most, w.flow * run.topSpeed) - run.vx) * w.push * dt;
+  if (e?.kind !== 'wind' || e.over) return;
+  const w = run.feel.events.wind, { x, y } = run, much = windAt(run, x, y);
+  if (run.combo) follow(run, e, w, much, dt);
+  if (run.hooked || run.skid > 0) return;
+  const wide = room(run, x);
+  if (!wide) return;
+  const at = middle(run, x), climb = ((middle(run, x + 80) - at) / 80) * run.dash, near = smooth((w.reach * wide - Math.abs(y - at)) / 250); // it draws you in from a little way off
+  if (climb > 0) run.vy += near * Math.max(0, Math.min(w.lift, w.grip * (climb - run.vy) + 2 * w.grip * (at - y))) * dt; // it carries you up with it, and only up
+  run.vx += much * (0.3 + 0.7 * e.flow) * Math.max(0, Math.min(w.most, (1 + w.faster * e.flow ** 2) * run.topSpeed) - run.vx) * w.push * dt;
 }
-// What a ride stores, and the throw that spends it.
-function ride(run, e, w, much, free, dt) {
-  if (run.skid > 0 || run.height < 160) { e.ride = e.wound = 0; e.spent = false; } // touched down: the next ride starts from nothing
-  if (run.diving && !run.breaking && e.wound > 0.1) {
-    e.cash = e.wound ** 2; // so the last moment of a ride is worth the most
-    e.left = w.kick * e.cash;
-    e.wound = 0;
-    e.spent = true;
-    run.say('cash', e.cash);
-  }
-  if (e.left > 1 && run.vy < 0) { // all of it goes the way you dive
-    const part = e.left * Math.min(1, 9 * dt), k = 1 + part / run.speed;
-    e.left -= part;
-    run.vx *= k;
-    run.vy *= k;
-  }
-  if (!free || e.spent) return;
-  if (much < 0.3) { e.wound = Math.max(0, (e.wound || 0) - 2 * dt); return; }
-  if (!e.ride) run.say('gust', 1);
-  const was = Math.floor(3 * (e.wound || 0) + 1e-6);
-  e.ride = (e.ride || 0) + dt;
-  e.wound = clamp(e.ride / w.winds);
-  const now = Math.floor(3 * e.wound + 1e-6);
-  if (now > was) run.say('gather', now / 3);
-  if (e.ride > w.winds + w.holds) {
-    e.wound = 0;
-    e.spent = true;
-    run.say('spill', 1);
+function follow(run, e, w, much, dt) {
+  const was = e.flow;
+  if (much > 0.2) {
+    if (e.out !== 0) { e.out = 0; if (was < 0.05) run.say('gust', 1); }
+    e.flow = Math.min(1, was + dt / w.grows);
+    e.inside += dt;
+    run.pace = Math.max(run.pace, Math.min(run.mostPace, run.pace + w.pace * e.flow ** 2 * dt));
+    const step = Math.floor(3 * e.flow + 1e-6);
+    if (step > e.steps) { run.burst += w.kick * step; run.say('gather', step / 3); run.light(); }
+    e.steps = Math.max(e.steps, step);
+  } else {
+    e.out = (e.out || 0) + dt;
+    if (e.out > w.grace) e.flow = Math.max(0, was - dt / w.fades); // a graze costs nothing
+    if (!e.flow && was) { e.steps = 0; run.say('spill', 1); }
   }
 }

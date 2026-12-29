@@ -1,6 +1,6 @@
 // Draws the events in the space look. All of it is made of what the look already
 // has: the sharp edge of a world, streaks of light, and black land.
-import { roofAt, windAt } from './events.js';
+import { middle, roofAt, room, windAt } from './events.js';
 import { beam, lance, drawOver, hide, part } from './space.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -44,65 +44,54 @@ function roof(g, { run, w, h, k, left, sy, color, light, star }, e) {
   drawOver(g, { w, h, bx: 0, y, color: color[5], light, star, dash: run.dash, left, k, row: clamp(row), flash });
 }
 
-// Light that streams past overhead, faster than you. It starts where the lines run,
-// and it bends down to them, so you see how high you have to get.
-export const streams = (run) => run.land.event?.kind === 'wind' && run.x > run.land.event.from + 0.2 * run.land.event.pace && run.x < run.land.event.to - 0.2 * run.land.event.pace; // once they are there, its own streaks take the place of the usual ones
+// The tunnel: two clear edges with light between them, and streaks that rush along
+// inside, faster than you. It glows brighter the longer you have been in it.
+export const streams = (run) => run.land.event?.kind === 'wind' && windAt(run, run.x, run.y) > 0.5; // in it, its own streaks take the place of the usual ones
+let drift = 0;
 function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
-  if (right < e.from || left > e.to) return;
-  const { from, top } = run.feel.events.wind, { land } = run, m = g.getTransform().a, p = beam(light), white = beam('#ffffff');
-  const shown = (wx) => clamp(Math.min(wx - e.from, e.to - wx) / (0.25 * e.pace)), full = clamp(e.ride / run.feel.events.wind.winds || 0);
-  inside += (windAt(run, run.x, run.y) * (e.spent ? 0.4 : 1) - inside) * (1 - Math.exp(-dt * 7)); // eased: nothing in the picture jumps as you cross the line
-  const many = Math.round(22 * Math.min(1.8, Math.sqrt(w / 412))), wide = w / k + 2600, go = 5200; // it overtakes you by this much
-  drift += (run.dash * 0.12 + go) * dt;
+  const start = e.bends[0].from;
+  if (right < start || left > e.to) return;
+  inside += (windAt(run, run.x, run.y) - inside) * (1 - Math.exp(-dt * 7)); // eased: nothing in the picture jumps as you cross the edge
+  const { land } = run, m = g.getTransform().a, p = beam(light), white = beam('#ffffff'), flow = e.over ? 0 : e.flow, step = 14;
+  drift += (run.dash * 0.12 + 4200 + 3000 * flow) * dt;
+  const a = Math.max(-step, Math.floor(sx(start) / step) * step), b = Math.min(w + step, sx(e.to)), up = [], down = [];
+  for (let px = a; px <= b; px += step) {
+    const wx = left + px / k, at = middle(run, wx), wide = room(run, wx);
+    if (!wide) continue;
+    up.push([px, Math.max(-9, sy(at + wide))]);
+    down.push([px, sy(Math.max(at - wide, land.ground(wx) + 6))]);
+  }
+  if (up.length < 2) return;
+  g.fillStyle = light; g.globalAlpha = 0.13 + 0.1 * inside + 0.14 * flow;
+  g.beginPath(); for (const q of up) g.lineTo(q[0], q[1]); for (let i = down.length - 1; i >= 0; i--) g.lineTo(down[i][0], down[i][1]); g.fill();
+  // Streaks, each on a line of its own between the edges.
+  const many = Math.round(20 * Math.min(1.8, Math.sqrt(w / 412))), span = w / k + 2600;
   for (let i = 0; i < many; i++) {
-    const up = hash(i + 0.3) ** 1.6, at = ((((hash(i) * wide + drift * (0.7 + 0.6 * hash(i + 0.6))) % wide) + wide) % wide) - 1300, wx = left + at, much = shown(wx);
-    if (much <= 0) continue;
-    const high = from + 160 + (top - from) * up, y = sy(land.levelAt(wx) + high), slope = -Math.atan((land.levelAt(wx + 400) - land.levelAt(wx - 400)) / 800);
-    if (y < -20) continue;
-    const c = Math.cos(slope + Math.PI), s = Math.sin(slope + Math.PI), size = 3 + 5 * hash(i + 0.9) + 2 * inside;
-    g.globalAlpha = much * (0.5 + 0.35 * hash(i + 0.5) + 0.15 * inside);
+    const wx = left + ((((hash(i) * span + drift * (0.7 + 0.6 * hash(i + 0.6))) % span) + span) % span) - 1300;
+    if (wx < start || wx > e.to) continue;
+    const part = 1.7 * hash(i + 0.3) - 0.85, line = (x) => middle(run, x) + part * room(run, x), y = sy(line(wx));
+    if (y < -20 || line(wx) < land.ground(wx)) continue;
+    const slope = Math.atan2(sy(line(wx - 300)) - y, -300 * k), c = Math.cos(slope), s = Math.sin(slope);
+    g.globalAlpha = 0.45 + 0.35 * hash(i + 0.5) + 0.2 * flow;
     g.setTransform(m * c, m * s, -m * s, m * c, m * sx(wx), m * y);
-    lance(g, i % 3 ? p : white, 0, w * (0.22 + 0.3 * hash(i + 0.8)) * (1 + 0.4 * inside), size);
+    lance(g, i % 3 ? p : white, 0, w * (0.13 + 0.17 * hash(i + 0.8)) * (1 + 0.5 * flow), 3 + 4 * hash(i + 0.9) + 2 * flow);
   }
   g.setTransform(m, 0, 0, m, 0, 0);
-  // It has a surface like water, seen from below: a clear line, and a thin light over it.
-  const under = (px) => { const wx = left + px / k; return sy(land.levelAt(wx) + from + 60 + 34 * Math.sin((wx - drift * 0.6) / 640) + 3200 * (1 - shown(wx)) ** 2); };
-  const line = under(w * 0.5), high = 340 + 120 * inside + 200 * full * inside, air = g.createLinearGradient(0, line, 0, line - high);
-  air.addColorStop(0, part(light, 0.26 + 0.1 * inside)); air.addColorStop(1, part(light, 0));
-  g.fillStyle = air; g.globalAlpha = 1;
-  g.beginPath(); g.moveTo(w + 20, line - high); g.lineTo(-20, line - high); for (let px = -20; px <= w + 20; px += 14) g.lineTo(px, Math.max(-5, under(px))); g.fill();
-  g.strokeStyle = core; g.lineWidth = 2.4 + 1.2 * inside; g.globalAlpha = 0.9; g.lineJoin = 'round';
-  g.beginPath(); for (let px = -20; px <= w + 20; px += 14) g.lineTo(px, Math.max(-9, under(px))); g.stroke();
+  g.lineJoin = 'round'; g.strokeStyle = core; g.globalAlpha = 0.95; g.lineWidth = 2.2 + 1.2 * inside + 1.4 * flow;
+  for (const edge of [up, down]) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
   g.lineJoin = 'miter';
-  // Threads that run along in it.
-  g.strokeStyle = light; g.lineCap = 'round';
-  for (let n = 1; n < 6; n++) {
-    g.lineWidth = 3.4 - 0.4 * n; g.globalAlpha = (0.8 - 0.1 * n) * (0.7 + 0.3 * inside);
-    g.beginPath();
-    let open = false;
-    for (let px = -20; px <= w + 20; px += 14) {
-      const wx = left + px / k, much = shown(wx);
-      if (much <= 0) { open = false; continue; }
-      const y = sy(land.levelAt(wx) + from + 60 + 330 * n + (34 + 22 * n) * Math.sin((wx - drift * 0.6) / (620 + 160 * n) + 2 * n) + 700 * (1 - much));
-      g[open ? 'lineTo' : 'moveTo'](px, y); open = true;
-    }
-    g.stroke();
-  }
-  g.lineCap = 'butt';
 }
-let drift = 0;
 
 // The ride: the wind piles up in front of the ball, one shell of it after another,
-// until it glows. At the end of a ride they flicker, and then they fly apart.
-// A throw takes them down with it, like something falling through air.
+// until it glows. Outside the tunnel they flicker, and in the end they fly apart.
 export function spill() { lost = 1; }
 export function coil(g, { run, bx, by, r, dt, light, core }) {
-  const e = run.land.event, { winds, holds } = run.feel.events.wind, goal = e.wound || (e.cash ? Math.sqrt(e.cash) : 0);
+  const e = run.land.event, goal = e.over ? 0 : e.flow;
   if (goal > 0) lost = 0;
   if (!lost) wound += (goal - wound) * (1 - Math.exp(-dt * (goal > wound ? 14 : 7)));
   else { lost = Math.max(0, lost - 2.6 * dt); if (!lost) wound = 0; }
   if (wound < 0.04) return;
-  const late = e.wound ? clamp((e.ride - winds) / holds) : 0, dim = late > 0.35 && Math.sin(time * 60) > 0 ? 0.3 : 1, off = lost ? 1 - lost : 0;
+  const dim = e.out > 0.25 && Math.sin(time * 60) > 0 ? 0.35 : 1, off = lost ? 1 - lost : 0;
   const angle = Math.atan2(-run.vy, run.vx), c = Math.cos(angle), s = Math.sin(angle), to = (a, b) => g.lineTo(bx + a * c - b * s, by + a * s + b * c);
   for (let n = 0; n < 3; n++) {
     const much = clamp(wound * 3 - n);

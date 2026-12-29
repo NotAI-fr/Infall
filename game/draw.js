@@ -299,9 +299,8 @@ export function squeeze(run, strength) {
   punch = Math.max(punch, 0.6 + 0.7 * strength);
   shake = Math.max(shake, 6 + 6 * strength);
 }
-export function gather(run, much) { if (much > 0.9) { flare(); punch = Math.max(punch, 0.8); } }
+export function gather(run, much) { flare(); punch = Math.max(punch, 0.5 + much); shake = Math.max(shake, 3 + 5 * much); }
 export function spill(run) { scenes.spill(); }
-export function cash(run, much) { punch = Math.max(punch, 1 + much); shake = Math.max(shake, 5 + 8 * much); flare(); }
 function solid(run) { punch = 1.8; shake = 12; flare(); strike(1); }
 export { solid as clear };
 export function bump(run, lost) { // against the roof: light sprays down off it
