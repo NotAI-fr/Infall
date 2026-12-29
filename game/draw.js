@@ -97,6 +97,7 @@ let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
 let chased = 0; // 1 while the land falls away behind, eased: the ball moves over to show it
+let gusted = -9; // when it last took hold
 let gale = 0; // the same for the wind
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0, right: 0, low: 0, tall: 2500 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
@@ -166,7 +167,7 @@ export function resetView(run, stage = 0) {
   resetSpace();
   resetCore();
   for (const b of bits) b.life = 0;
-  shake = lift = dip = brink = fear = chased = gale = 0;
+  shake = lift = dip = brink = fear = chased = gale = 0; gusted = -9;
   clear();
   zoom = 2400;
   falls = 1;
@@ -300,6 +301,7 @@ export function squeeze(run, strength) {
   punch = Math.max(punch, 0.6 + 0.7 * strength);
   shake = Math.max(shake, 6 + 6 * strength);
 }
+export function gust(run) { if (run.time - gusted > 1.5) { flare(); punch = Math.max(punch, 1.7); shake = Math.max(shake, 8); strike(0.6); } gusted = run.time; } // it takes hold of you
 export function gather(run, much) { flare(); punch = Math.max(punch, 0.5 + much); shake = Math.max(shake, 3 + 5 * much); }
 export function spill(run) { scenes.spill(); }
 function solid(run) { punch = 1.8; shake = 12; flare(); strike(1); }
@@ -384,8 +386,8 @@ function paint(run, x, y, dt, state, best) {
   // you come down. On the rope it dives in at the land, and the ground tears past.
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
   const event = f.events ? course.event : null;
-  gale += ((event?.kind === 'wind' && event.on && !event.over ? 1 : 0) - gale) * ease(2); // the wind is faster than anything: you see further, or its bends would come too soon
-  const wide = Math.min(f.viewMost * (1 + 0.4 * gale), Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.dash * f.ahead * (1 - 0.15 * over)) / (0.96 - f.ballAt)));
+  gale += ((event?.kind === 'wind' && event.on && !event.over ? 1 : 0) - gale) * ease(2); // the wind is faster than anything: you look further ahead, or its bends would come too soon
+  const wide = Math.min(f.viewMost * (1 + 0.12 * gale), Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.dash * f.ahead * (1 - 0.15 * over)) / (0.96 - f.ballAt)));
   // A drop ahead: the view opens and looks down before the ball gets there.
   const drop = f.looksDown ? course.falls.find((c) => x < c.to) : course.falls.at(-1);
   const soon = drop && x < drop.to && drop.from - x < run.dash * 1.3 ? 1 : 0;
@@ -414,6 +416,8 @@ function paint(run, x, y, dt, state, best) {
   dip += (pull * 45 + hit * 60 - dip) * ease(10);
   shake *= Math.exp(-dt * 12);
 
+  if (event?.kind === 'wind') shake = Math.max(shake, scenes.riding() * (0.7 + 1.1 * (event.flow || 0))); // it never quite holds still in there
+
   // The camera is slow to follow a change of speed, so a surge carries the
   // ball across the screen before the view catches up.
   cruise += (run.dash - cruise) * ease(1.1);
@@ -430,7 +434,7 @@ function paint(run, x, y, dt, state, best) {
   // The ball moves over a little to show what is behind it.
   // A burst throws the ball forward on screen, away from the camera. Once the rope
   // lets go, the camera gets in front again, so the next touch is never a surprise.
-  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + 0.2 * chased - 0.06 * gale + ahead * (1 - 0.5 * near);
+  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + 0.2 * chased - 0.03 * gale + ahead * (1 - 0.5 * near);
   const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
   catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) * (1 - 0.75 * chased) - catchUp) * ease(10);
   const left = x - (w / k) * ((lunge - catchUp) * (1 - settle) + 0.5 * settle);
@@ -485,7 +489,7 @@ function paint(run, x, y, dt, state, best) {
     g.globalAlpha = 1;
   }
 
-  if (f.space) { if (!scenes.streams(run)) drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light, dt, combo: run.combo ? run.combo.level + run.combo.fill : 0 }); }
+  if (f.space) { drawRush(g, { run, w, h, left, k, by: sy(y), star: scene.star, light: scene.light, dt, combo: run.combo ? run.combo.level + run.combo.fill : 0, ride: event?.kind === 'wind' ? scenes.riding() * (0.5 + 0.5 * event.flow) : 0 }); }
   else if (f.posts) drawPosts(run, left, right, k, sx, sy);
   if (look) paintLand(g, look);
   else if (f.space) drawGround(g, { course, cut: breaks, dash: run.dash, left, right, k, w, h, bx: sx(x), sx, sy, color, light: scene.light, star: scene.star, dt });

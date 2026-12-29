@@ -14,6 +14,7 @@ import { CLOSE as SAVED_CLOSE } from '../versions/0.58.0-close.js';
 import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { ROOF as SAVED_ROOF } from '../versions/0.66.0-roof.js';
+import { WIND as SAVED_WIND } from '../versions/0.69.0-wind.js';
 import { middle, roofAt, room, windAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
@@ -2078,6 +2079,12 @@ test('high wind: it is the fastest part of a run, following it drives you on, on
   assert.ok(good.flow > 0.5 && good.flow > 1.4 * skips.flow, `${good.flow} ${skips.flow}`);
   assert.ok(good.gained > 1.5 * skips.gained, `${good.gained} ${skips.gained}`);
   assert.ok(good.faster > 1.5, `${good.faster}`);
+});
+
+test('high wind: David likes how it plays, so it keeps its numbers and plays as it did', () => {
+  assert.deepEqual(numbers('Wind').events.wind, SAVED_WIND);
+  const paths = [1, 2, 3].map((seed) => Math.round(play(numbers('Wind'), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 25 }).x));
+  assert.deepEqual(paths, [223447, 286904, 256252]);
 });
 
 test('high wind: a throw out of the way down can turn into a swing or a skip, and the ride goes on', () => {

@@ -161,7 +161,7 @@ function turn(dt, combo, flat) {
   turned += whirl * dt;
   flare *= Math.exp(-dt * 3.2);
 }
-export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) {
+export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo, ride = 0 }) { // ride: how much the wind drives you, 0 to 1
   const fast = rate(run.dash), angle = 0.55 * Math.atan2(-run.vy, Math.max(600, run.dash));
   if (fast < 0.02) return;
   const hot = beam(light), white = beam('#ffffff'), hush = (v) => { const y = v * h * 0.72; return Math.abs(y - by) < 16 ? -99 : y; }; // never right through the ball
@@ -169,6 +169,7 @@ export function drawRush(g, { run, w, h, left, k, by, star, light, dt, combo }) 
   const go = fast * (1 + 0.1 * combo + 0.7 * struck), more = Math.min(1.8, Math.sqrt(w / 412));
   lightsBy(g, white, { w, seed: 300, count: Math.round((10 + 9 * fast + 2 * combo) * more), near: 0.55, left, k, dash: run.dash, angle, size: 2.1, reach: w * (0.4 + 0.07 * star) * go / more, alpha: 0.85 * clamp(fast * 2), y: hush });
   lightsBy(g, hot, { w, seed: 500, count: Math.round((6 + 2.4 * star) * more), near: 1.25, left, k, dash: run.dash, angle, size: 4 + 0.8 * star, reach: w * (0.42 + 0.2 * star) * go / more, alpha: 0.6 + 0.1 * star, y: hush });
+  if (ride > 0.05) lightsBy(g, hot, { w, seed: 700, count: Math.round(10 * more), near: 2, left, k, dash: run.dash, angle, size: 5, reach: w * 0.75 / more, alpha: 0.95 * ride, y: hush });
 }
 
 // ---- what hangs in the sky

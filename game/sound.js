@@ -166,8 +166,10 @@ export function live(r) { // every frame of a run
   strain = r.breaking ? share(strain + gap / 0.25) : 0;
   const low = share(1 - r.height / 450), stage = (r.stage || 0) / 3, w = gainOf('wind') * (t < late ? 0.12 : 1);
   const pull = r.held && r.hooked ? 0.4 + 0.6 * quick : 0, soon = r.vy < 0 ? r.height / -r.vy : 9, fall = pull ? 0 : share((-r.vy - 1400) / 2800);
-  set('air', w * (0.4 + 0.8 * quick + 0.25 * fall), 1500 + 5500 * quick ** 1.3 + 3000 * fall, 0.75 + 0.5 * quick + 0.3 * fall, 0.07);
-  set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage + 2 * strain), 2500 + 9000 * quick + 5000 * strain, 0.8 + 0.45 * quick + 0.7 * strain, 0.05);
+  // In the tunnel the wind is all around you, louder and higher the longer you ride. Out of it, it is gone at once.
+  const e = r.land.event, ride = e?.kind === 'wind' && !e.over ? r.lofted * (0.35 + 0.65 * e.flow) : 0;
+  set('air', w * (0.4 + 0.8 * quick + 0.25 * fall + 0.5 * ride), 1500 + 5500 * quick ** 1.3 + 3000 * fall + 4000 * ride, 0.75 + 0.5 * quick + 0.3 * fall + 0.35 * ride, 0.07);
+  set('tear', w * (1.2 * Math.max(0, (quick - 0.3) / 0.7) ** 1.3 * (0.45 + 0.55 * low) + 0.12 * stage + 2 * strain + 0.5 * ride), 2500 + 9000 * quick + 5000 * strain + 3000 * ride, 0.8 + 0.45 * quick + 0.7 * strain + 0.3 * ride, 0.05);
   if (t < late || t < gone) { next = Math.max(late, gone); return; } // only air
   if (next < t - 0.1) { next = t + 0.02; step = 0; } // after a wait
   // A fall holds its breath, so the hit lands in a gap.
@@ -268,7 +270,7 @@ export function ignite(level) { // speed breaks through to the next stage
 export function omen(which) { play('charged', { rate: which ? 0.8 : 0.67, gain: 0.7 }); buzz([15, 60, 25]); } // one is on its way
 export function omenOn(which) { if (which === 1) { play('smash', { rate: 0.5, gain: 0.7 }); buzz([60, 30, 40, 30, 25]); } }
 export function squeeze(strength) { play(`skim${Math.min(5, Math.max(1, Math.round(strength * 5)))}`, { gain: 0.7 + 0.4 * strength }); buzz([15, 20, 15 + 20 * strength]); }
-export function gust() { play('pass3', { rate: 0.7, gain: 0.8 }); buzz([10, 10, 20]); }
+export function gust() { play('pass3', { rate: 0.7, gain: 1 }); play('pass3', { rate: 1.15, gain: 0.7 }); buzz([10, 10, 20]); }
 export function gather(much) { play(`skim${[1, 3, 5][Math.round(much * 3) - 1] ?? 1}`, { rate: 0.8, gain: 0.45 + 0.35 * much }); buzz([10 + 25 * much]); } // the wind winds itself round the ball, a step higher the longer you ride it
 export function spill() { play('loss', { gain: 0.5 }); buzz([30]); } // and is gone
 export function bump(lost) { play('miss', { rate: 1.7, gain: 0.35 + 0.15 * lost }); buzz([35]); } // a knock, no miss

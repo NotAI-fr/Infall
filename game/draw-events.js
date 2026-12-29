@@ -7,7 +7,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const hash = (n) => { const v = Math.sin(n * 74.7) * 43758.5453; return v - Math.floor(v); };
 
 let time = 0, flash = 0, row = 0, inside = 0, wound = 0, lost = 0;
-export function reset() { flash = row = inside = wound = lost = 0; }
+export function reset() { flash = row = inside = wound = lost = rush = 0; }
 export function lit() { flash = 1; } // something touched the roof, or used it well
 
 export function draw(g, o) {
@@ -44,16 +44,18 @@ function roof(g, { run, w, h, k, left, sy, color, light, star }, e) {
   drawOver(g, { w, h, bx: 0, y, color: color[5], light, star, dash: run.dash, left, k, row: clamp(row), flash });
 }
 
-// The tunnel: two clear edges with light between them, and streaks that rush along
-// inside, faster than you. It glows brighter the longer you have been in it.
-export const streams = (run) => run.land.event?.kind === 'wind' && windAt(run, run.x, run.y) > 0.5; // in it, its own streaks take the place of the usual ones
-let drift = 0;
+// The tunnel: two clear edges with light between them. All that is in it tears past
+// you, faster than the land does, and more of it the longer you have been in there:
+// streaks, the rings it is made of, and the light that runs along its edges.
+let rush = 0; // how far the land has gone by, on the screen
+export const riding = () => inside; // how deep you are in it, 0 to 1, eased
 function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   const start = e.bends[0].from;
-  if (right < start || left > e.to) return;
-  inside += (windAt(run, run.x, run.y) - inside) * (1 - Math.exp(-dt * 7)); // eased: nothing in the picture jumps as you cross the edge
-  const { land } = run, m = g.getTransform().a, p = beam(light), white = beam('#ffffff'), flow = e.over ? 0 : e.flow, step = 14;
-  drift += (run.dash * 0.12 + 4200 + 3000 * flow) * dt;
+  if (right < start || left > e.to) { inside = 0; return; }
+  const goal = e.over ? 0 : windAt(run, run.x, run.y);
+  inside += (goal - inside) * (1 - Math.exp(-dt * (goal > inside ? 9 : 5))); // eased: nothing in the picture jumps as you cross the edge
+  const { land } = run, m = g.getTransform().a, p = beam(light), white = beam('#ffffff'), flow = e.over ? 0 : e.flow, step = 14, go = inside * (0.45 + 0.55 * flow);
+  rush += run.dash * k * dt;
   const a = Math.max(-step, Math.floor(sx(start) / step) * step), b = Math.min(w + step, sx(e.to)), up = [], down = [];
   for (let px = a; px <= b; px += step) {
     const wx = left + px / k, at = middle(run, wx), wide = room(run, wx);
@@ -64,17 +66,30 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   if (up.length < 2) return;
   g.fillStyle = light; g.globalAlpha = 0.13 + 0.1 * inside + 0.14 * flow;
   g.beginPath(); for (const q of up) g.lineTo(q[0], q[1]); for (let i = down.length - 1; i >= 0; i--) g.lineTo(down[i][0], down[i][1]); g.fill();
+  // Its rings, standing in the world, so they show how fast you go.
+  const apart = 1500;
+  g.strokeStyle = core; g.lineWidth = 2 + 4 * go;
+  for (let n = Math.ceil(Math.max(start, left - 300) / apart); n * apart < Math.min(e.to, right + 300); n++) {
+    const wx = n * apart, at = middle(run, wx), wide = room(run, wx), bow = (0.35 + 0.35 * go) * wide;
+    if (!wide) continue;
+    g.globalAlpha = 0.12 + 0.6 * go;
+    g.beginPath();
+    for (let i = -6; i <= 6; i++) { const t = i / 6, y = at + wide * t; if (y > land.ground(wx)) g.lineTo(sx(wx - bow * (1 - t * t)), sy(y)); }
+    g.stroke();
+  }
   // Streaks, each on a line of its own between the edges.
-  const many = Math.round(20 * Math.min(1.8, Math.sqrt(w / 412))), span = w / k + 2600;
+  const more = Math.min(1.8, Math.sqrt(w / 412)), many = Math.round(26 * more), most = 0.65 * w / more, span = w + most + 80; // how fast they go never changes with the ride, or they would jump about
   for (let i = 0; i < many; i++) {
-    const wx = left + ((((hash(i) * span + drift * (0.7 + 0.6 * hash(i + 0.6))) % span) + span) % span) - 1300;
+    const long = w * (0.14 + 0.2 * hash(i + 0.8)) * (0.8 + 1.1 * go) / more, near = 1.15 + 0.85 * hash(i + 0.6), some = i % 2 ? go : 1;
+    if (some < 0.05) continue;
+    const px = (((hash(i) * 3 * span - rush * near) % span) + span) % span - most - 40, wx = left + px / k;
     if (wx < start || wx > e.to) continue;
     const part = 1.7 * hash(i + 0.3) - 0.85, line = (x) => middle(run, x) + part * room(run, x), y = sy(line(wx));
     if (y < -20 || line(wx) < land.ground(wx)) continue;
-    const slope = Math.atan2(sy(line(wx - 300)) - y, -300 * k), c = Math.cos(slope), s = Math.sin(slope);
-    g.globalAlpha = 0.45 + 0.35 * hash(i + 0.5) + 0.2 * flow;
-    g.setTransform(m * c, m * s, -m * s, m * c, m * sx(wx), m * y);
-    lance(g, i % 3 ? p : white, 0, w * (0.13 + 0.17 * hash(i + 0.8)) * (1 + 0.5 * flow), 3 + 4 * hash(i + 0.9) + 2 * flow);
+    const slope = Math.atan2(sy(line(wx + 0.5 * long / k)) - y, 0.5 * long), c = Math.cos(slope), s = Math.sin(slope);
+    g.globalAlpha = some * Math.min(1, 0.4 + 0.3 * hash(i + 0.5) + 0.3 * go);
+    g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * y);
+    lance(g, i % 3 ? p : white, 0, long, 3 + 4 * hash(i + 0.9) + 2.5 * go);
   }
   g.setTransform(m, 0, 0, m, 0, 0);
   // Where it comes down the land lights up: there you skip or swing on into the next bend.
@@ -87,6 +102,12 @@ function wind(g, { run, w, core, k, left, right, sx, sy, light, dt }, e) {
   }
   g.lineJoin = 'round'; g.strokeStyle = core; g.globalAlpha = 0.95; g.lineWidth = 2.2 + 1.2 * inside + 1.4 * flow;
   for (const edge of [up, down]) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
+  if (go > 0.05) { // light that runs along them
+    g.strokeStyle = '#ffffff'; g.globalAlpha = 0.35 + 0.6 * go; g.lineWidth = 3 + 4 * go;
+    g.setLineDash([50 + 110 * go, 230 - 110 * go]); g.lineDashOffset = (rush * 1.2) % 280;
+    for (const edge of [up, down]) { g.beginPath(); for (const q of edge) g.lineTo(q[0], q[1]); g.stroke(); }
+    g.setLineDash([]);
+  }
   g.lineJoin = 'miter';
 }
 
