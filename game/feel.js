@@ -214,9 +214,9 @@ export const FEEL = {
   space: false, // draw.js: the space look, with the ball as the only light. It needs mood
   mood: false, // draw.js: the colours of the whole scene follow the ball
   items: null, // items.js: kinds: which ones there are. first, every, missed: seconds until one lies ahead, at first, after you took one, and after you passed one by. ahead: seconds before you get there, at least. reach: how near counts as touching it
-  slam: null, // what an item changes. slam: a throw into a skip bounces up again, by this share of its fall. skim: every skip in a row rises less and pays more, up to the last
+  slam: null, // what an item changes. slam: a throw into a skip bounces up again, by this share of its fall. skim: every skip in a row pays more, up to the last. hop: [seconds, height] of the hop after each, beat: the share of those seconds it takes at least, however early you press, down: how fast a press brings the ball down, early: [pressed with this share of a hop still to go it pays in full, with this one least, and how much that is], fling, off: how high the last skip sends it, and one where the land ends the row
   skim: null,
-  snap: null, // a press on a low flight brings the ball down to the land at once, for a skip. below: how high such a flight may go. rest, fall: it takes this many seconds, and one more for so much height. turn: degrees its path turns in a step, at most. full, none: pressed this many seconds before the touch it pays all of what a skip in a row does, or only least of it
+  snap: null, // a press on a low flight brings the ball down to the land at once, for a skip. below: how high such a flight may go. rest, fall: it takes this many seconds, and one more for so much height. turn: degrees its path turns in a step, at most. beat: seconds since the last touch before it starts down, so quick taps never make the ball tremble
   dull: false, // quick skips are nothing special for the combo
   posts: false, // draw.js: posts and bold marks on the land, which show the speed
   spot: false, // plain.js: the shadow of the ball lies where it will land
@@ -376,13 +376,12 @@ VERSIONS.Events = { ...VERSIONS.Loose, events: {
 } };
 for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
 // Events where a press low over the land always skips, for the page of the items.
-VERSIONS.Snap = { ...VERSIONS.Events, snap: { below: 350, rest: 0.05, fall: 5000, turn: 3, full: 0.2, none: 0.5, least: 0.2 } };
-// Snap with items. heavy and light: the numbers each lays over those of the game; gravity is a multiple.
-VERSIONS.Items = { ...VERSIONS.Snap, items: {
+VERSIONS.Snap = { ...VERSIONS.Events, snap: { below: 350, rest: 0.05, fall: 5000, turn: 3, beat: 0.18 } };
+// Events with items. heavy and light: the numbers each lays over those of the game; gravity is a multiple.
+VERSIONS.Items = { ...VERSIONS.Events, items: {
   kinds: ['heavy', 'light'], first: 3.5, every: 16, missed: 1.5, ahead: 0.8, reach: 420,
-  heavy: { gravity: 1.3, cutAngle: 24, rises: [1000, 300], skipKick: 200, skipSurge: 100, skipPace: 0.03, dull: true, throwFall: [500, 1500], throwKick: 2100, throwBoost: 0.3, slam: { keep: 0.8, least: 450, most: 1000, pace: 0.13 } },
-  light: { snap: { ...VERSIONS.Snap.snap, below: 750 }, // its rows fly higher than that, and it swings after the last skip of one
-    throwFall: [1e9, 2e9], throwKick: 0, skipKick: 300, skim: { rise: [460, 330, 230, 160, 900], kick: [200, 400, 650, 950, 1700], pace: [0.02, 0.04, 0.07, 0.1, 0.18] } },
+  heavy: { gravity: 1.3, cutAngle: 24, rises: [1000, 800], skipKick: 200, skipSurge: 100, skipPace: 0.03, dull: true, throwFall: [500, 1500], throwKick: 2100, throwBoost: 0.3, slam: { keep: 0.8, least: 450, most: 1000, pace: 0.13 } },
+  light: { throwFall: [1e9, 2e9], throwKick: 0, skipKick: 300, skim: { kick: [200, 400, 650, 950, 1700], pace: [0.02, 0.04, 0.07, 0.1, 0.18], hop: [[0.64, 300], [0.56, 240], [0.49, 190], [0.43, 150]], beat: 0.62, down: 4500, early: [0.4, 0.9, 0.3], fling: 900, off: 600 } },
 } };
 for (const [name, start] of [['Heavy', 'heavy'], ['Light', 'light']]) VERSIONS[name] = { ...VERSIONS.Items, items: { ...VERSIONS.Items.items, kinds: [start], first: 1 } }; // only that one, from the first seconds on
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };

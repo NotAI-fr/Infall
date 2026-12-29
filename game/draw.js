@@ -300,10 +300,10 @@ export function skim(run, strength) {
 // Items: one closes around the ball. And a skip of the light one, stronger with each in a row.
 export function take(run) { flare(); punch = Math.max(punch, 0.8); shake = Math.max(shake, 8); if (run.feel.space) strike(0.7); }
 export function stone(run, strength) {
-  punch = Math.max(punch, 0.5 + 1.1 * strength);
-  if (strength < 1) return;
+  if (strength < 1) return; // the view stays calm between them
+  punch = 0.8;
   flare();
-  shake = Math.max(shake, 12);
+  shake = 6;
 }
 // Events. A clean move under the roof, into the wind, out ahead of the breaking land.
 export function squeeze(run, strength) {
@@ -414,6 +414,12 @@ function paint(run, x, y, dt, state, best) {
   ripple += dt;
   over += (run.over - over) * ease(run.over > over ? 6 : 3);
   burn += (run.stage - burn) * ease(run.stage > burn ? 14 : 5);
+  if (run.skims) { // a row of low skips comes far quicker than the view can jump and settle
+    hit = Math.min(hit, 0.25);
+    kick = Math.min(kick, 0.25);
+    punch = Math.min(punch, 0.25);
+    shake = Math.min(shake, 2);
+  }
   hit *= Math.exp(-dt * 5);
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);

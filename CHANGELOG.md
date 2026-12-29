@@ -2,10 +2,12 @@
 
 ## 0.74.0 - 2026-12-29
 
-- On the items page, a press low over the ground is always a skip. The ball snaps straight down to the land and skips, where a rope used to make it hang and turn into a swing. Swings and throws take a higher flight, as before.
-- With Light that holds for a whole row of skips. A press close to the touch pays the most, a very early one still skips but pays little.
-- In the wind tunnel, a skip with an item takes you back up into the tunnel.
-- The same page has the normal game with and without the snap, to compare.
+- Light, on the items page, is rebuilt underneath. Low skips in a row stay, but during a row one rule alone moves the ball: clean small hops, each lower, quicker and harder than the last, and every press is the next skip. A press close to the touch pays the most.
+- A row ends with the fling after the fifth skip, when you don't press, or where the land gets too rough for a hop. Then the ball is thrown clear of the land and everything is as in the normal game.
+- The view stays calm during a row. Every skip used to kick the zoom and shake the picture.
+- In the wind tunnel, a skip with Light takes you back up into the tunnel.
+- Heavy's plain skips are as high as in the normal game.
+- The page also has the normal game with a try-out, "No items": low over the ground, a press snaps the ball down into a skip.
 - The main game is the same as in 0.72.0.
 
 ## 0.73.0 - 2026-12-29

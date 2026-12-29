@@ -114,6 +114,7 @@ export class Run {
     this.snap = 0; // pressed on a low flight: 1 until it is over the top, 2 on the way down to the land,
     this.snapLeft = 0; // for so many seconds more,
     this.sink = 0; // this much faster than it falls by itself,
+    this.skimmed = -9; // when it last touched the land,
     this.sharp = 1; // and what the skip gets of all a well-timed one does
     this.skid = 0; // seconds left to hold after touching the land
     this.stage = 0; // of the fire, 0 to 3, or 4 with a long combo
@@ -298,7 +299,7 @@ export class Run {
     if (f.throwFall) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
     if (f.lands) deeper.age(this);
     if (f.events) { events.age(this, dt); events.blow(this, dt); }
-    if (f.items) { items.age(this); items.hug(this, dt); }
+    if (f.items) items.age(this);
     if (f.drops || f.places) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     if (f.breaks) this.watchBowl();
     if (this.thrown && !this.bending && this.vy < 0) this.fallShort();
@@ -375,6 +376,12 @@ export class Run {
     if (this.held) return;
     this.held = true;
     if (this.snap) return; // the skip is already coming
+    if (this.skims) { // between two skips of a row a press is the next one, whatever it is at
+      this.heldAt = this.time;
+      if (this.hop) items.tap(this);
+      else if (this.skid > 0) { this.sharp = 1; this.skip(); }
+      return;
+    }
     const promised = this.armed; // a skip is already coming, and one more tap does not change that
     this.apart = [this.time - this.heldAt, this.apart[0]];
     this.heldAt = this.time;
@@ -427,14 +434,10 @@ export class Run {
   get lowFlight() {
     const { snap, fallWeight } = this.feel;
     if (!snap || this.opening || this.first || this.hooked || this.armed || this.skid > 0 || this.slung || this.threw) return false;
-    if (this.lifted) return false;
-    if (this.hugs) return true; // between two skips of a row, see items.js
     const climb = this.bending ? this.speed * Math.sin(this.bendTo) - this.vx * this.slope(this.x) : this.climb; // where it is going, right after a release
     return this.height - BALL + climb ** 2 / (2 * this.pull * (climb < 0 ? fallWeight : 1)) < snap.below;
   }
   snapDown() {
-    const { full, none, least } = this.feel.snap, early = this.landing(none)?.time ?? none;
-    this.sharp = 1 - (1 - least) * Math.min(1, Math.max(0, (early - full) / (none - full)));
     this.snap = 1;
     this.lifting = this.tapping = false;
     this.say('hook', 0.5);
@@ -633,7 +636,7 @@ export class Run {
     const f = this.feel;
     this.drop = this.peak - (this.y - this.land.levelAt(this.x));
     if (f.steep) {
-      if (this.tooSteep(this.into)) return this.dig();
+      if (!this.skims && this.tooSteep(this.into)) return this.dig();
       this.soft = false;
       const t = Math.min(1, Math.max(0, (this.into - f.flattest) / (f.steep - f.flattest)));
       this.kick = f.flatPay[0] + (f.flatPay[1] - f.flatPay[0]) * t;
@@ -643,6 +646,7 @@ export class Run {
     this.mostSkips = Math.max(this.mostSkips, this.skips);
     if (f.throwPay) this.kick = 1 + f.throwPay * blow;
     if (f.clean) return this.bounce(blow);
+    if (f.skim && this.combo && items.stone(this)) return;
     this.along(this.speed + f.skipKick * (f.throwPay ? 1 : this.kick) + (f.throwPay ? f.throwKick * blow : 0));
     if (blow && f.throwPay) this.boost = Math.max(this.boost, f.throwBoost * blow);
     this.peak = f.throwFall ? 0 : this.y;
@@ -710,7 +714,8 @@ export class Run {
     if (f.heavy) return weight.touch(this);
     this.into = this.incidence;
     const snapping = this.snap > 0;
-    if (!snapping) this.sharp = 1;
+    this.skimmed = this.time;
+    if (!this.skims) this.sharp = 1;
     this.snap = this.sink = 0;
     this.leap = this.first && Boolean(f.near);
     this.coming = false;
@@ -939,6 +944,7 @@ export class Run {
   release() {
     const f = this.feel;
     this.kept = false;
+    if (this.skims) { this.held = false; this.freeAt = this.time; return; }
     if (this.torn) { // too late to let go: it goes through
       this.held = false;
       return;
@@ -1159,12 +1165,13 @@ export class Run {
 
   move(dt) {
     const f = this.feel;
+    if (this.hop) return items.ride(this, dt);
     if (this.skid > 0) {
       this.skid -= dt;
       if (f.glance) { // already on its way up: a late hold still makes a skip
         this.x += this.dash * dt;
         this.y = Math.max(this.y + this.vy * dt, this.land.ground(this.x) + BALL);
-        if (this.skid <= 0) (f.holds && this.held ? this.ride() : this.tumble());
+        if (this.skid <= 0) (this.skims ? items.lapse(this) : f.holds && this.held ? this.ride() : this.tumble());
         return;
       }
       const s = this.speed, land = Math.atan(this.slope(this.x));
@@ -1186,7 +1193,7 @@ export class Run {
       return fly(this, dt);
     }
     if (this.gliding) return this.skate(dt);
-    if (this.snap === 2 || (this.snap && this.climb <= 0)) this.sinkDown(dt);
+    if (this.snap === 2 || (this.snap && this.climb <= 0 && this.time - this.skimmed > this.feel.snap.beat)) this.sinkDown(dt);
     else if (this.diving) {
       this.dive(dt);
       this.anchor();
@@ -1258,7 +1265,7 @@ export class Run {
   // It only turns, never sharply, so it gives no speed, and it never acts while the ball rises.
   follow(dt) {
     const { from, full, hang } = this.feel.near, share = Math.min(1, (from - (this.height - BALL)) / (from - full));
-    if (share <= 0 || this.vy >= 0 || this.hugs) return;
+    if (share <= 0 || this.vy >= 0) return;
     const { speed, climb } = this;
     let away = Math.atan(this.slope(this.x)) - Math.atan(this.slope(this.x + this.dash * dt));
     if (climb >= 0) away -= (1 - hang) * this.pull * this.feel.fallWeight * dt / speed;

@@ -116,6 +116,8 @@ function chase(run, e, dt) {
   run.pace = run.stage ? run.lights(run.stage - 1) - run.feel.fireHold - 0.01 : run.pace / 2;
   run.hooked = run.diving = run.breaking = run.armed = run.bare = false;
   run.skid = 0;
+  run.hop = null;
+  run.skims = false;
   const now = Math.atan2(run.vy, run.vx), s = Math.max(run.speed, 0.6 * run.topSpeed);
   run.vx = Math.cos(now) * s;
   run.vy = Math.sin(now) * s;
@@ -180,6 +182,8 @@ export function press(run) {
   if (run.y + BALL <= roof) return;
   const e = run.land.event, f = run.feel, { x } = run, lean = Math.atan((roofAt(run, x + 60) - roof) / 60 * run.stride), now = Math.atan2(run.vy, run.vx);
   run.y = roof - BALL;
+  run.hop = null;
+  run.skims = false;
   const along = (angle, s) => { run.vx = Math.cos(angle) * s; run.vy = Math.sin(angle) * s; run.swing.angle = angle; };
   if (now <= lean) return;
   run.sure = run.time + 0.02; // it turns at once, as at any touch
