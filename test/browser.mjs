@@ -35,7 +35,7 @@ try {
   await page.addInitScript(([on, name]) => {
     if (!localStorage.getItem('swing.choice.35')) localStorage.setItem('swing.choice.35', name);
     if (on !== 'dusk' && !localStorage.getItem('swing.looks.15')) localStorage.setItem('swing.looks.15', JSON.stringify({ open: [on], on }));
-    if (!localStorage.getItem('swing.known.1')) localStorage.setItem('swing.known.1', JSON.stringify(['charged', 'awake', 'land shelves', 'land steps', 'land basins', 'event roof', 'event tunnel', 'event collapse'])); // seen before, so nothing waits for a tap
+    if (!localStorage.getItem('swing.known.1')) localStorage.setItem('swing.known.1', JSON.stringify(['charged', 'awake', 'land shelves', 'land steps', 'land basins', 'event roof', 'event ride', 'event collapse'])); // seen before, so nothing waits for a tap
     window.buzzes = [];
     navigator.vibrate = (ms) => window.buzzes.push(ms);
     const raf = window.requestAnimationFrame.bind(window);

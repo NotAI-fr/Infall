@@ -8,10 +8,10 @@
 //   Touching the roof ends that row and costs a little pace, never a stage: it is
 //   no miss, you slide along under it and play on.
 // wind: a tunnel of wind that weaves ahead of you, from the land up and back down,
-//   in bends that each follow the flight of one move: a low swing, a skip, or a
-//   skip with a throw back down. The longer you stay in it the more it drives
-//   you on. Out of it that fades, and costs nothing else. It lifts you where it
-//   rises, but the way down is yours. At its end it rises high, for one big throw.
+//   in bends made for the flight you are on: some you fly, some fall away and ask for a
+//   throw, some stay low, and all come down to the land in between. It only
+//   ever drives you on, harder the longer you stay in it: up and down are yours,
+//   as they are everywhere. Out of it that fades, and costs nothing else.
 // collapse: the land behind falls away, as fast as you have been going. If it
 //   catches you, you lose a stage. Get to solid land first and it throws you on.
 //
@@ -50,8 +50,8 @@ function plan(run) {
     arches(run, land.event);
   }
   if (kind === 'wind') {
-    Object.assign(land.event, { to: Infinity, flow: 0, inside: 0, steps: 0, bends: [{ kind: 'mouth', from: from - 0.8 * pace, to: from }] });
-    bends(run, land.event);
+    Object.assign(land.event, { to: Infinity, flow: 0, inside: 0, steps: 0, bends: [{ kind: 'mouth', from: from - 0.8 * pace, to: from, goal: { to: from } }] });
+    bends(run, land.event, 0);
   }
   land.only = SUITS[kind];
 }
@@ -80,11 +80,11 @@ export function age(run, dt) {
     run.bare = false; // a miss costs what it always costs, but two in a row in here do not end the run
     thread(run, e);
   }
-  if (e.on && !e.over && e.kind === 'wind') bends(run, e);
+  if (!e.over && e.kind === 'wind') bends(run, e, dt);
   if (e.on && !e.over && x > e.to) {
     e.over = true;
     land.only = null;
-    if (e.kind === 'wind' && e.flow > 0.6) { // out at the far end: up you go
+    if (e.kind === 'wind' && e.flow > 0.6) { // out at the far end
       run.burst += f.wind.last * e.flow;
       run.say('clear', 1);
       run.light();
@@ -202,25 +202,57 @@ export function hear(run, event) {
 }
 
 // ---- high wind
-// The bends come as you go, at the speed you have by then. Two ahead of you they no longer move.
-const ROUND = ['skip', 'swing', 'throw', 'swing', 'swing', 'throw', 'skip'];
-function bends(run, e) {
-  if (e.to < Infinity) return;
-  const w = run.feel.events.wind, all = e.bends, pace = Math.max(run.feel.events.least, (run.lately + run.dash) / 2);
-  const add = (kind) => { const { to } = all.at(-1); all.push({ kind, from: to, to: to + w[kind][0] * pace }); };
-  if (e.on && run.time - e.on > run.feel.events.lasts - 3) {
-    add('rise');
-    e.to = all.at(-1).to;
-    return;
+// fly: go the way you go. throw: it falls away at the top of your flight. quick: it
+// stays low. The bends come as you go, sized to the speed you have by then. When you
+// leave the land inside it, the next one settles on the flight you just began, and the
+// rest moves along with it: no two flights are alike, and this way every bend can be flown.
+const ROUND = ['fly', 'throw', 'fly', 'quick', 'throw', 'fly', 'throw', 'quick'];
+const shape = (w, kind) => { const [, tall, top] = w[kind]; return { tall, top }; };
+function bends(run, e, dt) {
+  const w = run.feel.events.wind, all = e.bends, pace = Math.max(run.feel.events.least, (run.lately + run.dash) / 2), quick = 1 - Math.exp(-dt * 9);
+  for (const b of all) if (b.goal) for (const key of Object.keys(b.goal)) b[key] += (b.goal[key] - b[key]) * quick;
+  if (e.last) { e.to = all.at(-1).to; return; }
+  if (e.on && run.time - e.on > run.feel.events.lasts - 3) e.last = true; // it lets go of you at a dip
+  while (all.at(-3)?.from === undefined || run.x > all.at(-3).from) {
+    const kind = ROUND[(all.length - 1) % ROUND.length], old = all.at(-1), long = w[kind][0] * pace;
+    all.push({ kind, from: old.to, to: old.to + long, ...shape(w, kind), goal: { from: old.goal.to, to: old.goal.to + long, ...shape(w, kind) } });
   }
-  while (all.at(-3)?.from === undefined || run.x > all.at(-3).from) add(ROUND[(all.length - 1) % ROUND.length]);
 }
-const bendAt = (e, x) => { let n = e.bends.length - 1; while (n > 0 && x < e.bends[n].from) n--; return e.bends[n]; };
+// The flight from here on if nothing is done: where its top is and where it comes down.
+function ahead(run) {
+  const o = Object.assign(Object.create(Object.getPrototypeOf(run)), run, { tell: null, combo: null, held: false, swing: { ...run.swing }, touch() { this.dead = true; }, breakThrough() { this.dead = true; }, end() { this.dead = true; } });
+  let high = 0, top = run.x;
+  for (let t = 0; t < 2.6 && !o.dead; t += 1 / 60) {
+    o.step(1 / 60);
+    const h = o.y - run.land.levelAt(o.x);
+    if (h > high) { high = h; top = o.x; }
+  }
+  return { high, top, down: o.x };
+}
+function settle(run, e, w) {
+  const all = e.bends, { x, dash } = run;
+  let n = all.indexOf(bendAt(e, x));
+  if (n && (x - all[n].from) / (all[n].to - all[n].from) < 0.4) n--;
+  const next = all[n + 1];
+  if (!next) return;
+  const fly = ahead(run), up = fly.top - x;
+  let { long, tall, top } = { long: fly.down - x, tall: fly.high - w.low, top: 0 };
+  if (next.kind === 'throw') long = up + w.falls * dash;
+  if (next.kind === 'quick') { long = w.quick[0] * dash; tall = w.quick[1]; }
+  long = Math.max(0.6 * dash, Math.min(2.4 * dash, long));
+  tall = Math.max(w.quick[1], Math.min(w.tallest, tall));
+  top = next.kind === 'quick' ? 0.5 : Math.max(0.3, Math.min(0.75, up / long));
+  const moved = x + long - next.goal.to;
+  all[n].goal.to = x;
+  Object.assign(next.goal, { from: x, to: x + long, tall, top });
+  for (const b of all.slice(n + 2)) { b.goal.from += moved; b.goal.to += moved; }
+}
+export const bendAt = (e, x) => { let n = e.bends.length - 1; while (n > 0 && x < e.bends[n].from) n--; return e.bends[n]; };
 export function middle(run, x) { // the height of its middle
   const { land, feel: { events: { wind: w } } } = run, b = bendAt(land.event, x), q = clamp((x - b.from) / (b.to - b.from)), low = even(land, x) + w.low;
   if (b.kind === 'mouth') return low;
-  const [, tall, top] = w[b.kind]; // round at the foot, so a throw can turn into a swing there, or go on through and skip back in
-  return low + tall * smooth(q < top ? q / top : (1 - q) / (1 - top));
+  const part = q < b.top ? q / b.top : (1 - q) / (1 - b.top);
+  return low + b.tall * (0.5 * smooth(part) + 0.5 * (1 - (1 - part) ** 2)); // the way a ball flies, a little rounder at the foot
 }
 export function room(run, x) { // from there to its edges. It opens like a funnel, and the end of it frays
   const { bends: all, to } = run.land.event, { wide } = run.feel.events.wind, [{ from, to: neck }] = all;
@@ -232,19 +264,31 @@ export function windAt(run, x, y) { // 0 outside, 1 well inside
   const wide = room(run, x);
   return wide && smooth((wide - Math.abs(y - middle(run, x))) / 140);
 }
+// How much land it carries you over, as a multiple. High up a ball covers less land
+// than low down: in the wind it does not. And it drives you on towards the next dip,
+// hardest when you are about to come down short of it, so a throw in here is a surge.
 export function blow(run, dt) {
   const e = run.land.event;
-  if (e?.kind !== 'wind' || e.over) return;
-  const w = run.feel.events.wind, { x, y } = run, much = windAt(run, x, y);
-  if (run.combo) follow(run, e, w, much, dt);
-  if (run.hooked || run.skid > 0) return;
-  const wide = room(run, x);
-  if (!wide) return;
-  const at = middle(run, x), climb = ((middle(run, x + 80) - at) / 80) * run.dash, near = smooth((w.reach * wide - Math.abs(y - at)) / 250); // it draws you in from a little way off
-  if (climb > 0) run.vy += near * Math.max(0, Math.min(w.lift, w.grip * (climb - run.vy) + 2 * w.grip * (at - y))) * dt; // it carries you up with it, and only up
-  run.vx += much * (0.3 + 0.7 * e.flow) * Math.max(0, Math.min(w.most, (1 + w.faster * e.flow ** 2) * run.topSpeed) - run.vx) * w.push * dt;
+  if (e?.kind !== 'wind' && !run.lofted && run.gust === 1) return;
+  const w = run.feel.events.wind, much = e?.kind === 'wind' && !e.over ? windAt(run, run.x, run.y) : 0;
+  let gust = 1;
+  if (much) {
+    gust = w.least + (w.most - w.least) * e.flow;
+    if (!run.held && run.skid <= 0) {
+      const { to } = bendAt(e, run.x), g = run.pull, fall = (run.vy + Math.sqrt(run.vy ** 2 + 2 * g * Math.max(0, run.height))) / g; // seconds until it is down
+      if (fall > 0.15) gust = Math.max(gust, Math.min(gust * w.surge, (run.gust * (to - run.x)) / (fall * run.dash)));
+    }
+    gust = 1 + (gust - 1) * much;
+  }
+  run.gust += (gust - run.gust) * (1 - Math.exp(-dt * (gust > run.gust ? 7 : 3)));
+  run.lofted += (much - run.lofted) * (1 - Math.exp(-dt * 6));
+  if (!much && run.lofted < 0.001 && Math.abs(run.gust - 1) < 0.001) { run.lofted = 0; run.gust = 1; }
+  if (e?.kind === 'wind' && !e.over && run.combo) follow(run, e, w, much, dt);
 }
 function follow(run, e, w, much, dt) {
+  const free = !run.hooked && !run.armed && run.skid <= 0 && run.height > 80;
+  if (free && !e.air && run.vy > 0 && much > 0) settle(run, e, w);
+  e.air = free;
   const was = e.flow;
   if (much > 0.2) {
     if (e.out !== 0) { e.out = 0; if (was < 0.05) run.say('gust', 1); }

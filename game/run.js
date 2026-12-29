@@ -122,6 +122,8 @@ export class Run {
     this.sure = 0; // until when the ball only follows the land after a touch
     this.streak = 0; // good cuts in a row
     this.stride = 1; // eases towards longest
+    this.lofted = 0; // how far the wind has hold of it, 0 to 1,
+    this.gust = 1; // and how hard it drives it on, as a multiple
     this.pace = 0; // built by good cuts, 0 to 1; it raises the cruising speed
     this.edge = 0; // how close to the land and to too late the current swing is, 0 to 1
     this.bonus = 0; // points from good cuts
@@ -149,7 +151,8 @@ export class Run {
   // way forward changes. How high and how long it flies stays as it is.
   strideAt(x, y) {
     const [most, least, fall] = this.feel.swoop;
-    return least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
+    const stride = least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
+    return (stride + this.lofted * (most - stride)) * this.gust; // in the wind it covers as much high up, and more
   }
   // How close the chaser is: 0 out of sight, 1 at your heels.
   get danger() { return this.feel.events ? events.near(this) : this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }

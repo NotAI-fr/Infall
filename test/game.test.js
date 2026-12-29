@@ -2005,58 +2005,79 @@ test('low roof: David likes it, so it keeps its numbers and plays as it did', ()
   assert.deepEqual(paths, [217209, 194812, 213320]);
 });
 
-// A thumb that follows the wind: the move the next bend is made for, and a throw where it would fly out above the way down.
+// A thumb that follows the wind: it skips on, and throws where it would fly out above the way down.
 const follow = () => {
-  const skip = MOVES.skips(), swing = MOVES.swings();
-  let low = false, throwing = false;
+  const skip = MOVES.skips();
+  let throwing = false;
   return {
     hold: (r, off, free) => {
       const e = r.land.event;
-      if (e?.kind === 'wind' && r.x > e.bends[0].from && r.x < e.to) {
-        const x = r.x + 0.22 * r.dash, y = r.y + 0.22 * r.vy - 0.024 * r.pull * (r.vy < 0 ? 1.8 : 1.2);
-        if (!throwing && r.height > 500 && r.vy < 900 && middle(r, x) < middle(r, r.x) && y > middle(r, x) + room(r, x) / 2) return (throwing = true);
-        const next = r.x + r.dash * (untilLand(r) + 0.25);
-        low = !throwing && (e.bends.find((b) => next < b.to) || e.bends.at(-1)).kind === 'swing';
-      } else low = !throwing && r.peak < 900;
-      const now = (low ? swing : skip).hold(r, off, free);
+      if (e?.kind === 'wind' && r.x > e.bends[0].from && r.x < e.to && !throwing && r.height > 350 && r.skid <= 0 && r.vy < 1500) {
+        const t = 0.2 + off, x = r.x + r.dash * t, y = r.y + r.vy * t - 0.5 * r.pull * t * t;
+        if (middle(r, x) < middle(r, r.x) + 60 && y > middle(r, x) + 0.75 * room(r, x)) return (throwing = true);
+      }
+      const now = skip.hold(r, off, free);
       if (now) throwing = false;
       return now;
     },
-    go: (r, held) => (throwing && r.hooked && r.lowest < 0 ? held > 0.15 : (low ? swing : skip).go(r, held)),
+    go: (r, held) => (throwing && r.hooked && r.lowest < 0 ? held > 0.15 : skip.go(r, held)),
   };
 };
 
-test('high wind: the tunnel weaves without a step, stays over the land, and what you can see of it no longer moves', () => {
-  for (let seed = 1; seed <= 4; seed++) {
-    const seen = new Map(), kinds = new Set();
-    during('Wind', seed, MOVES.mixed(), (r, e) => {
-      for (const b of e.bends) kinds.add(b.kind);
-      const x = Math.ceil(r.x / 500) * 500 + 6000;
-      if (x < e.to && !seen.has(x)) {
-        seen.set(x, middle(r, x));
-        assert.ok(middle(r, x) > r.land.ground(x), 'its middle is over the land');
-        assert.ok(Math.abs(middle(r, x + 20) - middle(r, x)) < 60);
-      }
-      const near = Math.floor(r.x / 500) * 500;
-      if (seen.has(near)) assert.ok(Math.abs(middle(r, near) - seen.get(near)) < 1);
-    });
-    for (const kind of ['skip', 'swing', 'throw']) assert.ok(kinds.has(kind), kind);
+test('high wind: it never pushes up or down, a flight in it lasts as long as anywhere and only goes further', () => {
+  const fly = (on, vy) => {
+    const r = new Run(numbers('Wind'), 3), x = 40000;
+    r.land.build(x + 60000);
+    Object.assign(r, { opening: false, x, y: r.land.levelAt(x) + 1500, vx: 5000, vy, eventAt: Infinity });
+    if (on) r.land.event = { kind: 'wind', from: x - 20000, to: x + 60000, pace: 6000, told: true, on: 1, last: true, flow: 1, inside: 0, steps: 3, air: true, bends: [{ kind: 'mouth', from: x - 20000, to: x - 10000, goal: { to: x - 10000 } }, { kind: 'fly', from: x - 10000, to: x + 60000, tall: 2000, top: 0.5, goal: {} }] };
+    const speeds = [];
+    for (let i = 0; i < 0.3 / STEP; i++) { r.step(); speeds.push(r.dash); }
+    return { vy: r.vy, y: r.y, x: r.x - x, jump: Math.max(...speeds.slice(1).map((v, i) => Math.abs(v - speeds[i]))) };
+  };
+  for (const vy of [800, 0, -500]) {
+    const wind = fly(true, vy), still = fly(false, vy);
+    assert.ok(Math.abs(wind.vy - still.vy) < 10 && Math.abs(wind.y - still.y) < 5, `only the weight of a higher pace: ${wind.vy - still.vy}`);
+    assert.ok(wind.x > 1.15 * still.x, `${wind.x} ${still.x}`);
+    assert.ok(wind.jump < 200, `no jerk: ${wind.jump}`);
   }
 });
 
-test('high wind: following it keeps you in and drives you on, only skipping falls out of it', () => {
+test('high wind: the tunnel is over the land, comes down to it between the bends, and all its bends come', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 4; seed++) during('Wind', seed, MOVES.mixed(), (r, e) => {
+    e.bends.forEach((b, i) => {
+      kinds.add(b.kind);
+      if (i) assert.ok(Math.abs(b.from - e.bends[i - 1].to) < 1 && b.to > b.from, 'one goes on where the last one ends');
+    });
+    for (const x of [r.x, r.x + 3000, r.x + 8000]) if (x < e.to) assert.ok(middle(r, x) > r.land.ground(x));
+    const { to } = e.bends.at(-2);
+    assert.ok(middle(r, to) - room(r, to) < r.land.ground(to), 'at a dip it reaches the land');
+  });
+  for (const kind of ['fly', 'throw', 'quick']) assert.ok(kinds.has(kind), kind);
+});
+
+test('high wind: it is the fastest part of a run, following it drives you on, only skipping falls out of it', () => {
   const ride = (thumb) => {
-    let flow = 0, n = 0, gained = 0;
+    let flow = 0, n = 0, gained = 0, dash = 0, other = 0, m = 0;
     for (let seed = 1; seed <= 8; seed++) {
       let first = null, last = 0;
-      during('Wind', seed, thumb(), (r, e) => { first ??= r.pace; last = r.pace; flow += e.flow; n++; }, { maxTime: 40 });
+      play(numbers('Wind'), seed, thumb(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+        const e = r.land.event;
+        if (!e?.on || e.over) { other += r.dash; m++; return; }
+        first ??= r.pace;
+        last = r.pace;
+        flow += e.flow;
+        dash += r.dash;
+        n++;
+      } });
       gained += last - first;
     }
-    return { flow: flow / n, gained: gained / 8 };
+    return { flow: flow / n, gained: gained / 8, faster: dash / n / (other / m) };
   };
   const good = ride(follow), skips = ride(MOVES.skips);
-  assert.ok(good.flow > 0.5 && good.flow > 1.5 * skips.flow, `${good.flow} ${skips.flow}`);
+  assert.ok(good.flow > 0.5 && good.flow > 1.4 * skips.flow, `${good.flow} ${skips.flow}`);
   assert.ok(good.gained > 1.5 * skips.gained, `${good.gained} ${skips.gained}`);
+  assert.ok(good.faster > 1.5, `${good.faster}`);
 });
 
 test('high wind: a throw out of the way down can turn into a swing or a skip, and the ride goes on', () => {
@@ -2071,7 +2092,7 @@ test('high wind: a throw out of the way down can turn into a swing or a skip, an
           const e = r.land.event;
           if (!at && e?.on && !e.over && e.flow > 0.3 && r.vy < 600 && r.height > 800 && windAt(r, r.x, r.y) > 0.2) {
             const b = e.bends.find((b) => r.x < b.to);
-            if (b?.kind === 'throw' && (r.x - b.from) / (b.to - b.from) > 0.55) { at = r.time; event = e; before = e.flow; return true; }
+            if (b?.kind === 'throw' && (r.x - b.from) / (b.to - b.from) > b.top - 0.1) { at = r.time; event = e; before = e.flow; return true; }
           }
           return (busy(r) ? then : usual).hold(r, off, free);
         },

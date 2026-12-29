@@ -97,6 +97,7 @@ let dip = 0; // how far the pull of a swing presses the view down
 let shake = 0;
 let fear = 0; // how close the chaser is, eased
 let chased = 0; // 1 while the land falls away behind, eased: the ball moves over to show it
+let gale = 0; // the same for the wind
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
 export const seen = { wide: 0, ahead: 0, right: 0, low: 0, tall: 2500 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
 let clock = 0;
@@ -165,7 +166,7 @@ export function resetView(run, stage = 0) {
   resetSpace();
   resetCore();
   for (const b of bits) b.life = 0;
-  shake = lift = dip = brink = fear = chased = 0;
+  shake = lift = dip = brink = fear = chased = gale = 0;
   clear();
   zoom = 2400;
   falls = 1;
@@ -382,7 +383,9 @@ function paint(run, x, y, dt, state, best) {
   // The view breathes with every swing. In flight it opens, so you see where
   // you come down. On the rope it dives in at the land, and the ground tears past.
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
-  const wide = Math.min(f.viewMost, Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.dash * f.ahead * (1 - 0.15 * over)) / (0.96 - f.ballAt)));
+  const event = f.events ? course.event : null;
+  gale += ((event?.kind === 'wind' && event.on && !event.over ? 1 : 0) - gale) * ease(2); // the wind is faster than anything: you see further, or its bends would come too soon
+  const wide = Math.min(f.viewMost * (1 + 0.4 * gale), Math.max(f.viewLow + (f.viewHigh - f.viewLow) * tall, (run.dash * f.ahead * (1 - 0.15 * over)) / (0.96 - f.ballAt)));
   // A drop ahead: the view opens and looks down before the ball gets there.
   const drop = f.looksDown ? course.falls.find((c) => x < c.to) : course.falls.at(-1);
   const soon = drop && x < drop.to && drop.from - x < run.dash * 1.3 ? 1 : 0;
@@ -418,7 +421,7 @@ function paint(run, x, y, dt, state, best) {
 
   beyond = Math.max(0, Math.min(1, beyond + (run.stage > 3 ? dt : -dt) / 0.6));
   const open = beyond * beyond * (3 - 2 * beyond); // exactly 0 in every other stage
-  const event = f.events ? course.event : null, breaks = f.events ? scenes.edgeOf(run) : -Infinity; // where the land has broken off
+  const breaks = f.events ? scenes.edgeOf(run) : -Infinity; // where the land has broken off
   chased += ((event?.kind === 'collapse' && event.on && !event.over ? 1 : 0) - chased) * ease(2);
   const seat = show.intro(), settle = seat * seat * (3 - 2 * seat);
   const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500 / (1 + (f.near?.open?.view ?? 0) * falls)) / (1 + 0.07 * open + 0.12 * chased) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
@@ -427,7 +430,7 @@ function paint(run, x, y, dt, state, best) {
   // The ball moves over a little to show what is behind it.
   // A burst throws the ball forward on screen, away from the camera. Once the rope
   // lets go, the camera gets in front again, so the next touch is never a surprise.
-  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + 0.2 * chased + ahead * (1 - 0.5 * near);
+  const lunge = f.ballAt - 0.07 * open + 0.07 * fear + 0.2 * chased - 0.06 * gale + ahead * (1 - 0.5 * near);
   const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
   catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) * (1 - 0.75 * chased) - catchUp) * ease(10);
   const left = x - (w / k) * ((lunge - catchUp) * (1 - settle) + 0.5 * settle);
