@@ -14,7 +14,7 @@ import { CLOSE as SAVED_CLOSE } from '../versions/0.58.0-close.js';
 import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { ROOF as SAVED_ROOF } from '../versions/0.66.0-roof.js';
-import { roofAt } from '../game/events.js';
+import { middle, roofAt, room, windAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS, GRID, planOf } from '../game/land.js';
@@ -2005,50 +2005,92 @@ test('low roof: David likes it, so it keeps its numbers and plays as it did', ()
   assert.deepEqual(paths, [217209, 194812, 213320]);
 });
 
-test('high wind: it lifts a ball that rises and carries it on, never holds up one that falls, and nothing in it jerks', () => {
-  const at = (vy) => { // the same flight, with the wind and without
-    const go = (on) => {
-      const r = new Run(numbers('Wind'), 3), x = 40000;
-      Object.assign(r, { opening: false, x, y: r.land.levelAt(x) + 1300, vx: 5000, vy, eventAt: Infinity });
-      if (on) r.land.event = { kind: 'wind', from: x - 20000, to: x + 60000, pace: 6000, told: true, on: 1 };
-      r.combo = null;
-      let top = r.y, jumps = 0, last = null;
-      for (let i = 0; i < 0.5 / STEP; i++) {
-        const was = r.vy;
-        r.step();
-        const pull = (r.vy - was) / STEP;
-        if (last !== null && Math.abs(pull - last) > 400) jumps++;
-        last = pull;
-        top = Math.max(top, r.y);
-      }
-      return { top, fell: r.vy, x: r.x, jumps };
-    };
-    return [go(true), go(false)];
+// A thumb that follows the wind: the move the next bend is made for, and a throw where it would fly out above the way down.
+const follow = () => {
+  const skip = MOVES.skips(), swing = MOVES.swings();
+  let low = false, throwing = false;
+  return {
+    hold: (r, off, free) => {
+      const e = r.land.event;
+      if (e?.kind === 'wind' && r.x > e.bends[0].from && r.x < e.to) {
+        const x = r.x + 0.22 * r.dash, y = r.y + 0.22 * r.vy - 0.024 * r.pull * (r.vy < 0 ? 1.8 : 1.2);
+        if (!throwing && r.height > 500 && r.vy < 900 && middle(r, x) < middle(r, r.x) && y > middle(r, x) + room(r, x) / 2) return (throwing = true);
+        const next = r.x + r.dash * (untilLand(r) + 0.25);
+        low = !throwing && (e.bends.find((b) => next < b.to) || e.bends.at(-1)).kind === 'swing';
+      } else low = !throwing && r.peak < 900;
+      const now = (low ? swing : skip).hold(r, off, free);
+      if (now) throwing = false;
+      return now;
+    },
+    go: (r, held) => (throwing && r.hooked && r.lowest < 0 ? held > 0.15 : (low ? swing : skip).go(r, held)),
   };
-  const [up, still] = at(1400), [down, plain] = at(-800);
-  assert.ok(up.top > still.top + 100 && up.x > still.x + 200, `${up.top - still.top} ${up.x - still.x}`);
-  assert.ok(down.fell < 0.85 * plain.fell, `a fall is about as heavy as ever: ${down.fell} ${plain.fell}`);
-  assert.ok(up.jumps <= 1, `gravity changes once, at the top: ${up.jumps}`);
+};
+
+test('high wind: the tunnel weaves without a step, stays over the land, and what you can see of it no longer moves', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const seen = new Map(), kinds = new Set();
+    during('Wind', seed, MOVES.mixed(), (r, e) => {
+      for (const b of e.bends) kinds.add(b.kind);
+      const x = Math.ceil(r.x / 500) * 500 + 6000;
+      if (x < e.to && !seen.has(x)) {
+        seen.set(x, middle(r, x));
+        assert.ok(middle(r, x) > r.land.ground(x), 'its middle is over the land');
+        assert.ok(Math.abs(middle(r, x + 20) - middle(r, x)) < 60);
+      }
+      const near = Math.floor(r.x / 500) * 500;
+      if (seen.has(near)) assert.ok(Math.abs(middle(r, near) - seen.get(near)) < 1);
+    });
+    for (const kind of ['skip', 'swing', 'throw']) assert.ok(kinds.has(kind), kind);
+  }
 });
 
-test('high wind: a ride stores speed, a throw spends it, and too long a ride loses it until the next touch', () => {
-  const ride = (after) => { // up in the stream, with a throw after so many seconds of it
-    const r = new Run(numbers('Wind'), 3), x = 40000, told = [];
-    r.land.build(x + 60000);
-    Object.assign(r, { opening: false, x, y: r.land.levelAt(x) + 1500, vx: 5000, vy: 1800, eventAt: Infinity });
-    const e = r.land.event = { kind: 'wind', from: x - 20000, to: x + 90000, pace: 6000, told: true, on: 1 };
-    r.tell = (event, v) => told.push([event, v]);
-    let fastest = 0;
-    until(r, () => (e.ride || 0) >= after || e.spent);
-    r.press();
-    until(r, () => { fastest = Math.max(fastest, r.speed); return !r.diving; });
-    return { fastest, cash: told.find((v) => v[0] === 'cash')?.[1] || 0, spilt: told.some((v) => v[0] === 'spill'), e };
+test('high wind: following it keeps you in and drives you on, only skipping falls out of it', () => {
+  const ride = (thumb) => {
+    let flow = 0, n = 0, gained = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      let first = null, last = 0;
+      during('Wind', seed, thumb(), (r, e) => { first ??= r.pace; last = r.pace; flow += e.flow; n++; }, { maxTime: 40 });
+      gained += last - first;
+    }
+    return { flow: flow / n, gained: gained / 8 };
   };
-  const { winds, holds } = numbers('Wind').events.wind, short = ride(0.4 * winds), full = ride(winds + 0.05), late = ride(winds + holds + 0.1);
-  assert.ok(full.cash > 0.99 && short.cash > 0 && short.cash < 0.3, `${short.cash} ${full.cash}`);
-  assert.ok(late.spilt && !late.cash && !late.e.wound && !full.spilt);
-  assert.ok(full.fastest > 1.2 * late.fastest, `${full.fastest} ${late.fastest}`);
-  for (let seed = 1; seed <= 4; seed++) during('Wind', seed, MOVES.mixed(), (r, e) => { if (r.height < 100) assert.ok(!e.wound, 'nothing is stored on the ground'); });
+  const good = ride(follow), skips = ride(MOVES.skips);
+  assert.ok(good.flow > 0.5 && good.flow > 1.5 * skips.flow, `${good.flow} ${skips.flow}`);
+  assert.ok(good.gained > 1.5 * skips.gained, `${good.gained} ${skips.gained}`);
+});
+
+test('high wind: a throw out of the way down can turn into a swing or a skip, and the ride goes on', () => {
+  for (const out of ['swings', 'skips']) {
+    let n = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const usual = MOVES.mixed(), then = MOVES[out]();
+      let at = 0, event = null, before = 0, letGo = false, missed = false, back = false, end = 0;
+      const busy = (r) => at && r.time - at < 2;
+      play(numbers('Wind'), seed, {
+        hold: (r, off, free) => {
+          const e = r.land.event;
+          if (!at && e?.on && !e.over && e.flow > 0.3 && r.vy < 600 && r.height > 800 && windAt(r, r.x, r.y) > 0.2) {
+            const b = e.bends.find((b) => r.x < b.to);
+            if (b?.kind === 'throw' && (r.x - b.from) / (b.to - b.from) > 0.55) { at = r.time; event = e; before = e.flow; return true; }
+          }
+          return (busy(r) ? then : usual).hold(r, off, free);
+        },
+        go: (r, held) => {
+          if (at && !letGo) return (letGo = r.lowest >= 0 || held > 0.15);
+          return (busy(r) ? then : usual).go(r, held);
+        },
+      }, { thumb: 0.02, maxTime: 40, watch: (r) => {
+        if (!busy(r) || r.land.event !== event || event.over) return;
+        if (r.skid > 0.1) missed = true;
+        if (r.time - at > 0.7 && windAt(r, r.x, r.y) > 0.2) back = true;
+        end = event.flow;
+      } });
+      if (!at || missed) continue;
+      n++;
+      assert.ok(back && end > before - 0.15, `${out} ${seed}: ${before} ${end}`);
+    }
+    assert.ok(n >= 3, `${out} ${n}`);
+  }
 });
 
 test('collapse: a miss lets it catch you, which costs a stage and not the run, and reaching solid land pays', () => {
