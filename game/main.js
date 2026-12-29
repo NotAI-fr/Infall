@@ -21,8 +21,8 @@ const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
-// The main game was called Endless up to 0.57.3 and Close up to 0.61.1: its best score and sliders go on in Loose.
-for (const [was, now] of [['Endless', 'Close'], ['Close', 'Loose']]) {
+// The main game was called Endless up to 0.57.3 and Close up to 0.61.1 and Loose up to 0.63.0: its best score and sliders go on in Events.
+for (const [was, now] of [['Endless', 'Close'], ['Close', 'Loose'], ['Loose', 'Events']]) {
   for (const key of ['swing.best.13.', 'swing.tune.25.']) if (load(key + now) === null && load(key + was) !== null) store(key + now, load(key + was));
 }
 
