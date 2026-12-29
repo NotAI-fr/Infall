@@ -134,6 +134,8 @@ export class Land {
     this.charged = []; // all of it so far: { from, to, row: skips on it since the last miss }
     this.name = LANDS[0].name;
     this.hard = 0; // 0 to 1: how much closer together its falls and basins are built
+    this.event = null; // what is happening to it, or about to: see events.js,
+    this.only = null; // and the kinds of places it may bring until that is over
     this.edge = null; // the end of this land, once it is coming: { next, from, to }
     this.bowl = null; // the next one, or the one you are in: { from, to, deep, long }. It knows its end once built
     this.shapes = false; // built from shapes instead of hills
@@ -287,7 +289,9 @@ export class Land {
       this.bag.splice(Math.floor(this.random() * 3), 0, 'slide');
       if (this.bag[0] === this.places.at(-1)?.kind) this.bag.push(this.bag.shift());
     }
-    const kind = this.bag.shift(), falls = FALLS.includes(kind), { tall, long, dip = 0 } = PLACES[kind], size = 1.025 - this.vary / 2 + this.vary * this.random(), { form, by } = PLACES[kind];
+    let kind = this.bag.shift();
+    if (this.only && !this.only.includes(kind)) kind = this.only[this.places.length % this.only.length];
+    const falls = FALLS.includes(kind), { tall, long, dip = 0 } = PLACES[kind], size = 1.025 - this.vary / 2 + this.vary * this.random(), { form, by } = PLACES[kind];
     const gentle = falls ? 1 : gentleAt(this.stretch);
     const place = { kind, from: at, to: at + long * size * (falls ? Math.sqrt(this.stretch) : this.stretch) * (falls || dip ? 1 - 0.15 * this.hard : 1), tall: tall * size * gentle * (falls ? 1 + 0.25 * this.hard : 1) };
     if (dip) place.dip = dip * size * gentle;
@@ -297,11 +301,11 @@ export class Land {
     }
     this.place = place;
     this.places.push(place);
-    if (this.every) lay(this, place);
+    if (this.every && !this.event) lay(this, place); // never under an event
     if (this.still) pool(this, place);
     if (falls) this.falls.push(place);
     const [early, late] = this.often;
-    this.wait = kind === 'shelf' && FALLS.includes(this.bag[0]) ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
+    this.wait = kind === 'shelf' && FALLS.includes(this.bag[0]) && !this.only ? 0 : Math.round(early + (late - early) * difficulty(at) + this.random() - 0.5);
   }
   // Flat at both ends, so it runs smoothly on from one valley and into the next.
   buildPlace() {

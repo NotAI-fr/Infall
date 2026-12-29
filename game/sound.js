@@ -103,13 +103,13 @@ function ripple() { // everything drops away under a hit, then swells as the sho
   flow.gain.setTargetAtTime(1 + 0.35 * big, t + 0.04, 0.05 + 0.04 * big);
   flow.gain.setTargetAtTime(1, t + 0.4, 0.2);
 }
-function clear() { for (const n of queue) if (n && n.at > ctx.currentTime + 0.002) try { n.source.stop(); } catch { /* already over */ } queue = []; }
+function silence() { for (const n of queue) if (n && n.at > ctx.currentTime + 0.002) try { n.source.stop(); } catch { /* already over */ } queue = []; }
 const length = () => 60 / (128 + 46 * quick + 90 * strain) / 4; // seconds for a sixteenth
 function strike(move) { // the pulse starts over on a hit: you play the first beat, it plays the rest
   if (move) root = ROOTS[move];
   if (!ctx) return;
   gone = 0;
-  clear();
+  silence();
   step = 1; climb = 0;
   next = ctx.currentTime + length();
 }
@@ -156,7 +156,7 @@ function beat(at, r, pull, fade) { // one sixteenth of the pulse
 export function live(r) { // every frame of a run
   const fresh = run !== r;
   run = r;
-  if (fresh) { skipped = -9; late = gone = strain = 0; root = 50; rung = 0; if (ctx) { clear(); slide(dark.frequency, 18000, 0.02); } }
+  if (fresh) { skipped = -9; late = gone = strain = 0; root = 50; rung = 0; if (ctx) { silence(); slide(dark.frequency, 18000, 0.02); } }
   if (!ctx || ctx.state !== 'running') return;
   const t = ctx.currentTime, gap = t - last;
   if (gap < 0.02 && gap >= 0) return;
@@ -171,14 +171,14 @@ export function live(r) { // every frame of a run
   if (t < late || t < gone) { next = Math.max(late, gone); return; } // only air
   if (next < t - 0.1) { next = t + 0.02; step = 0; } // after a wait
   // A fall holds its breath, so the hit lands in a gap.
-  if (fall > 0.45 && soon < 0.075 && t - falling > 0.4) { falling = t; clear(); next = Math.max(next, t + 0.16); flow.gain.cancelScheduledValues(t); slide(flow.gain, 0.25, 0.012); flow.gain.setTargetAtTime(1, t + 0.16, 0.07); }
+  if (fall > 0.45 && soon < 0.075 && t - falling > 0.4) { falling = t; silence(); next = Math.max(next, t + 0.16); flow.gain.cancelScheduledValues(t); slide(flow.gain, 0.25, 0.012); flow.gain.setTargetAtTime(1, t + 0.16, 0.07); }
   const back = share((t - late) / 1.6); // it comes back slowly after a loss
   queue = queue.filter((n) => n && n.at > t);
   for (let i = 0; next < t + 0.1 && i < 4; i++) { beat(Math.max(next, t), r, pull, (1 - 0.65 * fall) * (late ? back : 1)); next += length(); step++; }
 }
 export function quiet() { // a run ends or waits
   if (!ctx) return;
-  clear();
+  silence();
   for (const n in loops) slide(loops[n].gain.gain, 0, 0.05);
 }
 // ---- the hits
@@ -219,7 +219,7 @@ export function hook() { climb = 0; play('hook', { gain: 0.8 }); buzz(12); }
 export function hurl(wound) { play('hurl', { rate: 0.95 + 0.12 * wound, gain: 0.6 + 0.6 * wound }); buzz(20 + 35 * wound); } // letting go of a wound-up throw
 // Breaking through the ground: the rope tears, nothing at all, the hit, and a
 // fall with only air and pieces. The pulse is back on the landing.
-const hush = (until) => { gone = until; clear(); flow.gain.cancelScheduledValues(ctx.currentTime); };
+const hush = (until) => { gone = until; silence(); flow.gain.cancelScheduledValues(ctx.currentTime); };
 export function charged() { play('charged'); buzz([20, 40, 60]); }
 export function snap() {
   strain = 0;
@@ -264,6 +264,15 @@ export function ignite(level) { // speed breaks through to the next stage
   buzz(stage === 1 ? [30, 30, 70] : stage === 2 ? [30, 25, 40, 25, 90] : stage === 3 ? [30, 20, 40, 20, 50, 20, 130] : [40, 15, 50, 15, 60, 15, 70, 15, 200]);
 }
 
+// ---- events: 0 for the roof, 0.5 for the wind, 1 for the collapse
+export function omen(which) { play('charged', { rate: which ? 0.8 : 0.67, gain: 0.7 }); buzz([15, 60, 25]); } // one is on its way
+export function omenOn(which) { if (which === 1) { play('smash', { rate: 0.5, gain: 0.7 }); buzz([60, 30, 40, 30, 25]); } }
+export function squeeze(strength) { play(`skim${Math.min(5, Math.max(1, Math.round(strength * 5)))}`, { gain: 0.7 + 0.4 * strength }); buzz([15, 20, 15 + 20 * strength]); }
+export function gust(much) { play('pass3', { rate: 0.7, gain: 1.1 * much }); play('hurl', { rate: 0.7, gain: 0.6 * much }); buzz([10, 10, 20, 10, 30]); }
+export function bump(lost) { play('miss', { rate: 1.2, gain: 0.8 + 0.3 * lost }); buzz([80, 30, 50]); } // broke() drains the rest
+export function caught() { drain(0.6); play('smash', { rate: 0.8, gain: 0.8 }); buzz([100, 20, 60, 20, 40]); }
+export function clear() { play('level', { gain: 0.9 }); play('throw', { gain: 0.8 }); ripple(); buzz([40, 20, 100]); }
+
 // ---- the combo
 export function link(hit, combo) {
   if (combo.links <= 1) rung = 0;
@@ -283,7 +292,7 @@ function drain(much) { // the pulse slows and sinks, everything closes, and then
   if (!ctx) return;
   const t = ctx.currentTime;
   if (t < late - 0.3) return;
-  clear();
+  silence();
   late = t + 0.45 + 0.65 * much;
   flow.gain.cancelScheduledValues(t); slide(flow.gain, 1, 0.01);
   dark.frequency.cancelScheduledValues(t);

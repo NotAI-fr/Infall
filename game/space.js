@@ -125,6 +125,8 @@ export const beam = (color) => { if (color === '#ffffff') return streak(color, c
 // One layer of lights, near: how fast they pass, next to the land. Slow they are
 // round points. angle: the way you fly. from, to: where on the screen, up and down.
 // Each light has numbers of its own, which never change.
+let hidden = 0; // all above this, down the screen, lies behind a roof and is not painted
+export const hide = (y) => { hidden = Math.max(0, y); };
 const chances = [];
 const chance = (id) => (chances[id] ??= [hash(id), hash(id + 0.2), hash(id + 0.4), hash(id + 0.5), hash(id + 0.7), hash(id + 0.9)]);
 function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size, reach, alpha, y }) {
@@ -132,7 +134,7 @@ function lightsBy(g, picture, { w, seed, count, near, left, k, dash, angle, size
   for (let i = 0; i < count; i++) {
     const id = seed + i, [place, broad, pace, height, far, glow] = chance(id), big = size * (0.6 + 0.8 * broad), long = big * 1.6 + reach * (0.45 + 0.9 * far), span = w + long + 60;
     const px = wrap(place * span * 3 - left * k * near * (0.8 + 0.4 * pace), span) - long - 20, py = y(height, px, id);
-    if (py < -20) continue;
+    if (py < hidden - 20) continue;
     g.globalAlpha = alpha * (0.45 + 0.55 * glow);
     if (pull.much > 0.01) { // bent round, and drawn in
       const dx = pull.x - px, dy = pull.y - py, d = Math.hypot(dx, dy) || 1, near = pull.much * Math.exp(-d / (pull.wide * 2.2)), turn = Math.atan2(-dy, -dx) - 0.7, way = Math.atan2(Math.sin(turn - angle), Math.cos(turn - angle)), a = angle + way * Math.min(1, near * 1.6), cc = Math.cos(a), ss = Math.sin(a);
@@ -181,7 +183,7 @@ function fall(g, stops) { // from the right, round the ball and out of sight
   for (const [t, c] of stops) f.addColorStop(t, c);
   g.fillStyle = f; g.beginPath(); g.arc(320, 320, 319, 0, TAU); g.fill();
 }
-const part = (c, a) => `rgba(${c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3)},${a})`;
+export const part = (c, a) => `rgba(${c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3)},${a})`;
 // Its colours change all the time, so the pictures are white and take their colour as they
 // are copied: the soft side, and over it the bright edge. Only as wide as they are lit.
 const DIMMER = [364, 0, 276, 640], EDGE = [560, 110, 80, 420];
@@ -445,8 +447,8 @@ export function drawSky(g, { w, h, foot, grey: gone = 0, bx, by, left, k, lift, 
   // What hardly moves is painted small, only when its colours change, and copied once.
   const wide = Math.max(w, h * 0.95) * 1.7, push = heave(w * 0.5, 5), up0 = Math.max(0, push);
   paintFar(star, combo * (1 - flat) - 3 * flat, color);
-  const top = -h * 0.3 * up0, high = h * (1 + 0.5 * up0), part = clamp((foot - top) / high); // no more of it than shows above the land
-  for (let x = -wrap(left * 0.0035, wide); x < w; x += wide) g.drawImage(farSky, 0, 0, NW, NH * part, x, top, wide + 1, high * part);
+  const top = -h * 0.3 * up0, high = h * (1 + 0.5 * up0), part = clamp((foot - top) / high), from = Math.min(part, clamp((hidden - top) / high)) * (hidden > 0); // no more of it than shows above the land
+  for (let x = -wrap(left * 0.0035, wide); x < w; x += wide) g.drawImage(farSky, 0, NH * from, NW, NH * (part - from), x, top + high * from, wide + 1, high * (part - from));
 
   const fast = rate(dash), angle = 0.4 * Math.atan2(-vy, Math.max(600, dash)), white = streak('#ffffff', '#ffffff');
   STARS.forEach(([count, near, size, much, long], n) => lightsBy(g, white, { w, seed: n * 60, count: Math.round(count * clamp(Math.sqrt(w / 412), 1, 1.8)), near, left, k: 0.2, dash, angle, size, reach: w * long * fast * (1 + 0.16 * star * star), alpha: much, y: (v, px) => v * h * 0.7 + lift * 0.03 - 0.35 * h * heave(px, 5) }));
@@ -500,8 +502,8 @@ export function lightEdge(g, w, bx, color, y, many, from, step, much) {
 // ---- the ground: the edge of a planet. Air glows over it, light sinks into it,
 // and sparks run in even lanes below, as fast as the ball goes
 let edgeHit = 9; // seconds since the last hit, which runs out along the edge
-export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, color, light, star, dt, bright = 1 }) {
-  const a = Math.max(0, Math.floor((left - course.from) / GRID)), b = Math.ceil((right - course.from) / GRID);
+export function drawGround(g, { course, cut = -Infinity, dash, left, right, k, w, h, bx, sx, sy, color, light, star, dt, bright = 1 }) {
+  const a = Math.max(0, Math.floor((Math.max(left, cut) - course.from) / GRID)), b = Math.ceil((right - course.from) / GRID);
   course.build(right + GRID * 2);
   edgeHit += dt;
   const px = (i) => sx(course.from + i * GRID), n = HEAT.indexOf(lamp(light)), hot = n < 0 ? '#ffffff' : CORE[n];
@@ -510,8 +512,8 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
   surface(); g.lineTo(px(b), h); g.lineTo(px(a), h); g.fill();
   // One picture of the edge, in slices that lean with the land. They meet on whole pixels, so no seams show.
   const m = g.getTransform().a, picture = rim(lamp(light), hot), step = Math.max(12, w / 50), scale = (0.62 + 0.09 * star) * Math.min(1.25, h / 800 + 0.15), ground = (x) => sy(course.ground(left + x / k)) + sink(x);
-  let x0 = 0, y0 = ground(0);
-  for (let x = step; x0 < w; x += step) {
+  let x0 = Math.max(0, Math.round(px(a) * m) / m), y0 = ground(x0); // cut: where the land has broken off
+  for (let x = x0 + step; x0 < w; x += step) {
     const x1 = Math.round(x * m) / m, y1 = ground(x1);
     g.setTransform(m * (x1 - x0) / 4, m * (y1 - y0) / 4, 0, m, m * x0, m * y0);
     const wave = edgeHit < 0.6 ? clamp(1 - Math.abs(Math.abs((x0 + x1) / 2 - bx) - edgeHit * w * 2.6) / (w * 0.2)) * (1 - edgeHit / 0.6) : 0, tall = scale;
@@ -524,7 +526,7 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
   const gap = 1150, p = beam(light);
   for (let lane = 0; lane < 3; lane++) for (let i = Math.floor((left - 1600) / gap); i * gap < right; i++) {
     const id = i * 4 + lane, at = (i + 0.25 * lane + 0.3 * hash(id + 0.2)) * gap, y = sy(course.ground(at) - 85 - 130 * lane), x = sx(at);
-    if (y > h + 10 || hash(id + 0.4) < 0.12) continue;
+    if (y > h + 10 || at < cut || hash(id + 0.4) < 0.12) continue;
     const slope = -Math.atan((course.ground(at + 300) - course.ground(at)) / 300), long = (320 + dash * 0.13) * (0.6 + 0.7 * hash(id + 0.6)) * k, size = (21 - 4 * lane) * k, c = Math.cos(slope), s = Math.sin(slope);
     g.globalAlpha = (0.95 - 0.2 * lane) * (0.6 + 0.1 * star);
     g.setTransform(m * c, m * s, -m * s, m * c, m * x, m * y);
@@ -534,6 +536,38 @@ export function drawGround(g, { course, dash, left, right, k, w, h, bx, sx, sy, 
   g.globalAlpha = 1;
   g.strokeStyle = pale(hot, grey); g.lineWidth = 2.4; g.lineJoin = 'round';
   surface(); g.stroke();
+}
+// The same edge over your head: another world that hangs low above this one. y(px): its
+// underside on the screen. row: 0 to 1, how much of it the clean moves under it have lit.
+export function drawOver(g, { w, h, bx, y, color, light, star, dash, left, k, row, flash }) {
+  const n = HEAT.indexOf(lamp(light)), hot = n < 0 ? '#ffffff' : CORE[n], m = g.getTransform().a, step = Math.max(12, w / 40);
+  const line = [];
+  for (let x = 0; x < w + step; x += step) line.push([Math.round(x * m) / m, Math.max(-300, Math.min(h * 2, y(x)))]);
+  if (line.every((p) => p[1] < -40)) return;
+  g.globalAlpha = 1; g.fillStyle = color;
+  g.beginPath(); for (const p of line) g.lineTo(p[0], p[1]); g.lineTo(line.at(-1)[0], -310); g.lineTo(0, -310); g.fill();
+  const picture = rim(lamp(light), hot), tall = (0.62 + 0.09 * star) * Math.min(1.25, h / 800 + 0.15);
+  for (let i = 1; i < line.length; i++) { // upside down: the air hangs under it, the light sinks up into it
+    const [x0, y0] = line[i - 1], [x1, y1] = line[i];
+    if (Math.max(y0, y1) < -40) continue;
+    g.setTransform(m * (x1 - x0) / 4, m * (y1 - y0) / 4, 0, -m, m * x0, m * y0);
+    g.globalAlpha = 0.7 + 0.3 * Math.max(row, flash);
+    g.drawImage(picture, 0, 0, 4, RIMMED, 0, -RIM * tall, 4, RIMMED * tall);
+  }
+  g.setTransform(m, 0, 0, m, 0, 0);
+  const p = beam(light), gap = 1500; // sparks that lie still in it, so it tears past
+  for (let i = Math.floor((left - 1600) / gap); (i * gap - left) * k < w; i++) {
+    const px = ((i + 0.6 * hash(i + 0.3)) * gap - left) * k, up = (110 + 260 * hash(i + 0.7)) * k, py = y(px) - up;
+    if (py < -10) continue;
+    const slope = Math.atan2(y(px + 40) - y(px), 40), c = Math.cos(slope), s = Math.sin(slope);
+    g.globalAlpha = 0.8; g.setTransform(m * c, m * s, -m * s, m * c, m * px, m * py);
+    lance(g, p, 0, (320 + dash * 0.13) * (0.6 + 0.7 * hash(i + 0.5)) * k, 18 * k);
+  }
+  g.setTransform(m, 0, 0, m, 0, 0);
+  g.globalAlpha = 1; g.lineJoin = 'round';
+  g.strokeStyle = pale(hot, grey); g.lineWidth = 2.4 + 2.6 * row + 4 * flash;
+  g.beginPath(); for (const q of line) g.lineTo(q[0], q[1]); g.stroke();
+  g.lineJoin = 'miter';
 }
 // Dust off the land, lit by the ball: soft, and it spreads as it dies.
 export function drawPuff(g, x, y, k, life, light, vx, vy) { // thrown up: a short line of light, the way it flies

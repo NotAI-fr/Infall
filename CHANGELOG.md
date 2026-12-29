@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.64.0 - 2026-12-29
+
+- Events, to try on a page of their own: about ten seconds in which a land changes which move is best. At most one per land, never the same twice in a row, announced ahead of the ball. None of them can end a run by itself.
+- Low roof: another world hangs close overhead. Every clean move under it kicks harder than the last. Hitting it is a miss.
+- High wind: a stream of light high above. Rise into it and it throws you higher and carries you forward, and the height is there to throw away again.
+- Collapse: the land behind you falls away as fast as you have been going. If it catches you, you lose a stage. Outrun it and it throws you on.
+- The main game is the same as in 0.63.0.
+
 ## 0.63.0 - 2026-12-28
 
 - Everything carries the name Infall now: the downloads, Play Infall and Install Infall, the folders on your computer and the command, `infall`.

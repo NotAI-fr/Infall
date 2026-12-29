@@ -362,6 +362,14 @@ VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endl
 // Endless without the hover: the ball always comes down on land close below it, and a tap a little early skips instead of swinging.
 VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 }, space: true }; // drawn in the space look
 VERSIONS.Loose = { ...VERSIONS.Close, near: { ...VERSIONS.Close.near, loose: 0.12, idle: 600, open: { from: 5600, most: 5200, view: 0.7 } } }; // Close, where a skip stays one however slow the thumb, and an early tap counts right after a throw or another skip too
+// Loose with events, on a page of their own. wait: seconds into a land until one is on its way. shows: how many seconds ahead it is told.
+VERSIONS.Events = { ...VERSIONS.Loose, events: {
+  kinds: ['roof', 'wind', 'collapse'], wait: [5, 11], latest: 28, lasts: 13, least: 4500, shows: 2.2,
+  roof: { gap: 1350, tall: 4500, kick: 250, pace: 0.05, most: 5, apart: 0.35 },
+  wind: { from: 700, soft: 300, top: 2700, lift: 7000, push: 2000, most: 8200, carry: 0.35 },
+  collapse: { lag: 0.27, slow: 0.82, fast: 1, holds: 1.1, kick: 1800, pace: 0.3 },
+} };
+for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
 VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
@@ -371,7 +379,7 @@ for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singula
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Loose']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

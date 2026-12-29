@@ -3,6 +3,7 @@
 import * as charged from './charged.js';
 import * as mirror from './skim.js';
 import * as deeper from './depth.js';
+import * as events from './events.js';
 import { Land, KINDS, planOf } from './land.js';
 import { fly } from './fly.js';
 import { Combo } from './combo.js';
@@ -128,6 +129,12 @@ export class Run {
     this.moves = 0; // swings that were judged
     this.tell = null; // called with (event, strength 0 to 1, what it did to the combo) for sound and pictures
     this.combo = new Combo(feel.comboSteps);
+    if (feel.events) {
+      this.luck = seed >>> 0; // decides which event comes, and when
+      this.lastEvent = '';
+      this.bumpedAt = this.blownAt = -9;
+      events.begin(this);
+    }
   }
 
   get score() { return Math.floor(this.miles + this.skyPoints + this.bonus); }
@@ -142,10 +149,11 @@ export class Run {
   // way forward changes. How high and how long it flies stays as it is.
   strideAt(x, y) {
     const [most, least, fall] = this.feel.swoop;
-    return least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
+    const stride = least + (most - least) * Math.exp(-Math.max(0, y - this.land.levelAt(x)) / fall);
+    return this.feel.events ? stride + this.feel.events.wind.carry * events.windAt(this, x, y) : stride;
   }
   // How close the chaser is: 0 out of sight, 1 at your heels.
-  get danger() { return this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }
+  get danger() { return this.feel.events ? events.near(this) : this.feel.chase ? Math.max(0, Math.min(1, 1 - (this.x - this.front) / 7000)) : 0; }
   get daring() { return 0.3 + 1.4 * this.edge; } // what a low swing is worth, by how late you held
   // Speed above cruising speed, as from a kick that would soon fade: 0 to 1.
   get extra() { return Math.min(1, Math.max(0, (this.speed / this.topSpeed - this.feel.swingExtra) / 0.35)); }
@@ -177,6 +185,7 @@ export class Run {
     this.tell?.(event, strength, link);
     if (this.feel.charged) charged.hear(this, event);
     if (this.feel.mirror) mirror.hear(this, event, strength);
+    if (this.feel.events) events.hear(this, event);
     if (pays) this.light();
   }
 
@@ -277,10 +286,12 @@ export class Run {
     }
     if (f.throwFall) this.peak = Math.max(this.peak, this.y - this.land.levelAt(this.x));
     if (f.lands) deeper.age(this);
+    if (f.events) { events.age(this, dt); events.blow(this, dt); }
     if (f.drops || f.places) this.land.build(this.x + 15000); // so the view knows of a drop well before it comes
     if (f.breaks) this.watchBowl();
     if (this.thrown && !this.bending && this.vy < 0) this.fallShort();
     this.move(dt);
+    if (f.events && !this.dead) events.press(this);
     if (this.thrown && this.y + BALL > this.roof) {
       if (this.through) this.breakUp(); else this.dent();
     }

@@ -13,6 +13,7 @@ import { CHARGED as SAVED_CHARGED } from '../versions/0.49.2-charged.js';
 import { CLOSE as SAVED_CLOSE } from '../versions/0.58.0-close.js';
 import { LOOSE as SAVED_LOOSE } from '../versions/0.62.0-loose.js';
 import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
+import { roofAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS, GRID, planOf } from '../game/land.js';
@@ -103,7 +104,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       const fell = bold ? top - r.land.levelAt(r.x) : r.land.places.filter((p) => r.x > p.from && (r.x < p.to + (p.dip ? 0 : 6000) || p.to > low)) // the land falling away is not the ball going up
         .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
       assert.ok((bold ? r.speed : r.vx) > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height - fell < (feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      assert.ok(r.height - fell < (feel.events ? 4600 /* the wind lifts it */ : feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
       if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       moves = r.moves;
@@ -1932,6 +1933,83 @@ test('loose: holding on through a break, or again in the fall, swings clear of t
 test('loose: never letting go still costs, and drumming on the screen does not pay', () => {
   const pace = (name, thumb) => { let x = 0, time = 0; for (let seed = 1; seed <= 6; seed++) { const r = play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 40 }); x += r.x; time += r.time; } return x / time; };
   for (const name of ['mashing', 'quick taps', 'never lets go', 'holds right through']) assert.ok(pace('Loose', SLOPPY[name]) < 1.05 * pace('Close', SLOPPY[name]), name);
+});
+
+// Events, on a page of their own
+const during = (name, seed, thumb, watch, options) => play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 30, ...options, watch: (r) => { const e = r.land.event; if (e?.on && !e.over) watch(r, e); } });
+
+test('events: at most one in a land, never the same twice in a row, and none lands on charged ground', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const seen = [], lands = new Map();
+    play(numbers('Events'), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 110, watch: (r) => {
+      const { event } = r.land;
+      if (!event || seen.includes(event)) return;
+      assert.ok(event.from - r.x > 1.2 * r.dash, 'it is far ahead when it is decided');
+      for (const c of r.land.charged) assert.ok(c.to <= event.from);
+      seen.push(event);
+      lands.set(r.depth, (lands.get(r.depth) || 0) + 1);
+    } });
+    assert.ok(seen.length >= 2, String(seen.length));
+    seen.slice(1).forEach((e, i) => assert.notEqual(e.kind, seen[i].kind));
+    for (const n of lands.values()) assert.equal(n, 1);
+  }
+});
+
+test('low roof: the ball stays under it, a hit costs pace and the combo, and never the run', () => {
+  let bumps = 0, squeezes = 0;
+  for (let seed = 1; seed <= 5; seed++) {
+    let pace = 0, told = false;
+    during('Roof', seed, MOVES.skips(), (r) => {
+      if (!told) { told = true; r.tell = (event) => {
+        if (event === 'squeeze') squeezes++;
+        if (event !== 'bump') return;
+        bumps++;
+        assert.equal(r.combo.sum, 0);
+        pace = r.pace;
+      }; }
+      assert.ok(r.y + BALL <= roofAt(r, r.x) + 1);
+      if (pace) { assert.ok(r.pace <= 0.51 * pace + 1e-9 && !r.dead && !r.bare); pace = 0; }
+    });
+  }
+  assert.ok(bumps > 5 && squeezes > 5, `${bumps} ${squeezes}`);
+});
+
+test('high wind: it lifts a ball that rises and carries it on, and never holds up one that falls', () => {
+  const at = (vy) => { // one second from the same place, with the wind and without
+    const go = (on) => {
+      const r = new Run(numbers('Wind'), 3), x = 40000;
+      Object.assign(r, { opening: false, x, y: r.land.levelAt(x) + 1300, vx: 5000, vy, eventAt: Infinity });
+      if (on) r.land.event = { kind: 'wind', from: x - 20000, to: x + 60000, pace: 6000, told: true, on: 1 };
+      r.combo = null;
+      const y = [r.y, r.y];
+      for (let i = 0; i < 0.25 / STEP; i++) { r.step(); y[0] = Math.max(y[0], r.y); }
+      return { top: y[0], fell: r.vy, x: r.x };
+    };
+    return [go(true), go(false)];
+  };
+  const [up, still] = at(1400), [down, plain] = at(-800);
+  assert.ok(up.top > still.top + 100 && up.x > still.x + 200);
+  assert.ok(down.fell < 0.9 * plain.fell, 'a fall is about as heavy as ever');
+});
+
+test('collapse: a miss lets it catch you, which costs a stage and not the run, and reaching solid land pays', () => {
+  let caught = 0, clear = 0, missed = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    let told = false;
+    const r = during('Collapse', seed, MOVES.mixed(), (r, e) => {
+      if (!told) { told = true; const { tell } = r; r.tell = (event, ...rest) => { if (event === 'caught') caught++; if (event === 'clear') clear++; tell?.(event, ...rest); }; }
+      assert.ok(e.front <= r.x, 'never ahead of the ball');
+      if (seed % 2 && !e.done && r.time - e.on > 4 && !r.held && r.height < 100) { e.done = 1; missed++; const { bare } = r; r.tumble(); assert.ok(!bare && !r.dead); }
+    });
+    assert.ok(!r.dead);
+  }
+  assert.ok(missed >= 3 && caught >= 2 && clear >= 4, `${missed} ${caught} ${clear}`);
+});
+
+test('events: mixing moves is still the best way to play', () => {
+  const far = (move) => { let sum = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers('Events'), seed, MOVES[move](), { thumb: 0.03, maxTime: 60 }); sum += r.x / r.time; } return sum / 8; };
+  const mixed = far('mixed');
+  assert.ok(mixed > 1.1 * far('swings') && mixed > 1.2 * far('skips'));
 });
 
 test('mirrors: every low swing in a row pays more, and the lower it is, the more', () => {
