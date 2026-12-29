@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.78.0 - 2026-12-29
+
+- New wind tunnels, on a page of their own. None of them runs along the land any more: before a tunnel gets that low it opens, there is clear land to skip on, and the skip takes you up into the next part. The boost stays with you.
+- Open: the one of the main game, opened up like that.
+- Hook: the same, and the rope measures from the tunnel instead of the land. In its lower half a hold swings along the curve, in its upper half it throws.
+- Boost: bright stretches that are far faster. The low ones are for a swing, the steep ones for a throw, and each in a row throws you on harder.
+- Gaps: it breaks off, and a crossing without touching the land pays, more each time.
+- Rush: narrower and faster. In a run they only come in deeper lands.
+- The main game is the same as in 0.72.0.
+
 ## 0.77.0 - 2026-12-29
 
 - Items are paused, and Heavy, Light and all their code are out of the game: they changed how it moves too much. The last version with them is commit 56dfb0e.
