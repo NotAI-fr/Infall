@@ -7,6 +7,7 @@ import { setupChoice } from './choice.js';
 import { Wardrobe } from './looks/index.js';
 import { setupPicker } from './looks/picker.js';
 import { setupUpdate } from './update.js';
+import { setupBoard } from './board.js';
 import * as scene from './draw.js';
 import * as plain from './plain.js';
 import * as show from './show.js';
@@ -57,6 +58,7 @@ let heavy = false; // this phone needs fewer pixels
 let down = false; // a thumb or the space bar
 let kept = null; // a touch from while time was slow, until the ball can use it
 let letGo = 0; // when a kept tap ends, in the time of the run
+let fair = false; // whether this run counts for the leaderboard: the game as it is, with no slider moved
 let power = 0; // how hard the start was driven
 let top = Number(load('swing.top')) || 1; // the hottest stage so far: the ball waits in its colour
 // The deepest world so far, for the title. Before 0.60 only the lands that were named were kept.
@@ -145,6 +147,7 @@ function tick(now) {
     const through = state === 'dive' ? dive.step(dt, down) : null;
     if (through === null) {
       view.drawDive(dt, best);
+      if (board.isOpen()) return; // it covers all of this
       if (state !== 'paused' || pausing.counting() || !pausing.settled()) frame = requestAnimationFrame(tick);
       return;
     }
@@ -202,6 +205,7 @@ function crashed() {
     try { had = JSON.parse(load('swing.marks.1')); } catch { /* not readable: as if there were none */ }
     show.finish(run, best, had);
     const now = show.marks(run);
+    if (fair) board.ended(show.card(run));
     store('swing.marks.1', JSON.stringify(Object.fromEntries(Object.entries(now).map(([key, v]) => [key, Math.max(v, had?.[key] ?? 0)]))));
   }
   if (run.score > best) {
@@ -212,6 +216,7 @@ function crashed() {
 
 function begin(much) { // out of the clouds, into the game
   power = much;
+  fair = counts();
   dive.through();
   view.resetView(run, feel.space ? 1 : 0); // it brings its light along
   dive.enter(run, much, down);
@@ -326,9 +331,13 @@ function press(when) {
 const settings = setupPanel(feel, () => adapt());
 const picker = setupPicker(wardrobe, () => { scene.setLook(wardrobe.look); settle = 0.1; wakeLoop(); });
 const update = setupUpdate(() => state === 'ready' || state === 'dead', () => state === 'ready');
+// Only the main game has a board, not a page that tries things out.
+const counts = () => SHOWN.length === 1 && settings.untouched();
+const board = setupBoard({ counts, closed: () => wakeLoop() });
 // A switch may have changed the view, or the land that is still to come.
 function adapt() {
   if (!run) return;
+  if (!counts()) fair = false;
   Object.assign(run.land, { drops: feel.drops, shapely: feel.shapely });
   const wanted = feel.plain ? plain : scene;
   if (wanted !== view) {
@@ -355,7 +364,7 @@ const choice = setupChoice(SHOWN, LABELS, (name) => {
   redraw();
   between(true);
 });
-function between(yes) { document.getElementById('settings').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain && !feel.space); update.show(yes && state === 'ready'); } // the bare view has no looks
+function between(yes) { document.getElementById('settings').inert = !yes; choice.show(yes); picker.show(yes && !feel.plain && !feel.space); update.show(yes && state === 'ready'); board.show(yes && state !== 'paused'); } // the bare view has no looks
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -382,13 +391,15 @@ for (const type of ['pointerup', 'pointercancel']) {
   });
 }
 window.addEventListener('keydown', (e) => {
+  if (e.target.id === 'name') { if (e.code === 'Escape') board.esc(); return; } // typing
   // Not on a button chosen by keyboard, which Space presses.
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
+    if (board.esc()) return;
     if (settings.close()) return;
     if (state === 'paused' && !pausing.counting()) comeBack(); else pause(true);
     return;
   }
-  if (e.code !== 'Space' || e.repeat || e.target.tagName === 'BUTTON') return;
+  if (e.code !== 'Space' || e.repeat || board.isOpen() || e.target.tagName === 'BUTTON') return;
   e.preventDefault();
   sound.wake();
   press(e.timeStamp);
@@ -401,7 +412,7 @@ window.addEventListener('blur', () => pause()); // another window, or Android's 
 const redraw = () => { view.resize(); settle = 0.1; wakeLoop(); };
 window.addEventListener('resize', redraw);
 // A clicked button lets go of the keyboard, so Space goes on playing.
-window.addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur(); });
+window.addEventListener('click', (e) => { if (e.detail && document.activeElement?.id !== 'name') document.activeElement?.blur(); });
 
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('contextmenu', (e) => e.preventDefault());

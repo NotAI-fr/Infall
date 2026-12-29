@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.72.0 - 2026-12-29
+
+- An online leaderboard. Turn it on in the settings, pick a name, and your best run goes on the board. A new best goes up by itself, and later if you were offline.
+- A button at the top left of the start and end screens opens it and shows your place. Tap a run to see it the way its own end screen showed it.
+- It is off until you turn it on, and then only your name and your best run are sent. You can change the name or delete your entry at the bottom of the board.
+- Runs with moved sliders don't count.
+- The movement is the same as in 0.71.0.
+
 ## 0.71.0 - 2026-12-29
 
 - Three events: once in a land at most, something happens to the world around you. A few words tell you just before, and none of them ends a run by itself.

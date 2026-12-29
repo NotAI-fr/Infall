@@ -34,7 +34,8 @@ function setupVolume() {
 }
 
 // changed() is called when a slider or switch was moved. Returns use(name), which loads a
-// version with its sliders into feel, and close(), which says whether it was open.
+// version with its sliders into feel, close(), which says whether it was open, and
+// untouched(), whether all sliders are where they start.
 export function setupPanel(feel, changed) {
   let set = {}; // the sliders that were moved, as { id: percentage },
   let on = {}; // and the switches, as { id: true or false }
@@ -127,5 +128,6 @@ export function setupPanel(feel, changed) {
     } catch { /* nothing saved */ }
     apply();
   }
-  return { use, close };
+  const untouched = () => Object.values(set).every((v) => v === 100) && !Object.keys(on).length;
+  return { use, close, untouched };
 }

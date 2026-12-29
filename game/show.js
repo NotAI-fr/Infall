@@ -261,6 +261,12 @@ export function finish(run, before, had) {
   over = { t: 0, score: run.score, before, had, marks: marks(run), land: run.land.name, space: run.feel.space, trace: [...many, [run.time, 0, run.stage, run.depth ?? 1]] };
   frozen = false; focus = null; queue.length = 0;
 }
+// The run as the leaderboard takes it (server/rules.js).
+export function card(run) {
+  const { score, marks: m, land, trace: all } = over, step = Math.max(1, Math.ceil(all.length / 150));
+  const kept = all.filter((_, i) => i === 0 || i % step === 0 || i === all.length - 1).map(([t, high, stage, depth]) => [Math.round(t * 100) / 100, Math.round(high), stage, depth]);
+  return { score, marks: { ...m, land, hot: Math.max(...all.map((v) => v[2])) }, trace: kept };
+}
 export const ended = () => over && over.t > 0.5; // the picture behind it stands still from here on
 export function again() { over = null; leaving = frozen ? 1 : 0; }
 export const speaks = () => Boolean(focus || over);
@@ -280,32 +286,42 @@ export function drawEnd(g, ink, canvas, w, h, dt) { // ink: the sharp layer, for
   g.globalAlpha = come; g.drawImage(small, 0, 0, w, h);
   g.globalAlpha = (o.space ? 0.9 : 0.68) * come; g.fillStyle = DARK; g.fillRect(0, 0, w, h);
   g.globalAlpha = 1;
-  const t = o.t - 0.32, short = h < 520, side = Math.max(26, (w - (short ? 620 : 540)) / 2), wide = w - 2 * side;
-  const hot = Math.max(0, ...o.trace.map((v) => v[2])), light = hot ? HEAT[hot - 1] : PAPER;
-  if (o.space) overEnd(g, w, h, { land: o.land, depth: o.marks.depth, tint: light, core: hot ? CORE[hot - 1] : PAPER, foot: short ? 0.1 : 0.15, come: outward((t + 0.1) / 0.9), time: o.t });
+  const t = o.t - 0.32;
+  drawCard(g, ink, w, h, o, t, come);
+  g = ink;
+  g.globalAlpha = come * smooth((t - 0.2) / 0.2);
+  write(g, 'Tap to go again', w / 2, h - (h < 520 ? 22 : 40), 19, { weight: 500 });
+  g.globalAlpha = 1;
+}
+// What there is to say about a run: o is { score, marks, land, trace, space }, with
+// before and had for your own, or name and under on the leaderboard. t and line: seconds since it and the line of the run began.
+export function drawCard(g, ink, w, h, o, t, come, line = t) {
+  const short = h < 520, side = Math.max(26, (w - (short ? 620 : 540)) / 2), wide = w - 2 * side;
+  const hot = o.hot ?? Math.max(0, ...o.trace.map((v) => v[2])), light = hot ? HEAT[hot - 1] : PAPER;
+  if (o.space) overEnd(g, w, h, { land: o.land, depth: o.marks.depth, tint: light, core: hot ? CORE[hot - 1] : PAPER, foot: short ? 0.1 : 0.15, come: outward((t + 0.1) / 0.9), time: t + 0.32 });
   g = ink;
   g.globalAlpha = come;
   const top = h * (short ? 0.33 : 0.3), record = o.score > o.before && o.before > 0;
   const text = Math.round(o.score * outward(t / 0.8)).toLocaleString('en'), full = o.score.toLocaleString('en');
   const size = Math.min(h * 0.13, 96, (wide * 0.98) / widthOf(full, 1, { weight: 300 }));
   write(g, text, side - size * 0.05, top, size, { align: 'left', weight: 300 });
+  if (o.name) write(g, o.name, side, top - size * 0.72 - 16, 22, { align: 'left', weight: 500 });
   g.globalAlpha = come * (record ? smooth((t - 0.75) / 0.15) : 0.65);
   if (record) write(g, `New best, up ${(o.score - o.before).toLocaleString('en')}`, side, top + 32, 18, { align: 'left', weight: 600, color: light });
+  else if (o.under) write(g, o.under, side, top + 32, 18, { align: 'left' });
   else if (o.before) write(g, `Best ${o.before.toLocaleString('en')}`, side, top + 32, 18, { align: 'left' });
   g.globalAlpha = come;
   const y = top + (short ? 46 : 62), tall = h * (short ? 0.2 : 0.17), row = y + tall + (short ? 44 : 64);
-  drawRun(g, o, side, y, wide, tall, outward(t / 1.1));
-  const { depth, fast, combo, time } = o.marks, line = wide > 480;
+  drawRun(g, o, side, y, wide, tall, outward(line / 1.1));
+  const { depth, fast, combo, time } = o.marks, row1 = wide > 480;
   const facts = [['depth', about(o.land).name, `World ${depth}`], ['fast', `${fast}`, 'km/h top speed'], ['combo', `${combo}`, 'moves in a row'], ['time', `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, 'time']];
   const long = facts.map(([, value, label]) => Math.max(widthOf(value, 30, { weight: 500 }), widthOf(label, 15))), gap = (wide - long.reduce((a, b) => a + b)) / 3;
   const second = Math.max(wide * 0.54, Math.max(long[0], long[2]) + 20); // where the right one of two begins
   facts.forEach(([key, value, label], i) => {
-    const x = side + (line ? long.slice(0, i).reduce((a, b) => a + b + gap, 0) : (i % 2) * second), down = row + (line ? 0 : (i >> 1) * 74), a = smooth((t - 0.35 - 0.1 * i) / 0.2), beaten = o.had && o.marks[key] > o.had[key];
+    const x = side + (row1 ? long.slice(0, i).reduce((a, b) => a + b + gap, 0) : (i % 2) * second), down = row + (row1 ? 0 : (i >> 1) * 74), a = smooth((t - 0.35 - 0.1 * i) / 0.2), beaten = o.had && o.marks[key] > o.had[key];
     g.globalAlpha = come * a; write(g, value, x, down, 30, { align: 'left', weight: beaten ? 500 : 300, color: beaten ? light : PAPER });
     g.globalAlpha = come * a * 0.65; write(g, label, x, down + 22, 15, { align: 'left' });
   });
-  g.globalAlpha = come * smooth((t - 0.2) / 0.2);
-  write(g, 'Tap to go again', w / 2, h - (short ? 22 : 40), 19, { weight: 500 });
   g.globalAlpha = 1;
 }
 function drawRun(g, o, x, y, wide, tall, part) {

@@ -154,7 +154,7 @@ Every run ends as one line in the colours of your speed. Each step down is a wor
 
 ## Get it
 
-No ads, no accounts, no internet needed to play. New versions install from inside the game. Everything is on the [latest release](../../releases/latest).
+No ads, no accounts, no internet needed to play. There is an online leaderboard, off until you turn it on in the settings and pick a name. New versions install from inside the game. Everything is on the [latest release](../../releases/latest).
 
 | | Download | Then |
 | :-- | :-- | :-- |

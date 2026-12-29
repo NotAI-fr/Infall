@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 public class Game extends Activity {
   // An address Google keeps free for files inside an app. Never change it: the best score is saved under it.
   private static final String HOME = "https://appassets.androidplatform.net/";
+  // The leaderboard, which the player turns on. The game can reach no other address. The same as in game/online.js.
+  private static final String BOARD = "https://infall.notai-fr.workers.dev/";
   private static Updates updates; // one for the app, however often this window is made
   private WebView web;
 
@@ -28,11 +30,12 @@ public class Game extends Activity {
     WebSettings settings = web.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true); // best score, looks and sliders
-    settings.setBlockNetworkLoads(true); // the game never goes online, only the look for updates does
     settings.setMediaPlaybackRequiresUserGesture(false);
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-        if (!request.getUrl().toString().startsWith(HOME)) return null;
+        String address = request.getUrl().toString();
+        if (address.startsWith(BOARD) || !address.startsWith("http")) return null; // the web view gets it, as the font inside a file
+        if (!address.startsWith(HOME)) return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", null, null);
         String name = request.getUrl().getPath().substring(1);
         if (name.isEmpty()) name = "index.html";
         if (name.equals("update")) return said(updates.facts());

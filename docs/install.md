@@ -20,7 +20,7 @@ When there is a newer release, an Update button is on the start screen, never du
 - Android then shows its install prompt. The first time it also asks to allow Infall to install apps.
 - On Windows and Linux the game replaces itself and starts again as the new one, wherever the program is.
 
-When it opens, the game asks GitHub for the newest release. It sends nothing about you or the device, and it does without when there is no internet. Versions before 0.57.0 have no button: install the new download over them, by hand.
+When it opens, the game asks GitHub for the newest release. It sends nothing about you or the device, and it does without when there is no internet. The online leaderboard is off until you turn it on in the settings. Versions before 0.57.0 have no button: install the new download over them, by hand.
 
 The button only comes for the official game. An Android app signed with another key, or a PC game with changed files, never looks for updates, so your own version is not replaced.
 

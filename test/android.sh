@@ -61,6 +61,37 @@ adb exec-out screencap -p > sideways.png
 if adb logcat -d | grep -E 'FATAL EXCEPTION|INFO:CONSOLE.*(Error|blocked by CORS)'; then exit 1; fi
 adb logcat -d | grep 'INFO:CONSOLE' || true
 
+# Taps what has this text on it, once it is on the screen.
+touch_text() {
+  for i in $(seq 25); do
+    adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
+    at=$(grep -oiE "(text|content-desc)=\"($1)\"[^>]*bounds=\"[^\"]*\"" seen.xml | head -1 | grep -oE '[0-9]+' | tail -4 | xargs || true)
+    if [ -n "$at" ]; then
+      set -- $at; adb exec-out screencap -p > "update-$((++shot)).png"
+      adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return
+    fi
+    sleep 1
+  done
+  adb exec-out screencap -p > update-stuck.png; grep -oE 'text="[^"]+"' seen.xml; cat feed.log 2>/dev/null || true; echo "not on the screen: $1"; exit 1
+}
+shot=0
+
+# The leaderboard: the app may reach its server, and only that. It only looks, nobody joins.
+adb shell settings put system user_rotation 0
+adb shell am force-stop $app; adb shell am start -W -n $app/.Game | grep 'Status: ok'
+sleep 8
+touch_text 'Settings'
+touch_text 'Online leaderboard[^"]*'
+reached=
+for i in $(seq 15); do
+  sleep 1
+  adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
+  if grep -q 'Your name' seen.xml && ! grep -qE 'Loading|be reached' seen.xml; then reached=yes; break; fi
+done
+adb exec-out screencap -p > board.png
+[ -n "$reached" ] || { grep -oE '(text|content-desc)="[^"]+"' seen.xml; adb logcat -d | grep INFO:CONSOLE | tail; echo 'the leaderboard was not reached'; exit 1; }
+echo 'reached the leaderboard'
+
 # 0.57.0 from test/old.sh, from when the game had another name, updates itself: the button, Android's question whether it
 # may install apps, and its install prompt. Not for a finished release, which has no old version.
 if [ -f dist/old/first.apk ]; then
@@ -68,21 +99,8 @@ if [ -f dist/old/first.apk ]; then
   node test/feed.mjs Swing-9.9.9.apk=dist/old/second.apk Infall-9.9.9.apk=dist/old/new.apk >feed.log 2>&1 & server=$!
   adb reverse tcp:8099 tcp:8099
   adb shell settings put system user_rotation 0
-  # Taps what has this text on it, once it is on the screen.
-  touch_text() {
-    for i in $(seq 25); do
-      adb exec-out uiautomator dump /dev/tty > seen.xml 2>/dev/null || true
-      at=$(grep -oiE "(text|content-desc)=\"($1)\"[^>]*bounds=\"[^\"]*\"" seen.xml | head -1 | grep -oE '[0-9]+' | tail -4 | xargs || true)
-      if [ -n "$at" ]; then
-        set -- $at; adb exec-out screencap -p > "update-$((++shot)).png"
-        adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); return
-      fi
-      sleep 1
-    done
-    adb exec-out screencap -p > update-stuck.png; grep -oE 'text="[^"]+"' seen.xml; cat feed.log; echo "not on the screen: $1"; exit 1
-  }
   version() { adb shell dumpsys package "$1" | sed -n 's/.*versionName=//p' | head -1 | tr -d '\r'; }
-  shot=0 old=fr.notai.swing # the id of the app up to 0.62.0
+  old=fr.notai.swing # the id of the app up to 0.62.0
   adb install dist/old/first.apk
   [ "$(version $old)" = 0.0.1 ]
   adb shell am start -W -n $old/.Game | grep 'Status: ok'
