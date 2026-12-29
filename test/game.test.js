@@ -98,7 +98,7 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
   const close = numbers('Close'), deeper = [3, 5].map((start) => ({ ...close, lands: { ...close.lands, start } })); // steps, where the land drops away at once
   for (const feel of [...feels, ...deeper]) for (const [name, thumb] of Object.entries(SLOPPY)) for (let seed = 1; seed <= 8; seed++) {
     const bold = feel.lands?.endless === 'wild'; // here a dive goes almost straight down a cliff, and the way out of a swing uphill bends a little more
-    let last = null, floor = 1, moves = 0, low = 0, landed = false, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
+    let last = null, floor = 1, depth = 0, moves = 0, low = 0, landed = false, top = -Infinity; // a skip is a touch, and bends the path at once where it is clean
     play(feel, seed, thumb, { maxTime: 30, watch: (r) => {
       if (r.dead) return;
       const angle = (Math.atan2(r.vy, r.vx) * 180) / Math.PI;
@@ -107,12 +107,14 @@ test('no thumb can stall the ball, jerk it or send it into the sky', () => {
       const fell = bold ? top - r.land.levelAt(r.x) : r.land.places.filter((p) => r.x > p.from && (r.x < p.to + (p.dip ? 0 : 6000) || p.to > low)) // the land falling away is not the ball going up
         .reduce((sum, p) => sum + (p.kind === 'drop' || p.kind === 'step' ? p.tall : p.dip ?? 0), 0);
       assert.ok((bold ? r.speed : r.vx) > 1400, `${name}, seed ${seed}: slowed to ${r.vx}`);
-      assert.ok(r.height - fell < (feel.events ? 4600 /* the wind lifts it */ : feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
-      if (last !== null && r.floor === floor && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && !(feel.events && landed) && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
+      const falls = r.first && r.depth > 1 && r.vy < 0; // broken through, it falls all the way to the next land
+      assert.ok(r.height - fell < (falls ? feel.lands.deep + 100 : feel.events ? 4600 /* the wind lifts it */ : feel.shapes ? 9000 : feel.drops ? 5000 : feel.sling ? 2900 /* a harder throw comes back up faster */ : 2600), `${name}, seed ${seed}: ${r.height} high`);
+      if (last !== null && r.floor === floor && r.depth === depth /* breaking through sends it on its way down at once */ && !(feel.clean && r.moves !== moves) && r.height > BALL + 1 && !(feel.events && landed) && r.time > r.sure) assert.ok(Math.abs(angle - last) < (bold ? 5 : 4), `${name}, seed ${seed}: bent ${angle - last} degrees in one step`);
       last = angle;
       landed = r.height < BALL + 0.5; // a swing that brushes the land turns along it one step later
       moves = r.moves;
       floor = r.floor;
+      depth = r.depth;
     } });
   }
 });
