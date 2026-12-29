@@ -257,6 +257,8 @@ export function through(hard) {
   buzz([110, 20, 60, 25, 40, 30, 25]);
 }
 export function deeper() { play('deeper'); buzz(35); }
+export function cash(strength) { play('level', { gain: 0.5 + 0.5 * strength }); buzz([30 + 50 * strength]); } // what an item stored, let go
+export function fizzle(strength) { play('miss', { rate: 1.3, gain: 0.3 + 0.3 * strength }); } // or lost
 export function slip() { play('hook', { rate: 0.6, gain: 0.7 }); }
 export function tumble(lost) { drain(0.35 + 0.65 * lost); play('miss', { gain: 0.7 + 0.4 * lost }); buzz([80, 30, 50]); }
 export function scrape() { drain(0.4); play('miss', { rate: 1.15, gain: 0.7 }); buzz(60); }

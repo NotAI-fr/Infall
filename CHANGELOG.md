@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.76.0 - 2026-12-29
+
+- Both items, on the items page, are now bets: do their move well again and again and the ball stores more, swing to cash it in, make a mistake and it is gone.
+- Light: skips can be missed again. Going up, holding is a swing. Coming down, pressing is a skip, and one too early, or none, loses what is stored but not your speed. Each clean skip comes a little sooner than the last, never quicker than about 0.6 seconds. There is no automatic push after five any more.
+- Heavy: a throw into a well-timed skip bounces you higher every time, up to four, and each has to be timed closer. A miss or a plain skip ends the climb.
+- The ball shows what is stored: Light lights a line for each skip and then fills up, Heavy's glowing rim gets thicker.
+- The main game is the same as in 0.72.0.
+
 ## 0.75.0 - 2026-12-29
 
 - Light, on the items page, is written again and much simpler. The ball flies as in the normal game, its skips just stay lower, about three quarters of a second each. A press between two of them books the next skip and never moves the ball.
