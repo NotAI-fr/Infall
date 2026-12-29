@@ -239,6 +239,7 @@ export const FEEL = {
   ballAt: 0.18, // where the ball is across the screen, as a share, when the camera is at ease
   viewMost: 1e9, // never wider than this, whatever the speed
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
+  springs: null, // draw.js: how quickly the view follows a hit, widens with speed and height and comes back from it, closes in and opens again on the rope, lets the ball run ahead, and gets in front of it again, per second. null: a hit changes its size in a single picture, which looks like a jump
 };
 
 // The same swing and skip, to play next to each other.
@@ -369,6 +370,7 @@ VERSIONS.Events = { ...VERSIONS.Loose, events: {
   wind: { low: 200, wide: 420, fly: [1.5, 1000, 0.5], throw: [1.1, 1100, 0.65], quick: [0.75, 350, 0.5], falls: 0.5, tallest: 1700, least: 1.12, most: 1.3, surge: 1.25, grows: 5, fades: 1.8, grace: 0.5, pace: 0.14, kick: 800, last: 2200 },
   collapse: { lag: 0.27, slow: 0.82, fast: 1, holds: 1.1, kick: 1800, pace: 0.3 },
 } };
+VERSIONS.Thrown = { ...VERSIONS.Events, springs: { hit: 35, wide: 19, back: 5, in: 24, out: 15, ahead: 19, front: 26 } }; // Events, where the view is pushed by a hit instead of jumping
 for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
@@ -379,7 +381,7 @@ for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singula
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
 export const SHOWN = ['Events']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Thrown: 'New camera', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

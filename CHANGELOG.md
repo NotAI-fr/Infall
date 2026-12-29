@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.79.0 - 2026-12-29
+
+- A camera that no longer jumps, on a page of its own with the released one next to it. Every hit, and every throw you let go of, changed the size of the whole view from one picture to the next, by up to 11%, so the land ahead leaped. Now a hit pushes the view: it goes as far, in about a tenth of a second.
+- How the view closes in on the rope, how the ball runs ahead and how the camera gets in front again now start softly too, and take about as long as before.
+- The ball flies exactly as before, and the main game still has the old camera.
+
 ## 0.77.0 - 2026-12-29
 
 - Items are paused, and Heavy, Light and all their code are out of the game: they changed how it moves too much. The last version with them is commit 56dfb0e.
