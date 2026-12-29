@@ -16,7 +16,7 @@ import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { ROOF as SAVED_ROOF } from '../versions/0.66.0-roof.js';
 import { WIND as SAVED_WIND } from '../versions/0.69.0-wind.js';
 import { EVENTS as SAVED_EVENTS } from '../versions/0.71.0-events.js';
-import { middle, roofAt, room, windAt } from '../game/events.js';
+import { gapAt, laneOf, middle, openOf, roofAt, room, windAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
 import { Land, KINDS, GRID, planOf } from '../game/land.js';
@@ -2094,6 +2094,137 @@ test('high wind: David likes how it plays, so it keeps its numbers and plays as 
   assert.deepEqual(numbers('Wind').events.wind, SAVED_WIND);
   const paths = [1, 2, 3].map((seed) => Math.round(play(numbers('Wind'), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 25 }).x));
   assert.deepEqual(paths, [223447, 286904, 256252]);
+});
+
+// The other tunnels, on a page of their own
+test('tunnels: the main game has only its own, and none of the others changes a move', () => {
+  assert.equal(numbers('Events').events.wind.tunnels, undefined);
+  for (const name of ['Open', 'Hooked', 'Boost', 'Gaps', 'Rapids', 'Tunnels']) {
+    const { events, ...rest } = numbers(name), { events: { wind }, ...game } = numbers('Events');
+    assert.deepEqual(rest, game);
+    for (const [key, value] of Object.entries(wind)) assert.deepEqual(events.wind[key], value, key);
+  }
+});
+
+test('tunnels: they come in turn, and rapids only in deeper lands', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 6; seed++) {
+    let last = null;
+    during('Tunnels', seed, MOVES.mixed(), (r, e) => {
+      if (e === last) return;
+      if (last) assert.notEqual(e.tunnel, last.tunnel);
+      if (e.tunnel === 'rapids') assert.ok(r.depth >= 3);
+      last = e;
+      seen.add(e.tunnel);
+    }, { maxTime: 60 });
+  }
+  for (const name of ['open', 'boost', 'broken']) assert.ok(seen.has(name), name);
+});
+
+test('tunnels: none runs along the land, and where one opens the boost stays with you', () => {
+  for (const name of ['Open', 'Boost', 'Gaps', 'Rapids']) {
+    let open = 0, kept = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      let was = 0;
+      during(name, seed, MOVES.mixed(), (r, e) => {
+        for (const b of e.bends.slice(1)) for (let i = 0; i <= 10; i++) {
+          const x = b.from + ((b.to - b.from) * i) / 10, wide = room(r, x);
+          if (wide) assert.ok(middle(r, x) - wide - r.land.ground(x) > -250, 'only a hill can come near it'); // it follows the land evened out
+          const o = openOf(r, b);
+          assert.ok(o.from > b.from && o.to < b.to && o.from < o.to);
+        }
+        if (!room(r, r.x) && !gapAt(r, r.x) && r.x > e.bends[0].to && r.height < 300 && r.x < e.to) { open++; if (e.flow >= was) kept++; }
+        was = e.flow;
+      });
+    }
+    assert.ok(open > 200 && kept > 0.9 * open, `${name} ${kept} of ${open}`);
+  }
+});
+
+test('tunnels: you come down in one about as fast as anywhere, and are fast inside', () => {
+  const speeds = (name) => {
+    const touch = { in: [], out: [] }, high = [], mid = (l) => l.sort((a, b) => a - b)[l.length >> 1];
+    for (let seed = 1; seed <= 6; seed++) {
+      let was = false;
+      play(numbers(name), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 40, watch: (r) => {
+        const e = r.land.event, inside = e?.on && !e.over;
+        const low = r.height < 80;
+        if (low && !was && !r.opening) touch[inside ? 'in' : 'out'].push(r.dash);
+        was = low;
+        if (inside && r.height > 700 && windAt(r, r.x, r.y) > 0.9) high.push(r.dash);
+      } });
+    }
+    return { more: mid(touch.in) / mid(touch.out), high: mid(high) };
+  };
+  const now = speeds('Open'), was = speeds('Wind');
+  assert.ok(now.more < was.more - 0.08, `${now.more} ${was.more}`);
+  assert.ok(now.high > 0.85 * was.high, `${now.high} ${was.high}`);
+});
+
+test('tunnels: a miss in one takes from the boost, hardly from your speed, and never ends the run', () => {
+  const after = (name) => {
+    let kept = null;
+    during(name, 2, MOVES.mixed(), (r, e) => {
+      if (kept || !(e.flow > 0.5) || r.hooked) return;
+      const o = Object.assign(Object.create(Object.getPrototypeOf(r)), r, { tell: null }), pace = o.pace, flow = e.flow;
+      o.bare = name === 'Open' ? false : o.bare;
+      o.tumble();
+      kept = [o.pace / pace, e.flow / flow, o.dead];
+      e.flow = flow;
+    });
+    return kept;
+  };
+  assert.deepEqual(after('Open').map((v) => (typeof v === 'number' ? Math.round(v * 100) : v)), [85, 50, false]);
+  assert.equal(Math.round(after('Wind')[0] * 100), 50); // the main game's stays as it is
+});
+
+test('boost: the low stretches are for swings, a skip only clips them', () => {
+  const low = (move) => {
+    let won = 0, all = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const met = new Set();
+      during('Boost', seed, move(), (r, e) => { for (const b of e.bends) if (b.lane && !b.lane.steep && b.lane.done && !met.has(b)) { met.add(b); all++; won += b.lane.won ? 1 : 0; assert.ok(laneOf(r, b).to > b.lane.from); } }, { maxTime: 40 });
+    }
+    return won / all;
+  };
+  const swings = low(MOVES.mixed), skips = low(MOVES.skips);
+  assert.ok(swings > 0.45 && swings > 1.4 * skips, `${swings} ${skips}`);
+});
+
+test('gaps: only a crossing without touching the land pays', () => {
+  let won = 0, lost = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    let gap = null, touched = false;
+    during('Gaps', seed, MOVES.mixed(), (r, e) => {
+      const b = gapAt(r, r.x);
+      if (b && b !== gap) { gap = b; touched = false; }
+      if (b && r.skid > 0) touched = true;
+      if (gap?.won) { assert.ok(!touched); won++; gap = null; } else if (gap?.tried && touched) lost++;
+    }, { maxTime: 40 });
+  }
+  assert.ok(won > 10, `${won}`);
+});
+
+test('hook: along a curve a hold swings in the lower half, throws in the upper, and swings as ever', () => {
+  const hold = (r, feel) => { const o = Object.assign(Object.create(Object.getPrototypeOf(r)), r, { feel, tell: null, combo: null, swing: { ...r.swing }, apart: [...r.apart] }); o.press(); return o; };
+  const plain = numbers('Open'), count = { low: [0, 0], high: [0, 0] };
+  for (let seed = 1; seed <= 4; seed++) {
+    let k = 0;
+    during('Hooked', seed, MOVES.mixed(), (r) => {
+      if (k++ % 20 || r.hooked || r.held || r.skid > 0 || r.height < 400 || !(windAt(r, r.x, r.y) > 0)) return;
+      const o = hold(r, r.feel);
+      if (!o.hooked) return;
+      const c = count[r.y > middle(r, r.x) ? 'high' : 'low'];
+      c[1]++;
+      if (o.diving) return;
+      c[0]++;
+      const free = hold(r, { ...plain, diveTo: Infinity }); // the released swing from the same place
+      for (let i = 0; i < 30; i++) { o.step(); free.step(); }
+      assert.ok(Math.abs(o.y - free.y) < 1e-6);
+    });
+  }
+  const share = ([n, all]) => n / all;
+  assert.ok(share(count.low) > 0.85 && share(count.high) < 0.35, JSON.stringify(count));
 });
 
 test('high wind: a throw out of the way down can turn into a swing or a skip, and the ride goes on', () => {

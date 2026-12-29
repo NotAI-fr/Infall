@@ -1,10 +1,26 @@
 # Changelog
 
-## 0.79.0 - 2026-12-29
+## 0.80.0 - 2026-12-29
 
 - A camera that no longer jumps, on a page of its own with the released one next to it. Every hit, and every throw you let go of, changed the size of the whole view from one picture to the next, by up to 11%, so the land ahead leaped. Now a hit pushes the view: it goes as far, in about a tenth of a second.
 - How the view closes in on the rope, how the ball runs ahead and how the camera gets in front again now start softly too, and take about as long as before.
 - The ball flies exactly as before, and the main game still has the old camera.
+
+## 0.79.0 - 2026-12-29
+
+- The new wind tunnels, on their page, slow down before they open, so you come down on the land about as fast as anywhere else and can steer. Inside they are fast again.
+- A miss in one takes half the boost and only a little of your speed, and two in a row don't end the run.
+- The main game is the same as in 0.72.0.
+
+## 0.78.0 - 2026-12-29
+
+- New wind tunnels, on a page of their own. None of them runs along the land any more: before a tunnel gets that low it opens, there is clear land to skip on, and the skip takes you up into the next part. The boost stays with you.
+- Open: the one of the main game, opened up like that.
+- Hook: the same, and the rope measures from the tunnel instead of the land. In its lower half a hold swings along the curve, in its upper half it throws.
+- Boost: bright stretches that are far faster. The low ones are for a swing, the steep ones for a throw, and each in a row throws you on harder.
+- Gaps: it breaks off, and a crossing without touching the land pays, more each time.
+- Rush: narrower and faster. In a run they only come in deeper lands.
+- The main game is the same as in 0.72.0.
 
 ## 0.77.0 - 2026-12-29
 
