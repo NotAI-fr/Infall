@@ -239,6 +239,7 @@ export const FEEL = {
   ballAt: 0.18, // where the ball is across the screen, as a share, when the camera is at ease
   viewMost: 1e9, // never wider than this, whatever the speed
   dive: 0.7, // the view closes in to this share of that at the bottom of a swing
+  springs: null, // draw.js: how quickly the view follows a hit, widens with speed and height and comes back from it, closes in and opens again on the rope, lets the ball run ahead, and gets in front of it again, per second. null: a hit changes its size in a single picture, which looks like a jump
 };
 
 // The same swing and skip, to play next to each other.
@@ -363,7 +364,7 @@ VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endl
 VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 }, space: true }; // drawn in the space look
 VERSIONS.Loose = { ...VERSIONS.Close, near: { ...VERSIONS.Close.near, loose: 0.12, idle: 600, open: { from: 5600, most: 5200, view: 0.7 } } }; // Close, where a skip stays one however slow the thumb, and an early tap counts right after a throw or another skip too
 // Loose with events, the main game since 0.71.0. wait: seconds into a land until one is on its way. shows: how many seconds ahead it is told.
-VERSIONS.Events = { ...VERSIONS.Loose, events: {
+VERSIONS.Events = { ...VERSIONS.Loose, springs: { hit: 35, wide: 19, back: 5, in: 24, out: 15, ahead: 19, front: 26 }, events: {
   kinds: ['roof', 'wind', 'collapse'], wait: [5, 11], latest: 28, lasts: 13, least: 4500, shows: 2.2,
   roof: { low: [1250, 700], arch: 1000, high: 2000, round: 1.4, short: 1.05, long: 1.5, tall: 4500, kick: 180, pace: 0.03, most: 5, cost: 0.06 },
   wind: { low: 200, wide: 420, fly: [1.5, 1000, 0.5], throw: [1.1, 1100, 0.65], quick: [0.75, 350, 0.5], falls: 0.5, tallest: 1700, least: 1.12, most: 1.3, surge: 1.25, grows: 5, fades: 1.8, grace: 0.5, pace: 0.14, kick: 800, last: 2200 },

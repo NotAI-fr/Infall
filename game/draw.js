@@ -90,7 +90,9 @@ let rippleSize = 1; // how far its wave runs,
 let rippleX = 0; // and where it was
 let burn = 0; // the stage of the fire, eased
 let over = 0; // pace past full, eased
-let punch = 0; // sudden widening of the view by a surge
+let punch = 0; // sudden widening of the view by a surge,
+let push = 0; // and what the view shows of it
+const going = { zoom: 0, near: 0, ahead: 0, push: 0, catchUp: 0 }; // how fast each of these changes, where they are springs
 let brink = 0; // 1 when a drop is close
 let lift = 0; // how far the camera has moved up
 let dip = 0; // how far the pull of a swing presses the view down
@@ -100,7 +102,7 @@ let chased = 0; // 1 while the land falls away behind, eased: the ball moves ove
 let gusted = -9; // when it last took hold
 let gale = 0; // the same for the wind
 let ballX = 0, ballY = 0; // the ball on screen in the last picture
-export const seen = { wide: 0, ahead: 0, right: 0, low: 0, tall: 2500 }; // for the browser check: world units across, seconds shown in front of the ball, and the edges of the view
+export const seen = { wide: 0, ahead: 0, right: 0, low: 0, tall: 2500, scale: 1 }; // for the browser checks: world units across, seconds shown in front of the ball, the edges of the view, and pixels per world unit
 let clock = 0;
 let leaning = 0; // the slope of the land here, eased: the hills lean with it
 let scene = null; // the colours that follow the ball, where they do
@@ -180,7 +182,7 @@ export function resetView(run, stage = 0) {
   leaning = 0;
   near = hit = kick = 0;
   cruise = run.vx;
-  ahead = catchUp = punch = over = 0; burn = stage;
+  ahead = catchUp = punch = push = over = going.zoom = going.near = going.ahead = going.push = going.catchUp = 0; burn = stage;
   ripple = 9;
   clearStage();
 }
@@ -382,6 +384,13 @@ function paint(run, x, y, dt, state, best) {
   const course = run.land;
   clock += dt;
   const ease = (rate) => 1 - Math.exp(-dt * rate);
+  // Moves to its goal as a spring that never swings past it. Unlike ease() it also
+  // takes a moment to get going, so a goal that changes at once is a push, not a jump.
+  const spring = (what, at, goal, rate) => {
+    const off = at - goal, speed = going[what] + rate * off, stays = Math.exp(-dt * rate);
+    going[what] = (going[what] - rate * speed * dt) * stays;
+    return goal + (off + speed * dt) * stays;
+  };
   // The view breathes with every swing. In flight it opens, so you see where
   // you come down. On the rope it dives in at the land, and the ground tears past.
   const tall = Math.min(1, Math.max(0, run.height - 500) / 2200);
@@ -396,11 +405,12 @@ function paint(run, x, y, dt, state, best) {
   // On a long steep slope the land runs out at the bottom of the screen, so the ball moves up.
   const down = f.looksDown ? (course.levelAt(x) - course.levelAt(x + 0.6 * run.dash)) / (0.6 * run.dash) : 0;
   slant += (Math.min(1, Math.max(0, (down - 0.25) / 0.65)) - slant) * ease(4);
-  zoom += (wide * wider - zoom) * ease(wide * wider > zoom ? 9 : 2.5);
+  const size = wide * wider;
+  zoom = f.springs ? spring('zoom', zoom, size, size > zoom ? f.springs.wide : f.springs.back) : zoom + (size - zoom) * ease(size > zoom ? 9 : 2.5);
   falls += ((run.coming ? 1 : 0) - falls) * ease(run.coming ? 20 : 3);
   const angle = run.hooked ? run.angle : 0.5;
   const goal = run.hooked && !run.diving && run.height < 1100 ? Math.max(0, 1 - Math.abs(angle) * 1.1) : 0;
-  near += (goal - near) * ease(goal > near ? 11 : 7);
+  near = f.springs ? spring('near', near, goal, goal > near ? f.springs.in : f.springs.out) : near + (goal - near) * ease(goal > near ? 11 : 7);
   ripple += dt;
   over += (run.over - over) * ease(run.over > over ? 6 : 3);
   burn += (run.stage - burn) * ease(run.stage > burn ? 14 : 5);
@@ -408,6 +418,7 @@ function paint(run, x, y, dt, state, best) {
   kick *= Math.exp(-dt * 4);
   punch *= Math.exp(-dt * 3.5);
   if (f.space && run.breaking && run.aim) punch += (-1.3 - punch) * ease(5); // drawn in with it
+  push = f.springs ? spring('push', push, punch, f.springs.hit) : punch;
   const level = course.levelAt(x);
   const up = (y - level - 500) * 0.25 + Math.max(0, y - level - 1700) * 0.5;
   const least = Math.max(0, y - level - 0.6 * seen.tall); // only as high as it takes to keep the ball in the picture, so the land shows early
@@ -421,14 +432,15 @@ function paint(run, x, y, dt, state, best) {
   // The camera is slow to follow a change of speed, so a surge carries the
   // ball across the screen before the view catches up.
   cruise += (run.dash - cruise) * ease(1.1);
-  ahead += (Math.max(-0.05, Math.min(0.2, (run.dash - cruise) / 7000)) - ahead) * ease(9);
+  const surge = Math.max(-0.05, Math.min(0.2, (run.dash - cruise) / 7000));
+  ahead = f.springs ? spring('ahead', ahead, surge, f.springs.ahead) : ahead + (surge - ahead) * ease(9);
 
   beyond = Math.max(0, Math.min(1, beyond + (run.stage > 3 ? dt : -dt) / 0.6));
   const open = beyond * beyond * (3 - 2 * beyond); // exactly 0 in every other stage
   const breaks = f.events ? scenes.edgeOf(run) : -Infinity; // where the land has broken off
   chased += ((event?.kind === 'collapse' && event.on && !event.over ? 1 : 0) - chased) * ease(2);
   const seat = show.intro(), settle = seat * seat * (3 - 2 * seat);
-  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500 / (1 + (f.near?.open?.view ?? 0) * falls)) / (1 + 0.07 * open + 0.12 * chased) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * punch));
+  const k = (1 + 0.55 * settle) * Math.min(w / zoom, h / 2500 / (1 + (f.near?.open?.view ?? 0) * falls)) / (1 + 0.07 * open + 0.12 * chased) / ((1 - (1 - f.dive) * near) * (1 + 0.09 * push));
   fear += (run.danger - fear) * ease(4);
   if (fear > 0.6) shake = Math.max(shake, 5 * (fear - 0.6));
   // The ball moves over a little to show what is behind it.
@@ -436,13 +448,15 @@ function paint(run, x, y, dt, state, best) {
   // lets go, the camera gets in front again, so the next touch is never a surprise.
   const lunge = f.ballAt - 0.07 * open + 0.07 * fear + 0.2 * chased - 0.03 * gale + ahead * (1 - 0.5 * near);
   const need = ((run.hooked ? 0.7 : 1) * f.leadTime * run.dash * k) / w;
-  catchUp += (Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) * (1 - 0.75 * chased) - catchUp) * ease(10);
+  const makeUp = Math.max(0, Math.min(lunge - 0.1 - 0.07 * fear, lunge - 1 + need)) * (1 - 0.75 * chased);
+  catchUp = f.springs ? spring('catchUp', catchUp, makeUp, f.springs.front) : catchUp + (makeUp - catchUp) * ease(10);
   const left = x - (w / k) * ((lunge - catchUp) * (1 - settle) + 0.5 * settle);
   const right = left + w / k;
   seen.wide = w / k;
   seen.tall = h / k;
   seen.ahead = (right - x) / Math.max(300, run.dash);
   seen.right = right;
+  seen.scale = k;
   const calm = h * 0.47 + (y) * k; // while it waits, the ball hangs in the middle
   const base = calm * settle + (1 - settle) * (h * (0.74 - Math.max(0.14 * brink, 0.3 * slant)) + (level + lift + dip) * k + (shake > 0.3 ? Math.sin(clock * 90) * shake : 0));
   seen.low = (base - h) / k;
