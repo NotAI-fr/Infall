@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.81.0 - 2026-12-30
+
+- A new wind tunnel in the main game. It never runs along the land any more: before it gets that low it opens, there is clear land to skip on, and the skip takes you up into the next part. The boost stays with you.
+- In the lower half of the tunnel a hold swings you along the curve, in the upper half it throws.
+- It slows down before it opens, so you land at a speed you can steer. A miss in it takes half the boost and only a little of your speed, and two in a row don't end the run.
+- Best scores go on.
+- On the page of the other wind tunnels, Boost, Gaps, Rush and Mixed take the same rule for a hold. Open keeps the old one, to compare.
+
 ## 0.80.0 - 2026-12-30
 
 - The camera no longer jumps. Every hit, and every throw you let go of, changed the size of the whole view from one picture to the next, by up to 11%, so the land ahead leaped. Now a hit pushes the view: it goes as far, in about a tenth of a second.
