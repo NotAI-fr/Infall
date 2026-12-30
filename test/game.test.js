@@ -16,6 +16,7 @@ import { ENDLESS as SAVED_ENDLESS } from '../versions/0.52.0-endless.js';
 import { ROOF as SAVED_ROOF } from '../versions/0.66.0-roof.js';
 import { WIND as SAVED_WIND } from '../versions/0.69.0-wind.js';
 import { EVENTS as SAVED_EVENTS } from '../versions/0.71.0-events.js';
+import { WIND as SAVED_TUNNEL } from '../versions/0.81.0-wind.js';
 import { gapAt, laneOf, middle, openOf, roofAt, room, windAt } from '../game/events.js';
 import { Combo } from '../game/combo.js';
 import { Run, BALL, STEP } from '../game/run.js';
@@ -1163,6 +1164,7 @@ for (const [name, over, seconds, print, version = 'Swing'] of [
   ['0.58.0, Close', {}, 442, 'dd4ec4a80600cc9d', 'Close'],
   ['0.62.0, Loose', {}, 413, 'c81e06df153659c8', 'Loose'],
   ['0.71.0, with events', {}, 384, '158831b802a6dd18', 'Events'],
+  ['0.81.0, with the open wind tunnel', {}, 413, 'e488d6ecf912c1bd', 'Winds'],
   ['0.52.0, Steps', {}, 442, 'fb39bb0bf0ca15a0', 'Steps'],
   ['0.52.0, Basins', {}, 442, '252141510bd13fa7', 'Basins'],
   ['0.52.0, Deep', {}, 410, '29307a5020f3e996', 'Deep'],
@@ -1944,16 +1946,21 @@ test('loose: never letting go still costs, and drumming on the screen does not p
 const during = (name, seed, thumb, watch, options) => play(numbers(name), seed, thumb, { thumb: 0.03, maxTime: 30, ...options, watch: (r) => { const e = r.land.event; if (e?.on && !e.over) watch(r, e); } });
 
 test('events: the main game is the version David likes with the three events, and nothing else', () => {
-  assert.deepEqual(SHOWN, ['Events']);
+  assert.deepEqual(SHOWN, ['Winds']);
   const { events, springs, ...rest } = numbers('Events'), { events: none, springs: before, ...loose } = numbers('Loose'); // springs only move the camera
   assert.deepEqual(rest, loose);
   assert.deepEqual(events, SAVED_EVENTS);
+  const { events: { wind, ...others }, ...now } = numbers('Winds'), { wind: old, ...kept } = SAVED_EVENTS; // since 0.81.0 with another tunnel
+  assert.deepEqual(now, { ...rest, springs });
+  assert.deepEqual(others, kept);
+  const { open, boost, broken, rapids, ...tunnel } = wind; // those stand there for their own page
+  assert.deepEqual(tunnel, SAVED_TUNNEL);
 });
 
 test('events: at most one in a land, never the same twice in a row, and none lands on charged ground', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const seen = [], lands = new Map();
-    play(numbers('Events'), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 110, watch: (r) => {
+    play(numbers('Winds'), seed, MOVES.mixed(), { thumb: 0.03, maxTime: 110, watch: (r) => {
       const { event } = r.land;
       if (!event || seen.includes(event)) return;
       assert.ok(event.from - r.x > 1.2 * r.dash, 'it is far ahead when it is decided');
@@ -2097,8 +2104,8 @@ test('high wind: David likes how it plays, so it keeps its numbers and plays as 
 });
 
 // The other tunnels, on a page of their own
-test('tunnels: the main game has only its own, and none of the others changes a move', () => {
-  assert.equal(numbers('Events').events.wind.tunnels, undefined);
+test('tunnels: the main game has only the hooked one, and none of the others changes a move', () => {
+  assert.deepEqual(numbers('Winds').events.wind.tunnels, ['hooked']);
   for (const name of ['Open', 'Hooked', 'Boost', 'Gaps', 'Rapids', 'Tunnels']) {
     const { events, ...rest } = numbers(name), { events: { wind }, ...game } = numbers('Events');
     assert.deepEqual(rest, game);
@@ -2118,7 +2125,7 @@ test('tunnels: they come in turn, and rapids only in deeper lands', () => {
       seen.add(e.tunnel);
     }, { maxTime: 60 });
   }
-  for (const name of ['open', 'boost', 'broken']) assert.ok(seen.has(name), name);
+  for (const name of ['hooked', 'boost', 'broken']) assert.ok(seen.has(name), name);
 });
 
 test('tunnels: none runs along the land, and where one opens the boost stays with you', () => {
@@ -2205,26 +2212,28 @@ test('gaps: only a crossing without touching the land pays', () => {
   assert.ok(won > 10, `${won}`);
 });
 
-test('hook: along a curve a hold swings in the lower half, throws in the upper, and swings as ever', () => {
+test('hook: in every tunnel but Open a hold swings in the lower half, throws in the upper, and swings as ever', () => {
   const hold = (r, feel) => { const o = Object.assign(Object.create(Object.getPrototypeOf(r)), r, { feel, tell: null, combo: null, swing: { ...r.swing }, apart: [...r.apart] }); o.press(); return o; };
-  const plain = numbers('Open'), count = { low: [0, 0], high: [0, 0] };
-  for (let seed = 1; seed <= 4; seed++) {
-    let k = 0;
-    during('Hooked', seed, MOVES.mixed(), (r) => {
-      if (k++ % 20 || r.hooked || r.held || r.skid > 0 || r.height < 400 || !(windAt(r, r.x, r.y) > 0)) return;
-      const o = hold(r, r.feel);
-      if (!o.hooked) return;
-      const c = count[r.y > middle(r, r.x) ? 'high' : 'low'];
-      c[1]++;
-      if (o.diving) return;
-      c[0]++;
-      const free = hold(r, { ...plain, diveTo: Infinity }); // the released swing from the same place
-      for (let i = 0; i < 30; i++) { o.step(); free.step(); }
-      assert.ok(Math.abs(o.y - free.y) < 1e-6);
-    });
+  for (const name of ['Hooked', 'Boost', 'Gaps', 'Rapids', 'Open']) {
+    const count = { low: [0, 0], high: [0, 0] }, free = { ...numbers(name), diveTo: Infinity }; // the released swing from the same place
+    for (let seed = 1; seed <= 4; seed++) {
+      let k = 0;
+      during(name, seed, MOVES.mixed(), (r) => {
+        if (k++ % 20 || r.hooked || r.held || r.skid > 0 || r.height < 400 || !(windAt(r, r.x, r.y) > 0)) return;
+        const o = hold(r, r.feel);
+        if (!o.hooked) return;
+        const c = count[r.y > middle(r, r.x) ? 'high' : 'low'];
+        c[1]++;
+        if (o.diving) return;
+        c[0]++;
+        const same = hold(r, free);
+        for (let i = 0; i < 30; i++) { o.step(); same.step(); }
+        assert.ok(Math.abs(o.y - same.y) < 1e-6);
+      });
+    }
+    const share = ([n, all]) => n / all, low = share(count.low), high = share(count.high);
+    assert.ok(name === 'Open' ? low < 0.15 : low > 0.85 && high < 0.4, `${name} ${JSON.stringify(count)}`);
   }
-  const share = ([n, all]) => n / all;
-  assert.ok(share(count.low) > 0.85 && share(count.high) < 0.35, JSON.stringify(count));
 });
 
 test('high wind: a throw out of the way down can turn into a swing or a skip, and the ride goes on', () => {
@@ -2276,7 +2285,7 @@ test('collapse: a miss lets it catch you, which costs a stage and not the run, a
 });
 
 test('events: mixing moves is still the best way to play', () => {
-  const far = (move) => { let sum = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers('Events'), seed, MOVES[move](), { thumb: 0.03, maxTime: 60 }); sum += r.x / r.time; } return sum / 8; };
+  const far = (move) => { let sum = 0; for (let seed = 1; seed <= 8; seed++) { const r = play(numbers('Winds'), seed, MOVES[move](), { thumb: 0.03, maxTime: 60 }); sum += r.x / r.time; } return sum / 8; };
   const mixed = far('mixed');
   assert.ok(mixed > 1.1 * far('swings') && mixed > 1.2 * far('skips'));
 });

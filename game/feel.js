@@ -363,7 +363,7 @@ VERSIONS.Endless = { ...VERSIONS.Charged, lands: { ...VERSIONS.Lands.lands, endl
 // Endless without the hover: the ball always comes down on land close below it, and a tap a little early skips instead of swinging.
 VERSIONS.Close = { ...VERSIONS.Endless, near: { from: 800, full: 500, hang: 0.6, tap: 0.32, first: 0.5, slow: 0.2, quick: [0.15, 0.1], turn: 9 }, space: true }; // drawn in the space look
 VERSIONS.Loose = { ...VERSIONS.Close, near: { ...VERSIONS.Close.near, loose: 0.12, idle: 600, open: { from: 5600, most: 5200, view: 0.7 } } }; // Close, where a skip stays one however slow the thumb, and an early tap counts right after a throw or another skip too
-// Loose with events, the main game since 0.71.0. wait: seconds into a land until one is on its way. shows: how many seconds ahead it is told.
+// Loose with events, the main game from 0.71.0 to 0.80.0. wait: seconds into a land until one is on its way. shows: how many seconds ahead it is told.
 VERSIONS.Events = { ...VERSIONS.Loose, springs: { hit: 35, wide: 19, back: 5, in: 24, out: 15, ahead: 19, front: 26 }, events: {
   kinds: ['roof', 'wind', 'collapse'], wait: [5, 11], latest: 28, lasts: 13, least: 4500, shows: 2.2,
   roof: { low: [1250, 700], arch: 1000, high: 2000, round: 1.4, short: 1.05, long: 1.5, tall: 4500, kick: 180, pace: 0.03, most: 5, cost: 0.06 },
@@ -371,18 +371,20 @@ VERSIONS.Events = { ...VERSIONS.Loose, springs: { hit: 35, wide: 19, back: 5, in
   collapse: { lag: 0.27, slow: 0.82, fast: 1, holds: 1.1, kick: 1800, pace: 0.3 },
 } };
 for (const [name, kind] of [['Roof', 'roof'], ['Wind', 'wind'], ['Collapse', 'collapse']]) VERSIONS[name] = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, kinds: [kind], wait: [1.5, 3], again: 3 } }; // one of them, early and again and again
-// Other wind tunnels, for a page of their own. Each lays its numbers over those of the wind. clear: how far above the land they open. lowest: no bend is lower. steep: from lower than this none asks for a throw.
+// Other wind tunnels. `hooked` is in the main game, the rest are for a page of their own. Each lays its numbers over those of the wind. clear: how far above the land they open. lowest: no bend is lower. steep: from lower than this none asks for a throw.
 // calm: what the drive falls to where they open, eases: how many seconds before. keeps: what a miss leaves of your speed. hooks: see footing in events.js.
-const OPEN = { calm: 0.82, eases: 0.35, keeps: 0.85, clear: 90, lowest: 620, steep: 900, rise: [1.5, 1000, 0.5] };
+const OPEN = { calm: 0.82, eases: 0.35, keeps: 0.85, clear: 90, lowest: 620, steep: 900, rise: [1.5, 1000, 0.5], hooks: 300 };
 const TUNNELS = {
-  open: { ...OPEN, round: ['fly', 'throw', 'fly', 'throw', 'fly'] },
-  hooked: { ...OPEN, round: ['fly', 'throw', 'fly', 'throw', 'fly'], hooks: 300 },
+  open: { ...OPEN, round: ['fly', 'throw', 'fly', 'throw', 'fly'], hooks: 0 }, // a hold as it was up to 0.80.0, to compare
+  hooked: { ...OPEN, round: ['fly', 'throw', 'fly', 'throw', 'fly'] },
   boost: { ...OPEN, round: ['fly', 'throw', 'fly', 'rise', 'throw'], lanes: { low: [0.18, 0.26], tall: 480, wide: 300, share: 0.52, push: 0.3, kick: 900, pace: 0.05, most: 4 } },
   broken: { ...OPEN, round: ['fly', 'throw', 'fly', 'far', 'rise', 'throw', 'fly', 'far'], far: [2.2, 1000, 0.4], falls: 0.62, gaps: { short: [0.52, 0.72], long: [0.2, 0.62], far: 1.15, kick: 1100, pace: 0.06, most: 4 } },
   rapids: { ...OPEN, deep: 3, round: ['fly', 'throw', 'throw', 'fly', 'throw'], wide: 310, falls: 0.45, least: 1.35, most: 1.6, grows: 3, kick: 1100 },
 };
-VERSIONS.Tunnels = { ...VERSIONS.Wind, events: { ...VERSIONS.Wind.events, wind: { ...VERSIONS.Wind.events.wind, ...TUNNELS, tunnels: ['open', 'boost', 'broken', 'rapids'] } } };
+VERSIONS.Tunnels = { ...VERSIONS.Wind, events: { ...VERSIONS.Wind.events, wind: { ...VERSIONS.Wind.events.wind, ...TUNNELS, tunnels: ['hooked', 'boost', 'broken', 'rapids'] } } };
 for (const [name, tunnel] of [['Open', 'open'], ['Hooked', 'hooked'], ['Boost', 'boost'], ['Gaps', 'broken'], ['Rapids', 'rapids']]) VERSIONS[name] = { ...VERSIONS.Tunnels, events: { ...VERSIONS.Tunnels.events, wind: { ...VERSIONS.Tunnels.events.wind, tunnels: [tunnel] } } };
+// Events with that tunnel, the main game since 0.81.0: it opens before it gets to the land, and in its lower half a hold swings.
+VERSIONS.Winds = { ...VERSIONS.Events, events: { ...VERSIONS.Events.events, wind: VERSIONS.Hooked.events.wind } };
 for (const [name, start] of [['Steps', 3], ['Basins', 4], ['Deep', 7]]) VERSIONS[name] = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, start } };
 // Bolder lands after Basins, then random mixes of all of them, with mirrors for low swings.
 VERSIONS.Wild = { ...VERSIONS.Endless, lands: { ...VERSIONS.Endless.lands, endless: 'wild' }, mirror: { every: 2, apart: 0.4, kick: 700, pace: 0.12, least: 0.4, room: 0.1, most: 5 }, looksDown: true };
@@ -390,9 +392,9 @@ for (const [name, start] of [['Cliffs', 5], ['Ridges', 6], ['Chutes', 7], ['Mixe
 VERSIONS.Space = { ...VERSIONS.Endless, space: true }; // for looking at each world: Endless in the space look, from the start of each
 for (const [name, start] of [['Skim', 2], ['Meteor', 3], ['Orbit', 4], ['Singularity', 5]]) VERSIONS[name] = { ...VERSIONS.Space, lands: { ...VERSIONS.Space.lands, start } };
 VERSIONS.Before = { ...VERSIONS.Lands, mood: false }; // Lands with the colours it had up to 0.46.0
-export const SHOWN = ['Events']; // the buttons between runs, the first one on at the start
+export const SHOWN = ['Winds']; // the buttons between runs, the first one on at the start
 
-export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Tunnels: 'Mixed', Open: 'Open', Hooked: 'Hook', Boost: 'Boost', Gaps: 'Gaps', Rapids: 'Rush', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
+export const LABELS = { Swing: 'Swing', Reel: 'Reel', Main: 'Swing', Lands: 'Swing', Charged: 'Swing', Endless: 'Swing', Close: 'Swing', Loose: 'Swing', Events: 'All', Winds: 'All', Roof: 'Low roof', Wind: 'High wind', Collapse: 'Collapse', Tunnels: 'Mixed', Open: 'Open', Hooked: 'Hook', Boost: 'Boost', Gaps: 'Gaps', Rapids: 'Rush', Steps: 'Steps', Basins: 'Basins', Deep: 'Deep', Wild: 'Top', Cliffs: 'Cliffs', Ridges: 'Ridges', Chutes: 'Chutes', Mixed: 'Wild', Space: 'Moon', Skim: 'Skim', Meteor: 'Meteor', Orbit: 'Orbit', Singularity: 'Singularity', Before: 'Old colours', Mix: 'Fire with switches', Fire: 'Fire' };
 
 // The sliders: what you feel, as a percentage of the numbers of the version.
 // scale lists which numbers a slider multiplies, and by which power of it.

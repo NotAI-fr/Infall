@@ -94,7 +94,7 @@ At most once in a land, something happens to it. A few words tell you just befor
 
 ### High wind
 
-**A tunnel of wind weaves ahead.** Skip up into it, throw where it drops, and stay in. The longer you ride, the faster it drives you.
+**A tunnel of wind weaves ahead.** Low in it a hold swings you along the curve, high in it a hold throws you down the drops. Where it opens, skip back up. The longer you ride, the faster it drives you.
 
 <img src="docs/images/event-wind.avif" width="100%" alt="The ball races through a weaving tunnel of light with rings rushing past, from violet to blue until all colour is gone">
 

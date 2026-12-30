@@ -21,8 +21,8 @@ const canvas = document.getElementById('game');
 const load = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 const store = (name, value) => { try { localStorage.setItem(name, value); } catch { /* storage is off */ } };
 
-// The main game was called Endless up to 0.57.3 and Close up to 0.61.1 and Loose up to 0.63.0: its best score and sliders go on in Events.
-for (const [was, now] of [['Endless', 'Close'], ['Close', 'Loose'], ['Loose', 'Events']]) {
+// The main game was called Endless up to 0.57.3 and Close up to 0.61.1 and Loose up to 0.63.0 and Events up to 0.80.0: its best score and sliders go on in Winds.
+for (const [was, now] of [['Endless', 'Close'], ['Close', 'Loose'], ['Loose', 'Events'], ['Events', 'Winds']]) {
   for (const key of ['swing.best.13.', 'swing.tune.25.']) if (load(key + now) === null && load(key + was) !== null) store(key + now, load(key + was));
 }
 
@@ -67,7 +67,7 @@ dive.title.deepest = Number(load('swing.deepest')) || Math.max(1, ...known.filte
 show.remember(known, (list) => store('swing.known.1', JSON.stringify(list)));
 
 const LANDS = { shelves: 'Gentle climbs. Good for quick skips.', steps: 'Big drops. Good for throws.', basins: 'Deep bowls. Good for low swings.' };
-const TUNNELS = { open: ['High wind', 'It opens at the land. Skip there, back up into it.'], hooked: ['Hook', 'Low in the wind a hold swings. High in it, it throws.'], boost: ['Boost', 'Low and bright: swing through. Steep and bright: throw.'], broken: ['Gaps', 'Cross them without touching the land.'], rapids: ['Rush', 'Narrow and fast. Throw early.'] };
+const TUNNELS = { open: ['High wind', 'It opens at the land. Skip there, back up into it.'], hooked: ['High wind', 'Hold low in it to swing, high in it to throw.'], boost: ['Boost', 'Low and bright: swing through. Steep and bright: throw.'], broken: ['Gaps', 'Cross them without touching the land.'], rapids: ['Rush', 'Narrow and fast. Throw early.'] };
 const EVENTS = { roof: ['Low roof', 'Fly in the arches. Be low between them.'], wind: ['High wind', 'Skip up into it. Throw where it drops.'], collapse: ['Collapse', 'Stay low and outrun it.'] };
 const fresh = () => {
   run = new Run(feel, Math.floor(Math.random() * 2 ** 32));

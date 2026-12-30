@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const root = new URL('../', import.meta.url), version = process.env.VERSION || 'Events';
+const root = new URL('../', import.meta.url), version = process.env.VERSION || 'Winds';
 const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
   try {
