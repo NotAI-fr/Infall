@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.80.0 - 2026-12-29
+## 0.80.0 - 2026-12-30
 
-- A camera that no longer jumps, on a page of its own with the released one next to it. Every hit, and every throw you let go of, changed the size of the whole view from one picture to the next, by up to 11%, so the land ahead leaped. Now a hit pushes the view: it goes as far, in about a tenth of a second.
+- The camera no longer jumps. Every hit, and every throw you let go of, changed the size of the whole view from one picture to the next, by up to 11%, so the land ahead leaped. Now a hit pushes the view: it goes as far, in about a tenth of a second.
 - How the view closes in on the rope, how the ball runs ahead and how the camera gets in front again now start softly too, and take about as long as before.
-- The ball flies exactly as before, and the main game still has the old camera.
+- The new wind tunnels, on their page, have the same camera. The ball flies exactly as before.
 
 ## 0.79.0 - 2026-12-29
 

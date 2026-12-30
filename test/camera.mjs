@@ -1,14 +1,14 @@
 // Plays the real page picture by picture, with a clock and a simulated thumb of its
 // own, and measures how the camera moves. A jump is a picture in which the right
 // edge of the view moves over the land quite differently from the picture before.
-// Run: node test/camera.mjs   (needs Playwright). VERSION=Events measures the released camera.
+// Run: node test/camera.mjs   (needs Playwright). VERSION=Loose measures the old camera, the one up to 0.79.0.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const root = new URL('../', import.meta.url), version = process.env.VERSION || 'Thrown';
+const root = new URL('../', import.meta.url), version = process.env.VERSION || 'Events';
 const types = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
 const server = http.createServer(async (q, a) => {
   try {
@@ -71,7 +71,7 @@ try {
   console.log(version, { pc, phone });
   for (const { pictures, jumps } of [pc, phone]) {
     assert.ok(pictures > 800);
-    if (version === 'Events') assert.ok(jumps > 10, 'the released camera jumps, so this measures what it should');
+    if (version === 'Loose') assert.ok(jumps > 10, 'the old camera jumps, so this measures what it should');
     else assert.equal(jumps, 0);
   }
 } finally {

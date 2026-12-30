@@ -1945,7 +1945,7 @@ const during = (name, seed, thumb, watch, options) => play(numbers(name), seed, 
 
 test('events: the main game is the version David likes with the three events, and nothing else', () => {
   assert.deepEqual(SHOWN, ['Events']);
-  const { events, ...rest } = numbers('Events'), { events: none, ...loose } = numbers('Loose');
+  const { events, springs, ...rest } = numbers('Events'), { events: none, springs: before, ...loose } = numbers('Loose'); // springs only move the camera
   assert.deepEqual(rest, loose);
   assert.deepEqual(events, SAVED_EVENTS);
 });
